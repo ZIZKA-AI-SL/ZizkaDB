@@ -2,7 +2,7 @@
 
 The DB-backed composition (`build_report`) is exercised via the API in manual
 E2E; here we lock down the pure logic where the correctness rules live: range
-validation, granularity resolution, timestamp parsing, distributions, drift
+validation, granularity resolution, timestamp parsing, distributions, health
 verdict, health derivation and the recommendation rules.
 """
 
@@ -103,24 +103,22 @@ def test_biggest_changes_orders_and_drops_zero():
     assert all(d["delta_pp"] != 0 for d in out)          # b (unchanged) dropped
 
 
-# ── drift_verdict ──────────────────────────────────────────────────────────
-
-
-@pytest.mark.parametrize("pct,verdict", [
-    (0, "stable"), (4.9, "stable"),
-    (5, "minor_drift"), (14.9, "minor_drift"),
-    (15, "noticeable_drift"), (29.9, "noticeable_drift"),
-    (30, "significant_drift"), (100, "significant_drift"),
-])
-def test_drift_verdict(pct, verdict):
-    assert reports.drift_verdict(pct) == verdict
-
-
 # ── derive_health (truth table) ────────────────────────────────────────────
 
 
 def _summary(total=100, err=0.0):
     return {"total_events": total, "error_rate_pct": err}
+
+
+def _change(flagged=0, total=10):
+    """A behavior-change result with `flagged` of `total` checks flagged."""
+    checks = [
+        {"metric": f"Check {i}", "kind": "rate", "unit": "%", "flagged": i < flagged,
+         "previous": {"value": 1.0, "count": 1, "of": 100},
+         "current": {"value": 9.0, "count": 9, "of": 100}}
+        for i in range(total)
+    ]
+    return {"status": "ok", "checks": checks}
 
 
 def test_health_idle_when_no_events():
@@ -131,24 +129,24 @@ def test_health_error_on_high_error_rate():
     assert reports.derive_health(_summary(err=11), None) == "error"
 
 
-def test_health_drift_on_significant_verdict():
-    assert reports.derive_health(_summary(err=0), {"verdict": "significant_drift"}) == "drift"
+def test_health_drift_at_three_flagged_changes():
+    assert reports.derive_health(_summary(err=0), _change(flagged=3)) == "drift"
 
 
 def test_health_attention_on_moderate_error_rate():
     assert reports.derive_health(_summary(err=6), None) == "attention"
 
 
-def test_health_attention_on_minor_drift():
-    assert reports.derive_health(_summary(err=0), {"verdict": "minor_drift"}) == "attention"
+def test_health_attention_on_one_flagged_change():
+    assert reports.derive_health(_summary(err=0), _change(flagged=1)) == "attention"
 
 
 def test_health_healthy_when_clean():
-    assert reports.derive_health(_summary(err=1), {"verdict": "stable"}) == "healthy"
+    assert reports.derive_health(_summary(err=1), _change(flagged=0)) == "healthy"
 
 
 def test_health_error_takes_precedence_over_drift():
-    assert reports.derive_health(_summary(err=20), {"verdict": "significant_drift"}) == "error"
+    assert reports.derive_health(_summary(err=20), _change(flagged=5)) == "error"
 
 
 # ── build_recommendations (each rule + positive fallback) ──────────────────
@@ -196,10 +194,17 @@ def test_rec_error_rate_rising():
 def test_rec_drift():
     recs = reports.build_recommendations(
         _full_summary(),
-        {"verdict": "significant_drift", "behavior_change_pct": 40},
+        _change(flagged=4),
         {"error_rate_pct": 0},
     )
-    assert any(r["category"] == "behavior" for r in recs)
+    rec = next(r for r in recs if r["category"] == "behavior")
+    assert rec["title"].startswith("4 behavior changes flagged")
+    assert "Check 0: 1.0% → 9.0%" in rec["detail"]
+
+
+def test_health_ignores_an_insufficient_comparison():
+    change = {"status": "insufficient_data", "checks": []}
+    assert reports.derive_health(_summary(err=0), change) == "healthy"
 
 
 def test_rec_no_sessions():

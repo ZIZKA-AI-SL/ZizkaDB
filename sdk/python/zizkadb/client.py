@@ -805,7 +805,10 @@ class ZizkaDB:
         window: str | None = None,
     ) -> dict:
         """
-        Get the behavioral baseline for an agent.
+        Get the behavioral baseline for an agent (older drift score).
+
+        For "what changed in the last 24h / 7d / 30d / 90d", use
+        :meth:`behavior_change`: measured checks instead of a score.
 
         Splits this agent's sessions into two windows: the most recent N
         sessions (`recent`) and everything older (`baseline`). Returns
@@ -903,15 +906,37 @@ class ZizkaDB:
         self,
         agent: str,
         window: str = "7d",
+        from_: str | None = None,
+        to: str | None = None,
+        *,
         from_ts: str | None = None,
         to_ts: str | None = None,
     ) -> dict:
-        """Time-windowed behavior change vs the pre-window baseline epoch."""
+        """What changed in an agent's behavior, measured.
+
+        Compares a period (``window``: ``"24h"``, ``"7d"``, ``"30d"``, ``"90d"``,
+        or ``"custom"`` with ``from_`` and ``to``) with the period of the same
+        length just before it. Returns ``checks``: error rate, share of each
+        event type, transition and tool, a tool's error rate, events per
+        session and session duration, each with the counts on both sides and
+        the rule that flags it. No score: the same request returns the same
+        answer. Presets end on a whole UTC hour (``to`` rounded down).
+
+        Example:
+            c = await db.behavior_change("support-bot", "7d")
+            for check in c["checks"]:
+                if check["flagged"]:
+                    print(check["metric"], check["previous"]["value"], "->", check["current"]["value"])
+
+        ``from_ts`` / ``to_ts`` are older names for ``from_`` / ``to``.
+        """
         params: dict[str, Any] = {"window": window}
-        if from_ts:
-            params["from_ts"] = from_ts
-        if to_ts:
-            params["to_ts"] = to_ts
+        start = from_ or from_ts
+        end = to or to_ts
+        if start:
+            params["from"] = start
+        if end:
+            params["to"] = end
         return await self._get(f"/v1/agents/{agent}/behavior-change", params)
 
     # ─────────────────────────────────────────

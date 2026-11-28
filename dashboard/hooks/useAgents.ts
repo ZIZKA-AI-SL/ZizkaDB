@@ -18,7 +18,7 @@ export interface AgentsState {
  *
  * The shell (agent selector) and the active tab both need the agent list. With
  * per-hook state they would run two independent polls and could disagree —
- * deleting an agent on Fleet would leave a stale entry in the selector until
+ * deleting an agent would leave a stale entry in the selector until
  * its own timer fired. One store, one poll, one truth.
  *
  * This is a ~30-line pub/sub, not a state library: the project convention

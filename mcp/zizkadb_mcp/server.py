@@ -407,7 +407,9 @@ async def get_baseline(
     window: str = "",
 ) -> dict:
     """
-    Measure how much an agent's recent behaviour has drifted from its history.
+    Older drift score of an agent's recent behaviour against its history.
+    For "what changed in the last 24h / 7d / 30d / 90d", prefer
+    get_behavior_change: measured checks against the previous period.
 
     Splits the agent's sessions into two groups, "recent" and "baseline"
     (everything older), and compares them: which event types occur and how
@@ -434,6 +436,48 @@ async def get_baseline(
     if window:
         params["window"] = window
     return await _api("GET", f"/agents/{quote(agent, safe='')}/baseline?{urlencode(params)}")
+
+
+@mcp.tool()
+async def get_behavior_change(
+    agent: str,
+    window: str = "7d",
+    from_ts: str = "",
+    to_ts: str = "",
+) -> dict:
+    """
+    What changed in an agent's behavior, measured: a period against the
+    period of the same length just before it (last 7 days vs the 7 days
+    before, last 24 hours vs the 24 hours before, and so on).
+
+    Returns a list of checks, each one measured fact with the counts on both
+    sides: error rate, share of each event type, each step-to-step transition
+    and each tool or API, a tool's error rate, events per session and session
+    duration. A check is flagged only when the change is large enough (for
+    example 5 percentage points) and beyond chance for that many events
+    (|z| of 3 or more); the rules come back with the result. No score: the
+    same request returns the same answer. Also lists context such as a new
+    agent_version that appeared in the period. Read-only.
+
+    Args:
+        agent:   The agent to analyse (e.g. "support-bot").
+        window:  "24h", "7d" (default), "30d", "90d", or "custom".
+        from_ts: Start of a custom window, ISO-8601 (custom only).
+        to_ts:   End of the window, ISO-8601. Default now; presets are
+                 rounded down to the whole hour.
+
+    Returns:
+        status ("ok" or "insufficient_data" when a period has fewer than 100
+        events), current and previous periods with exact bounds and counts,
+        checks (flagged first), context, rules, and a summary of how many
+        checks were flagged.
+    """
+    params: dict[str, str] = {"window": window}
+    if from_ts:
+        params["from"] = from_ts
+    if to_ts:
+        params["to"] = to_ts
+    return await _api("GET", f"/agents/{quote(agent, safe='')}/behavior-change?{urlencode(params)}")
 
 
 @mcp.tool()

@@ -72,8 +72,8 @@ Go to [db.zizka.ai/signup](https://db.zizka.ai/signup) → enter email → verif
 
 ### 2. Create an agent + API key
 
-1. Open [Dashboard → Fleet](https://db.zizka.ai/dashboard/fleet) (managed cloud)
-2. Click **Create agent**, enter an id (e.g. `support-bot`)
+1. Open the [dashboard](https://db.zizka.ai/dashboard) (managed cloud)
+2. Create an agent, enter an id (e.g. `support-bot`)
 3. **Copy the full API key** — shown once only (`zizkadb_live_...`)
 
 Alternative: **Settings → Tenant-wide API key** if your app uses dynamic agent names per session (see [[Multi-Agent Apps]]).

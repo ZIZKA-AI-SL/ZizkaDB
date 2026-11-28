@@ -10,7 +10,7 @@ const HIGHLIGHT: Record<ReportSummary['health'], string> = {
   healthy: 'This agent is healthy for the period — low errors and consistent behavior.',
   attention: 'This agent needs attention — errors or behavior are trending the wrong way.',
   idle: 'No activity was recorded for this agent in the selected period.',
-  drift: 'This agent is drifting from its established baseline — review the changes below.',
+  drift: 'Several behavior checks changed compared with the previous period — review the changes below.',
   error: 'This agent has a high error rate for the period — investigate reliability.',
 }
 

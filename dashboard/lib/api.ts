@@ -425,59 +425,79 @@ export async function updateEmbeddingSettings(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Baseline / drift
+// Behavior change — measured checks, a period vs the period before it
+// (see core/services/behavior_change.py)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface BaselineWindow {
-  sessions: number
-  events: number
-  event_distribution: Record<string, number>
-  transitions: Record<string, number>
-  avg_events_per_session: number
-  avg_session_seconds: number
-  error_rate_pct: number
-  actions?: AgentAction[]
-  action_distribution?: Record<string, number>
+export type BehaviorWindow = '24h' | '7d' | '30d' | '90d'
+
+export interface BehaviorSide {
+  value: number | null
+  count?: number
+  of?: number
+  sd?: number | null
+  sessions?: number
 }
 
-export interface BaselineChange {
+export interface BehaviorCheck {
+  group: 'error_rate' | 'tool_error_rate' | 'event_type' | 'tool' | 'transition' | 'session_events' | 'session_duration'
+  key: string
   metric: string
-  baseline: number
-  recent: number
-  delta_pp: number
+  kind: 'rate' | 'share' | 'appeared' | 'stopped' | 'mean'
+  previous: BehaviorSide
+  current: BehaviorSide
+  unit: string
+  change: number | null
+  change_unit: 'pp' | '%'
+  /** Standard errors between the two sides (z, or Welch's t for averages). */
+  z: number | null
+  flagged: boolean
+  rule: string
+  counted_in: string
 }
 
-export interface AgentBaseline {
-  agent: string
-  /** `no_current_data`: sessions exist, but none in the selected time window. */
-  status: 'ok' | 'warming_up' | 'insufficient_data' | 'no_current_data'
-  message?: string
+export interface BehaviorPeriod {
+  from: string
+  to: string
+  events: number
+  errors: number
   sessions: number
-  recent_window: number
-  /** Set when the split is by time (24h / 7d / 30d) instead of session count. */
-  window?: '24h' | '7d' | '30d' | null
-  baseline?: BaselineWindow
-  recent?: BaselineWindow
-  drift?: {
-    score: number
-    behavior_change_pct: number
-    verdict: 'stable' | 'minor_drift' | 'noticeable_drift' | 'significant_drift'
-    biggest_changes: BaselineChange[]
-    error_rate_change_pp: number
-    session_length_change_pct: number
-  }
 }
 
-export async function getAgentBaseline(
+export interface BehaviorContext {
+  group: 'volume' | 'agent_version'
+  metric: string
+  previous: number
+  current: number
+  change?: number | null
+  change_unit?: string
+  new?: boolean
+  first_seen?: string
+}
+
+export interface BehaviorChange {
+  agent: string
+  status: 'ok' | 'insufficient_data'
+  message?: string
+  window: BehaviorWindow | 'custom'
+  current: BehaviorPeriod
+  previous: BehaviorPeriod
+  rules: Record<string, number>
+  checks: BehaviorCheck[]
+  context: BehaviorContext[]
+  summary: { checks: number; flagged: number }
+}
+
+export async function getBehaviorChange(
   token: string,
   agentId: string,
-  recentWindow = 50,
-  window?: '24h' | '7d' | '30d',
-): Promise<AgentBaseline> {
-  const qs = new URLSearchParams({ recent_window: String(recentWindow) })
-  if (window) qs.set('window', window)
+  window: BehaviorWindow,
+  to?: string,
+): Promise<BehaviorChange> {
+  const qs = new URLSearchParams({ window })
+  if (to) qs.set('to', to)
   return apiFetch(
-    `/v1/agents/${encodeURIComponent(agentId)}/baseline?${qs.toString()}`,
+    `/v1/agents/${encodeURIComponent(agentId)}/behavior-change?${qs.toString()}`,
     token,
   )
 }
@@ -525,14 +545,6 @@ export interface ReportSession {
   duration_seconds: number
 }
 
-export interface ReportDrift {
-  score: number
-  verdict: 'stable' | 'minor_drift' | 'noticeable_drift' | 'significant_drift'
-  behavior_change_pct: number
-  error_rate_change_pp: number
-  biggest_changes: BaselineChange[]
-}
-
 export interface ReportRecommendation {
   severity: ReportSeverity
   category: string
@@ -554,7 +566,8 @@ export interface ReportPayload {
   }
   actions?: AgentAction[]
   sessions: ReportSession[]
-  drift: ReportDrift | null
+  /** Measured changes vs the previous period of the same length. */
+  behavior_change: BehaviorChange | null
   recommendations: ReportRecommendation[]
 }
 

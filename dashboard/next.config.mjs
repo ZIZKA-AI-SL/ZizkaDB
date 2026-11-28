@@ -28,6 +28,8 @@ const nextConfig = {
     return [
       { source: '/api-explorer', destination: '/swagger', permanent: false },
       { source: '/api-explorer/:path*', destination: '/swagger', permanent: false },
+      // Old bookmarks of a page the open-source dashboard no longer has.
+      { source: '/dashboard/fleet', destination: '/dashboard/activity', permanent: false },
     ]
   },
   async rewrites() {

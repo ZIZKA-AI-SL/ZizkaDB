@@ -334,7 +334,7 @@ Use the comparison on the homepage; verify competitors’ docs before live debat
 | Semantic search on history | ✗ | ✓ | ✓ | ✓ |
 | Any framework/model | ~ | ✓ | ✓ | ✓ |
 | Behavioral baseline / drift | ✗ | ✗ | ✗ | ✓ |
-| Cross-agent fleet queries | ✗ | ✗ | ✗ | ✓ |
+| Several agents per account (Cloud) | ✗ | ✗ | ✗ | ✓ |
 | Per-event checksum on export | ✗ | ✗ | ✗ | ✓ |
 | Self-host free | ✓ | ✓ | ✗ | ✓ |
 
@@ -424,7 +424,7 @@ When unsure: **“Let me connect you to engineering”** or point to **docs + Gi
 | **AI/ML engineer** | “Semantic search + time travel + drift baselines without locking to LangChain.” |
 | **Platform / infra** | “Self-host Postgres+Qdrant stack, AGPL, Docker in 60 seconds.” |
 | **Cursor/Claude power user** | “Add MCP — your IDE gets memory, search, and why() with no SDK refactor.” |
-| **CTO / head of AI** | “Operational DB for agents: audit trail, GDPR forget, fleet baselines — not another vector index.” |
+| **CTO / head of AI** | “Operational DB for agents: audit trail, GDPR forget, behavior change checks — not another vector index.” |
 
 ---
 

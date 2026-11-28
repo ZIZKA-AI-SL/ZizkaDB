@@ -100,11 +100,10 @@ dashboard/
 │   │   ├── layout.tsx       # DashboardTabsShell (tabs + agent selector; no billing gate)
 │   │   ├── page.tsx         # redirect → /dashboard/activity
 │   │   ├── activity/page.tsx     # Events | Sessions | Time Travel segments
-│   │   ├── behavior/page.tsx     # Baseline / drift analysis
+│   │   ├── behavior/page.tsx     # Behavior change — GET /v1/agents/{id}/behavior-change
 │   │   ├── reports/page.tsx      # Agent report — GET /v1/agents/{id}/report
 │   │   ├── reports/token-usage/page.tsx # Token/cost report — GET /v1/agents/{id}/token-usage
 │   │   ├── suggestions/page.tsx  # AI suggestions — GET /v1/agents/{id}/suggestions
-│   │   ├── fleet/page.tsx        # Managed only; OSS redirects to activity
 │   │   ├── agents/[id]/page.tsx  # redirect → /dashboard/activity?agent={id}
 │   │   ├── search/page.tsx  # redirect → /dashboard/activity (search is inline now)
 │   │   └── settings/page.tsx# API keys (tenant + per-agent), embeddings, account
@@ -117,8 +116,8 @@ dashboard/
 │   │                        # StatusBadge, MetaRow, JsonBlock, CopyButton
 │   ├── dashboard/           # Composition: DashboardTabsShell, AgentSelector,
 │   │                        # EventList, EventDetailPanel, EventsSegment,
-│   │                        # SessionsSegment, TimeTravelSegment, BehaviorPanel,
-│   │                        # FleetTable, AgentKeysSection
+│   │                        # SessionsSegment, TimeTravelSegment, BehaviorChangePanel,
+│   │                        # AgentKeysSection
 │   ├── auth/OtpForm.tsx      # Shared login/signup email + OTP (intent-scoped)
 │   ├── TenantPlanBanner.tsx, ApiKeyUsage.tsx
 │   ├── ConnectionStatus.tsx (+ GettingStartedChecklist)
@@ -130,7 +129,7 @@ dashboard/
 │   ├── useAgents.ts         # shared module-level store + single poll
 │   ├── useAgentEvents.ts    # paging, filter, search
 │   ├── useAgentStats.ts, useAgentSessions.ts
-│   ├── useAgentBehavior.ts, useTimeTravel.ts, useWhyChain.ts
+│   ├── useBehaviorChange.ts, useTimeTravel.ts, useWhyChain.ts
 │   └── useApiKeyQuota.ts, useCopyToClipboard.ts, useResendCooldown.ts
 └── lib/
     ├── api.ts               # All API calls + redirect helpers
@@ -186,16 +185,14 @@ flowchart TD
   Activity --> Behavior["/dashboard/behavior"]
   Activity --> Reports["/dashboard/reports"]
   Activity --> Suggestions["/dashboard/suggestions"]
-  Activity -->|managed only| Fleet["/dashboard/fleet"]
   Activity --> Settings["/dashboard/settings"]
   LegacyAgent["/dashboard/agents/[id]"] -->|redirect| Activity
   LegacySearch["/dashboard/search"] -->|redirect| Activity
 ```
 
 **Tab bar (`components/dashboard/DashboardTabsShell.tsx`):** Activity · Agent Behavior ·
-Reports · Suggestions, plus **Agent Fleets** on managed plans only. Settings is a
-header icon, not a tab. Tabs are `<Link>`s carrying the current `?agent=` forward, so
-switching tabs keeps the selected agent. Fleet is not agent-scoped.
+Reports · Suggestions. Settings is a header icon, not a tab. Tabs are `<Link>`s
+carrying the current `?agent=` forward, so switching tabs keeps the selected agent.
 
 **Agent scoping:** `?agent=<name>` on Activity / Agent Behavior / Settings.
 `useSelectedAgent()` auto-selects the first agent when the param is absent, and falls
@@ -203,7 +200,8 @@ back with a visible notice when it names an agent that no longer exists.
 
 **Edition gating:** `useEdition()` reads `NEXT_PUBLIC_DEPLOYMENT_MODE`
 (`self_hosted` | `managed`), falling back to a plan lookup and **failing closed to
-OSS**. `/dashboard/fleet` redirects to Activity on OSS.
+OSS**. `/dashboard/fleet` (a page the open-source dashboard no longer has) redirects
+to Activity in `next.config.mjs`.
 
 **Route guards / redirects:**
 - **Edge (`middleware.ts`):** `/dashboard` and `/dashboard/*` without `zizkadb_token` cookie → `/login?next=<path>` (all responses `X-Robots-Tag: noindex`). Matcher is `['/dashboard', '/dashboard/:path*']` only — **no `/admin*` routes in OSS** (admin is managed-cloud only; see [docs/REPO_SPLIT.md](../docs/REPO_SPLIT.md)).
@@ -562,7 +560,7 @@ Router prefixes are mounted in `core/main.py:66-79`.
 | `revokeAgentApiKey` | DELETE `/v1/agents/{id}/api-keys/{keyId}` | `agents.py:224` |
 | `getAgentStats` | GET `/v1/agents/{id}/stats` (incl. `top_actions`: per-tool/API calls + error rate, `services/actions.py`) | `agents.py:239` |
 | `getAgentSessions` | GET `/v1/agents/{id}/sessions` | `agents.py:280` |
-| `getAgentBaseline` | GET `/v1/agents/{id}/baseline` (each window has `actions` + `action_distribution`; `?window=24h\|7d\|30d` splits by time in SQL and every response echoes `window`; no session inside the window → `no_current_data` (as `/behavior-change`), no session that ended earlier → `warming_up`; labels in `BehaviorPanel` follow `baseline.window`) | `agents.py:804` |
+| `getBehaviorChange` | GET `/v1/agents/{id}/behavior-change?window=24h\|7d\|30d\|90d&to=` (the period vs the period of the same length before it; measured `checks` with counts on both sides, `flagged` by the rules returned in `rules`; `insufficient_data` below 100 events per period) | `agents.py` → `services/behavior_change.py` |
 | `getAgentTimeline` | GET `/v1/agents/{id}/timeline?from=&to=` (counts per time bucket and event type; every event when ≤ 1,500 in the window; error events always individually, newest 1,000) | `agents.py` → `services/timeline.py` |
 | `getAgentReport` | GET `/v1/agents/{id}/report?from=&to=&granularity=` (incl. `actions`, rendered by `components/dashboard/ActionsTable.tsx`) | `agents.py` → `services/reports.py` |
 | `getAgentTokenUsage` | GET `/v1/agents/{id}/token-usage?from=&to=&granularity=` | `agents.py` → `services/token_usage.py` + `services/pricing.py` |
@@ -571,8 +569,8 @@ Router prefixes are mounted in `core/main.py:66-79`.
 
 The **report** endpoint composes one date-ranged payload for an agent: summary KPIs
 (with previous-period figures for deltas), a gap-filled events/errors/sessions time
-series, event breakdown + transitions, sessions, behavior drift (null when <50 prior
-events), and deterministic rule-based recommendations. Auth: `get_tenant` +
+series, event breakdown + transitions, sessions, `behavior_change` (the same checks as
+`/behavior-change`, period vs the previous period), and deterministic rule-based recommendations. Auth: `get_tenant` +
 `assert_agent_allowed`. Range validated (`from<to`, ≤366 days); granularity auto
 (day ≤92d else week). All aggregation is real events — no fabricated cost/token/SLA.
 
@@ -747,7 +745,8 @@ The logic that drives every dashboard gate and funnel branch. Routers are thin; 
 ### 18.5 Agents & baseline (`core/api/agents.py`)
 
 - `agent_id` must match `[a-zA-Z0-9][a-zA-Z0-9._-]{0,254}` (`core/services/agent_ids.py`, full match). The same rule applies when `POST /v1/events` or key binding would create a new agent (400); agents stored before the rule keep working. `POST /` returns a one-time API key (`{agent, api_key:{key,key_id,prefix}, message}`).
-- **Baseline / drift** (`agents.py:453-544`): splits sessions into recent N (default 50) vs older; computes event distribution, parent→child transitions, session shape, error rate; `drift_score = 0.5·L1(event_dist) + 0.5·L1(transitions)`; verdicts `stable | minor_drift | noticeable_drift | significant_drift`; status can be `insufficient_data`, `warming_up`, or `ok`.
+- **Behavior change** (`services/behavior_change.py`): the period (24h / 7d / 30d / 90d ending on a whole UTC hour, or custom) against the period of the same length before it. Checks: error rate, share of each event type / transition (top 40) / tool or API, a tool's error rate (20+ calls each side), events per session, session duration. Flag rule: change ≥ the minimum for that check **and** |z| ≥ 3 (two-proportion z; Welch's t for averages). Each period needs 100+ events. Deterministic; `RULES` returned with every response.
+- **Baseline / drift (older)** (`/baseline`): recent N sessions (default 50) or a time split vs everything older; `drift_score = 0.5·L1(event_dist) + 0.5·L1(transitions)`. Kept for existing API / SDK callers; the dashboard no longer uses it.
 
 ### 18.6 Admin (`core/api/admin.py`) — managed-cloud only (not in OSS)
 
@@ -805,11 +804,11 @@ Replaces the old agents home + agent-detail Events/Sessions/Time Travel tabs.
 
 ### 19.2 Agent Behavior — `app/dashboard/behavior/page.tsx`
 
-- **Logic is unchanged** from the old Behavior tab; only the presentation was restyled. `useAgentBehavior()` fetches, `components/dashboard/BehaviorPanel.tsx` renders.
-- **Window selector:** `Sessions` (undefined — backend default) · `24h` · `7d` · `30d`.
-- **All three backend states render:** `insufficient_data` → `EmptyState` with the server message; `warming_up` → warming banner + current-behavior window card; `ok` → drift headline, biggest changes, and Baseline vs Recent window cards.
-- The four verdicts (`stable` / `minor_drift` / `noticeable_drift` / `significant_drift`) each have their own colour and copy. `Recompute` re-fetches.
-- Every number shown is computed by the backend; this file only formats it.
+- `useBehaviorChange()` fetches `GET /v1/agents/{id}/behavior-change`; `components/dashboard/BehaviorChangePanel.tsx` renders.
+- **Window selector:** `24h` · `7d` (default) · `30d` · `90d`. Window and end live in the URL (`?window=7d&to=…`); **Copy link** pins `to` to the period end the server used, so the link reopens the same two periods. A pinned link shows "Show the latest instead".
+- **Shows:** both periods (exact UTC bounds, events, sessions, errors), "N of M checks changed", flagged checks (metric, value and counts on both sides, change, rule, |z|), context (events recorded, agent versions, a new version and its first event), unchanged checks on request, and how checks are flagged (from `rules`).
+- `insufficient_data` → both periods plus an `EmptyState` with the server message.
+- No score or verdict: every number and every flag comes from the backend; this file only lays them out.
 
 ### 19.3 Reports & Suggestions — `app/dashboard/{reports,suggestions}/page.tsx`
 
@@ -879,12 +878,6 @@ Suggestions now has two sub-tabs sharing one `SuggestionsSubTabs` strip
   simply be running efficiently rather than implying an error. Every `$`/`%` figure
   traces to a real computation over `token_usage` data — see the ADR for the
   ground-truth verification methodology behind that guarantee.
-
-### 19.3b Agent Fleets — `app/dashboard/fleet/page.tsx`
-
-- **Managed plans only.** OSS redirects to `/dashboard/activity` via `useEdition()`.
-- `FleetTable` columns: Agent · Status · Events · Last event · delete. **No "Active Threads" column** — `thread_id` does not exist in the schema, so there is nothing truthful to show (asserted by a test).
-- Absorbs create-agent, delete-agent (`window.confirm` first) and the one-time API key banner from the old agents home. Create and delete both refresh the shared `useAgents()` store, so the header selector stays in sync.
 
 ### 19.4 Settings — `app/dashboard/settings/page.tsx`
 
@@ -1071,7 +1064,7 @@ erDiagram
 | **Impact tree** | The recursive child-event fan-out of an event (`GET /v1/events/{id}/impact`) — "what did this cause?". |
 | **Time-travel** | Reconstructing agent state at a past timestamp by replaying events (`GET /v1/events/at`, `STATE_SET`/`STATE_DELETE` reduction). |
 | **Memory diff** | Per-session summary of new event types / behavior vs prior (`GET /v1/memory/diff/{session_id}`). |
-| **Baseline / drift** | Behavioral comparison of recent vs older sessions; `drift_score` + verdicts `stable/minor/noticeable/significant` (`GET /v1/agents/{id}/baseline`). |
+| **Behavior change** | A period vs the period of the same length before it, as measured checks with counts on both sides and stated flag rules (`GET /v1/agents/{id}/behavior-change`). No composite score. |
 | **API key** | Credential used by SDKs/MCP to write events (`zizkadb_live_*`, stored hashed). Unassigned until first agent use, then **bound to one agent**. |
 | **JWT (session)** | Dashboard user's access token from OTP login; distinct from API keys. Resolved by `get_tenant`. |
 | **OTP** | One-time 6-digit code for passwordless email login/signup (`auth_otps`, 15-min expiry). |

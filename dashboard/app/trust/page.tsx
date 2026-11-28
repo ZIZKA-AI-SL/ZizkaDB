@@ -269,7 +269,7 @@ docker compose -f infra/docker-compose.yml up -d`}</Code>
               </thead>
               <tbody>
                 {[
-                  ["agent", "string", "Agent identifier (fleet key)"],
+                  ["agent", "string", "Agent identifier"],
                   [
                     "event",
                     "string",
@@ -779,7 +779,7 @@ chain = await db.why(tool.event_id)`}</Code>
                     ["Semantic search on agent history", "✗", "✓", "✓", "✓"],
                     ["Any framework / model", "~", "✓", "✓", "✓"],
                     ["Behavioral baseline / drift", "✗", "✗", "✗", "✓"],
-                    ["Cross-agent fleet queries", "✗", "✗", "✗", "✓"],
+                    ["Several agents per account (Cloud)", "✗", "✗", "✗", "✓"],
                     ["Per-event checksum", "✗", "✗", "✗", "✓"],
                     ["Self-host (free tier)", "✓", "✓", "✗", "✓"],
                   ].map(([cap, ...vals]) => (

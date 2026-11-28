@@ -9,7 +9,7 @@ Design: the DB layer (``extract_evidence``) fetches raw aggregates; the pure
 detector is unit-testable without a database.
 
 Reuses ``services.reports`` (``_summary``, ``window_metrics``, ``_sessions``,
-``_drift``, the shared error predicate) rather than duplicating aggregation.
+``_behavior_change``, the shared error predicate) rather than duplicating aggregation.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import Any
 
 from services import reports
+from services.behavior_change import describe_check
 from services.ai import config
 from services.suggestions.models import Evidence, EvidenceBundle
 
@@ -165,18 +166,30 @@ def _detect_slow_sessions(slow: list[dict[str, Any]], total_sessions: int) -> Ev
     )
 
 
-def _detect_drift(drift: dict[str, Any] | None) -> Evidence | None:
-    if not drift or drift.get("verdict") not in ("noticeable_drift", "significant_drift"):
+def _detect_drift(change: dict[str, Any] | None) -> Evidence | None:
+    """Flagged behavior changes vs the previous period (same checks as /behavior-change)."""
+    if not change or change.get("status") != "ok":
         return None
-    pct = drift.get("behavior_change_pct", 0)
+    flagged = [c for c in change["checks"] if c["flagged"]]
+    if not flagged:
+        return None
+    listed = "; ".join(describe_check(c) for c in flagged[:3])
     return Evidence(
         id="behavior_drift",
         category="reliability",
-        label="Behavior drift",
-        summary=f"Recent behavior diverges {pct}% from this agent's historical baseline "
-        f"({drift.get('verdict').replace('_', ' ')}).",
-        metrics={"behavior_change_pct": pct, "verdict": drift.get("verdict")},
-        strength=_scale(pct, 15, 50),
+        label="Behavior change",
+        summary=f"{len(flagged)} of {len(change['checks'])} behavior checks changed vs the previous "
+        f"period of the same length: {listed}.",
+        metrics={
+            "flagged_checks": len(flagged),
+            "checks": len(change["checks"]),
+            "flagged": [
+                {"metric": c["metric"], "previous": c["previous"]["value"],
+                 "current": c["current"]["value"], "unit": c["unit"]}
+                for c in flagged[:5]
+            ],
+        },
+        strength=_scale(len(flagged), 1, 6),
     )
 
 
@@ -242,7 +255,7 @@ async def extract_evidence(
 
     dist = await reports.window_metrics(pool, tenant_id, agent_id, from_dt, to_dt)
     sessions = await reports._sessions(pool, tenant_id, agent_id, from_dt, to_dt)
-    drift = await reports._drift(pool, tenant_id, agent_id, from_dt, to_dt)
+    drift = await reports._behavior_change(pool, tenant_id, agent_id, from_dt, to_dt)
 
     recurring_rows = await _fetch_recurring_errors(pool, tenant_id, agent_id, from_dt, to_dt)
     dup_rows = await _fetch_retry_loops(pool, tenant_id, agent_id, from_dt, to_dt)

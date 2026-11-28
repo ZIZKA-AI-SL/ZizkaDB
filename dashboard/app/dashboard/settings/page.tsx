@@ -23,7 +23,6 @@ import {
 import { clearToken, requireAuth } from "@/lib/auth";
 import { clearSignupSession } from "@/lib/signup-funnel";
 import { AlertTriangle, Check, Copy, Key, Plus, Trash2, X } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -139,11 +138,8 @@ export default function SettingsPage() {
           </>
         ) : (
           <>
-            API keys belong to an agent.{" "}
-            <Link href="/dashboard/fleet" className="underline" style={{ color: "#22c55e" }}>
-              Create an agent
-            </Link>{" "}
-            to get a key, or open an agent to add more keys. Legacy tenant-wide
+            API keys belong to an agent. An agent is created the first time it
+            logs an event; open an agent to add more keys. Legacy tenant-wide
             keys (no agent) still work.
           </>
         )}

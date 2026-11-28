@@ -48,6 +48,7 @@ The server exposes 11 tools over stdio transport:
 | `query_events` | `db.query()` |
 | `time_travel` | `db.at()` |
 | `get_baseline` | `db.baseline()` |
+| `get_behavior_change` | `db.behavior_change()` |
 | `get_token_usage` | `db.token_usage()` |
 | `get_token_optimization` | `db.token_optimization()` |
 | `memory_diff` | `db.memory_diff()` |

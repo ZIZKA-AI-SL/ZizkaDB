@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { M } from './marketing-theme'
 import { BRAND, BRAND_LIGHT } from '@/components/brand'
 
-type TabId = 'activity' | 'behavior' | 'reports' | 'suggestions' | 'fleet'
+type TabId = 'activity' | 'behavior' | 'reports' | 'suggestions'
 
 type Props = {
   variant: 'oss' | 'managed'
@@ -13,17 +13,15 @@ type Props = {
   autoRotateMs?: number
 }
 
-const OSS_TABS: { id: TabId; label: string }[] = [
+const TABS: { id: TabId; label: string }[] = [
   { id: 'activity', label: 'Activity' },
   { id: 'behavior', label: 'Behavior' },
   { id: 'reports', label: 'Reports' },
   { id: 'suggestions', label: 'Suggestions' },
 ]
 
-const MANAGED_TABS = [...OSS_TABS, { id: 'fleet' as const, label: 'Fleet' }]
-
 export function LiveDashboardDemo({ variant, autoRotateMs = 0 }: Props) {
-  const tabs = variant === 'managed' ? MANAGED_TABS : OSS_TABS
+  const tabs = TABS
   const [active, setActive] = useState<TabId>('activity')
 
   const rotate = useCallback(() => {
@@ -109,7 +107,6 @@ export function LiveDashboardDemo({ variant, autoRotateMs = 0 }: Props) {
         {active === 'behavior' && <BehaviorPanel />}
         {active === 'reports' && <ReportsPanel />}
         {active === 'suggestions' && <SuggestionsPanel />}
-        {active === 'fleet' && variant === 'managed' && <FleetPanel />}
       </div>
     </div>
   )
@@ -229,43 +226,6 @@ function SuggestionsPanel() {
               }}
             >
               {item.impact}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function FleetPanel() {
-  const agents = [
-    { name: 'support-bot', score: 72, trend: 'down' },
-    { name: 'sales-assistant', score: 91, trend: 'up' },
-    { name: 'onboarding', score: 88, trend: 'flat' },
-  ]
-  return (
-    <div>
-      <PanelTitle>Fleet ranking</PanelTitle>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {agents.map((a, i) => (
-          <div
-            key={a.name}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '24px 1fr 48px 32px',
-              gap: 10,
-              alignItems: 'center',
-              padding: '10px 12px',
-              borderRadius: 10,
-              background: M.previewSurface,
-              fontSize: 12,
-            }}
-          >
-            <span style={{ color: M.faint, fontWeight: 700 }}>#{i + 1}</span>
-            <span style={{ color: M.inkSoft, fontWeight: 500 }}>{a.name}</span>
-            <span style={{ color: M.ink, fontWeight: 700, textAlign: 'right' }}>{a.score}</span>
-            <span style={{ color: a.trend === 'down' ? M.danger : a.trend === 'up' ? M.success : M.faint }}>
-              {a.trend === 'down' ? '↓' : a.trend === 'up' ? '↑' : '→'}
             </span>
           </div>
         ))}

@@ -120,7 +120,7 @@ def test_refund_question():
 
 ## Multi-agent apps (ZizkaDB Cloud)
 
-An API key works for one agent name. Running several agents — and agent-to-agent messaging between them — is a [ZizkaDB Cloud](https://db.zizka.ai) feature; create each agent and its key in the dashboard.
+An API key works for one agent name. Running several agents is a [ZizkaDB Cloud](https://db.zizka.ai) feature; create each agent and its key in the dashboard.
 
 Self-hosted ZizkaDB is single-agent: log everything under one agent name and use `session_id` to separate users or conversations. A second agent name is rejected with `409 agent_limit_reached`.
 

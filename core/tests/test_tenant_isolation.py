@@ -7,7 +7,8 @@ import pytest
 from fastapi import HTTPException
 
 from services.event_write import write_event
-from api.agents import _baseline_for, _baseline_for_timewindow
+from api.agents import _baseline_for
+from services.behavior_change import compute_behavior_change
 
 
 TENANT_A = "11111111-1111-1111-1111-111111111111"
@@ -123,26 +124,14 @@ async def test_baseline_transitions_query_scopes_parent_by_tenant():
 async def test_behavior_change_transitions_query_scopes_parent_by_tenant():
     pool = AsyncMock()
     pool.fetch.return_value = []
-    pool.fetchrow.return_value = {"pct": 0}
 
-    now = datetime.datetime(2026, 1, 1)
-    await _baseline_for_timewindow(pool, TENANT_A, "agent-a", None, now)
+    end = datetime.datetime(2026, 1, 1)
+    week = datetime.timedelta(days=7)
+    await compute_behavior_change(pool, TENANT_A, "agent-a", end - 2 * week, end - week, end)
 
     sql = _transition_sql(pool)
     assert "p.tenant_id" in sql
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("from_ts", [None, datetime.datetime(2025, 12, 1)])
-async def test_behavior_change_transitions_query_prefixes_timestamp_once(from_ts):
-    # Regression: the window filter rendered as "c.c.timestamp", a Postgres
-    # error (500) once an agent had enough history for a baseline.
-    pool = AsyncMock()
-    pool.fetch.return_value = []
-    pool.fetchrow.return_value = {"pct": 0}
-
-    await _baseline_for_timewindow(pool, TENANT_A, "agent-a", from_ts, datetime.datetime(2026, 1, 1))
-
-    sql = _transition_sql(pool)
-    assert "c.c." not in sql
-    assert "c.timestamp <" in sql
+    assert "c.timestamp >=" in sql and "c.c." not in sql
+    # Every query is scoped to the tenant.
+    for call in pool.fetch.await_args_list:
+        assert "tenant_id = $1" in call.args[0] and call.args[1] == TENANT_A

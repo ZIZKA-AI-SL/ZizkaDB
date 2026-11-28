@@ -269,6 +269,46 @@ function sanitizeUrl(raw: string): { url: string; target: string } {
   }
 }
 
+/** One measured check of {@link ZizkaDB.behaviorChange}. */
+export interface BehaviorCheck {
+  group: 'error_rate' | 'tool_error_rate' | 'event_type' | 'tool' | 'transition' | 'session_events' | 'session_duration'
+  key: string
+  metric: string
+  kind: 'rate' | 'share' | 'appeared' | 'stopped' | 'mean'
+  previous: { value: number | null; count?: number; of?: number; sd?: number | null; sessions?: number }
+  current: { value: number | null; count?: number; of?: number; sd?: number | null; sessions?: number }
+  unit: string
+  change: number | null
+  change_unit: 'pp' | '%'
+  /** Standard errors between the two sides (z, or Welch's t for averages). */
+  z: number | null
+  flagged: boolean
+  rule: string
+  counted_in: string
+}
+
+export interface BehaviorPeriod {
+  from: string
+  to: string
+  events: number
+  errors: number
+  sessions: number
+}
+
+/** Result of {@link ZizkaDB.behaviorChange}. */
+export interface BehaviorChange {
+  agent: string
+  status: 'ok' | 'insufficient_data'
+  message?: string
+  window: '24h' | '7d' | '30d' | '90d' | 'custom'
+  current: BehaviorPeriod
+  previous: BehaviorPeriod
+  rules: Record<string, number>
+  checks: BehaviorCheck[]
+  context: Array<Record<string, unknown>>
+  summary: { checks: number; flagged: number }
+}
+
 export class ZizkaDB {
   private readonly baseUrl: string
   private readonly headers: Record<string, string>
@@ -855,7 +895,10 @@ export class ZizkaDB {
   // ─────────────────────────────────────────
 
   /**
-   * Get the behavioral baseline for an agent.
+   * Get the behavioral baseline for an agent (older drift score).
+   *
+   * For "what changed in the last 24h / 7d / 30d / 90d", use
+   * {@link ZizkaDB.behaviorChange}: measured checks instead of a score.
    *
    * Splits this agent's sessions into two windows: the most recent N
    * sessions (`recent`) and everything older (`baseline`). Returns event-type
@@ -938,17 +981,38 @@ export class ZizkaDB {
     return res as Record<string, unknown>
   }
 
+  /**
+   * What changed in an agent's behavior: a period (last 24h / 7d / 30d / 90d,
+   * or exact `from`/`to`) against the period of the same length just before it.
+   *
+   * Returns measured checks (error rate, share of each event type, transition
+   * and tool, a tool's error rate, events per session, session duration), each
+   * with the counts on both sides and the rule that flags it. No score:
+   * the same request returns the same answer. Presets end on a whole UTC hour.
+   *
+   * @example
+   * const c = await db.behaviorChange({ agent: 'support-bot', window: '7d' })
+   * for (const check of c.checks.filter((x) => x.flagged)) console.log(check.metric, check.change)
+   */
   async behaviorChange(options: {
     agent: string
-    window?: '24h' | '7d' | '30d' | 'custom'
+    window?: '24h' | '7d' | '30d' | '90d' | 'custom'
+    /** Start of a custom window (ISO-8601). */
+    from?: string
+    /** End of the window (ISO-8601); presets are rounded down to the hour. */
+    to?: string
+    /** @deprecated use `from` */
     fromTs?: string
+    /** @deprecated use `to` */
     toTs?: string
-  }): Promise<Record<string, unknown>> {
+  }): Promise<BehaviorChange> {
     const params: Record<string, string> = { window: options.window ?? '7d' }
-    if (options.fromTs) params.from_ts = options.fromTs
-    if (options.toTs) params.to_ts = options.toTs
-    const res = await this.get(`/v1/agents/${options.agent}/behavior-change`, params)
-    return res as Record<string, unknown>
+    const from = options.from ?? options.fromTs
+    const to = options.to ?? options.toTs
+    if (from) params.from = from
+    if (to) params.to = to
+    const res = await this.get(`/v1/agents/${encodeURIComponent(options.agent)}/behavior-change`, params)
+    return res as BehaviorChange
   }
 
   // ─────────────────────────────────────────

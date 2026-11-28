@@ -133,6 +133,18 @@ def cmd_baseline(args: argparse.Namespace) -> None:
     asyncio.run(run())
 
 
+def cmd_behavior_change(args: argparse.Namespace) -> None:
+    async def run() -> None:
+        async with _client_from_env() as db:
+            _print_json(
+                await db.behavior_change(
+                    args.agent, args.window, args.from_ or None, args.to or None,
+                )
+            )
+
+    asyncio.run(run())
+
+
 def cmd_token_usage(args: argparse.Namespace) -> None:
     async def run() -> None:
         async with _client_from_env() as db:
@@ -270,6 +282,16 @@ def main(argv: list[str] | None = None) -> None:
     baseline_p.add_argument("--recent-window", type=int, default=50)
     baseline_p.add_argument("--window", choices=("24h", "7d", "30d"), default="")
     baseline_p.set_defaults(func=cmd_baseline)
+
+    bc_p = sub.add_parser(
+        "behavior-change",
+        help="What changed in an agent's behavior vs the previous period of the same length",
+    )
+    bc_p.add_argument("agent", help="Agent id")
+    bc_p.add_argument("--window", choices=("24h", "7d", "30d", "90d", "custom"), default="7d")
+    bc_p.add_argument("--from", dest="from_", default="", help="ISO-8601 start (custom window)")
+    bc_p.add_argument("--to", default="", help="ISO-8601 end (default now, rounded down to the hour)")
+    bc_p.set_defaults(func=cmd_behavior_change)
 
     tu_p = sub.add_parser("token-usage", help="Token usage report for an agent")
     tu_p.add_argument("agent")

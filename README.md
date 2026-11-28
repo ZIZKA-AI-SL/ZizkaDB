@@ -36,8 +36,8 @@ Every agent team eventually asks: *Why did it say that? Why did it call that too
 - **Provable history.** Every event has a checksum and is hash-chained to the one before it, so `db.verify_chain(agent)` proves nothing was edited, removed or reordered. GDPR deletions leave a content-free tombstone. A verifiable record for EU AI Act Article 12.
 - **Causal agent memory for the next run.** `db.context_for(agent, task)` returns the relevant past as a prompt block, ranked by relevance, importance and recency; a new fact can replace an old one (`supersedes`). Keyword search works with no OpenAI key, hybrid with embeddings, or embed locally.
 - **Built database.** Idempotent and batch writes, retention, export/import, read-only and expiring keys, Prometheus metrics, backup and restore scripts.
-- **Agent drift measurement.** `db.baseline(agent)` scores how far an agent's recent sessions have moved from its baseline (0 = stable), so you catch **agent drift** before your users do.
-- **Self-host or cloud.** Run it on your own Postgres with one Docker command, or use [ZizkaDB Cloud](https://db.zizka.ai). AGPL-3.0, no per-trace billing; self-hosted data never leaves your infrastructure. Self-hosted runs **one agent with one API key**; multiple agents, agent fleets and agent-to-agent messaging are on Cloud.
+- **Agent drift measurement.** `db.behavior_change(agent, "7d")` compares the last 24h, 7, 30 or 90 days with the period before and lists what changed (error rate, event types, steps, tools, session length) with the counts on both sides, so you catch **agent drift** before your users do.
+- **Self-host or cloud.** Run it on your own Postgres with one Docker command, or use [ZizkaDB Cloud](https://db.zizka.ai). AGPL-3.0, no per-trace billing; self-hosted data never leaves your infrastructure. Self-hosted runs **one agent with one API key**; multiple agents are on Cloud.
 
 **In plain words:** ZizkaDB is a flight recorder for AI agents. It records every step an agent takes and which step led to it, so when an agent does something unexpected, you can see exactly why.
 
@@ -303,7 +303,7 @@ Use ZizkaDB to **audit AI agents** in production, debug them from cause to effec
 | --- | --- | --- |
 | **Debug** | `db.why(event_id)` | The causal chain behind any event |
 | | `db.at(agent, timestamp)` | What the agent knew at a past moment |
-| | `db.baseline(agent)` | Drift detection: alerts when behavior shifts from past sessions |
+| | `db.behavior_change(agent, window)` | Drift detection: what changed vs the previous period, as measured checks |
 | | Event timeline (dashboard) | Each agent's events over time as spikes by event type, errors in red; click any spike to open its events and why chain |
 | **Causal agent memory** | `db.context_for(agent, task)` | Relevant past events as a prompt block (relevance × importance × recency) |
 | | `db.search(query, mode=)` | Keyword search out of the box; hybrid keyword + vector with embeddings |
@@ -326,7 +326,7 @@ Article 12 of the EU AI Act requires high-risk AI systems to automatically keep 
 - **Who and which version.** Every event records the credential that wrote it (`metadata.written_by`, set by the server and covered by the checksum and hash chain) and, when set, the agent version that ran (`metadata.agent_version`).
 - **Session replay.** Step through any past session event by event.
 - **Time-travel debugging.** Rebuild exactly what the agent knew at any moment with `db.at()`.
-- **Agent drift measurement.** `db.baseline()` gives a drift score and flags when an agent starts behaving differently from its history.
+- **Agent drift measurement.** `db.behavior_change()` lists measured changes against the previous period of the same length, each with the counts behind it and the rule that flagged it.
 
 ZizkaDB supports your record-keeping obligations under EU AI Act Article 12 and is one building block of **EU AI Act compliance**; it doesn't make a system compliant on its own.
 
@@ -417,7 +417,7 @@ Limits are enforced by ZizkaDB Cloud. See [docs/README.md](docs/README.md#plan-l
 An open-source database built for AI agents. It records every agent action as an event linked to the event that caused it, so you can see why a decision was made (`why()`), what the agent knew at any past moment (`at()`), and prove the history wasn't changed (`verify_chain()`). It's the record of what the agent actually did, independent of the LLM.
 
 **Is ZizkaDB free?**  
-Self-hosting is free and open source (AGPL-3.0; the MCP server is MIT): one agent with one API key, data on your own servers. [ZizkaDB Cloud](https://db.zizka.ai) is the paid managed service, with multiple agents, agent fleets and agent-to-agent message recording.
+Self-hosting is free and open source (AGPL-3.0; the MCP server is MIT): one agent with one API key, data on your own servers. [ZizkaDB Cloud](https://db.zizka.ai) is the paid managed service, with multiple agents, each with its own API key.
 
 **Does ZizkaDB need an OpenAI key?**  
 No. Keyword search works with no embedding provider. Semantic and hybrid search can embed locally, use OpenAI, or use your own key.

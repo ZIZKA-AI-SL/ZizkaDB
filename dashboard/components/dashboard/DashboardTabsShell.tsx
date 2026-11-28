@@ -6,22 +6,18 @@ import { BrandLogo } from '@/components/BrandLogo'
 import { Tabs, type TabItem } from '@/components/ui/Tabs'
 import { AgentSelector } from '@/components/dashboard/AgentSelector'
 import { AccountMenu } from '@/components/dashboard/AccountMenu'
-import { useEdition } from '@/hooks/useEdition'
 import { useAgents } from '@/hooks/useAgents'
 import { useSelectedAgent } from '@/hooks/useSelectedAgent'
 import { colors } from '@/lib/design-tokens'
 import { TelemetryUpdatesPrompt } from '@/components/dashboard/TelemetryUpdatesPrompt'
 
-/** Tabs available in every edition, in display order. */
+/** Dashboard tabs, in display order. */
 const BASE_TABS = [
   { href: '/dashboard/activity', label: 'Activity' },
   { href: '/dashboard/behavior', label: 'Agent Behavior' },
   { href: '/dashboard/reports', label: 'Reports' },
   { href: '/dashboard/suggestions', label: 'Suggestions' },
 ]
-
-/** Managed-only: fleet-level view across agents. */
-const FLEET_TAB = { href: '/dashboard/fleet', label: 'Agent Fleets' }
 
 export function DashboardTabsShell({ children }: { children: ReactNode }) {
   return (
@@ -44,18 +40,14 @@ function ShellFallback({ children }: { children: ReactNode }) {
 function ShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname()
 
-  const { edition } = useEdition()
   const { agents } = useAgents()
   const { agentId, selectAgent } = useSelectedAgent(agents)
 
-  const tabDefs = edition === 'managed' ? [...BASE_TABS, FLEET_TAB] : BASE_TABS
-
   // Carry the selected agent across tab navigation so context isn't lost.
   const agentQuery = agentId ? `?agent=${encodeURIComponent(agentId)}` : ''
-  const items: TabItem[] = tabDefs.map((t) => ({
+  const items: TabItem[] = BASE_TABS.map((t) => ({
     label: t.label,
-    // Fleet is not agent-scoped.
-    href: t.href === FLEET_TAB.href ? t.href : `${t.href}${agentQuery}`,
+    href: `${t.href}${agentQuery}`,
     active: pathname === t.href || pathname.startsWith(`${t.href}/`),
   }))
 
