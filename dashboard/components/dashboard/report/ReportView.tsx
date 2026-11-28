@@ -50,7 +50,7 @@ export function ReportView({
           distribution={report.distribution.event_distribution}
           transitions={report.distribution.transitions}
         />
-        <ReliabilitySection drift={report.drift} summary={report.summary} />
+        <ReliabilitySection change={report.behavior_change} summary={report.summary} />
       </div>
 
       <ActionsTable actions={report.actions} limit={12} />

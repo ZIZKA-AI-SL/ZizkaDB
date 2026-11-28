@@ -66,3 +66,20 @@ def test_analytics_methods_hit_expected_paths(monkeypatch, method_name, call, ex
 
     assert seen["path"] == expected_path
     assert result == {"ok": True}
+
+
+def test_behavior_change_sends_window_and_bounds(monkeypatch):
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["params"] = dict(request.url.params)
+        return httpx.Response(200, json={"status": "ok", "checks": []})
+
+    db = _client(monkeypatch, handler)
+    try:
+        asyncio.run(db.behavior_change("a1", "custom", "2026-11-01T00:00:00Z", "2026-11-08T00:00:00Z"))
+        assert seen["params"] == {"window": "custom", "from": "2026-11-01T00:00:00Z", "to": "2026-11-08T00:00:00Z"}
+        asyncio.run(db.behavior_change("a1", "90d", to_ts="2026-11-08T00:00:00Z"))
+        assert seen["params"] == {"window": "90d", "to": "2026-11-08T00:00:00Z"}
+    finally:
+        asyncio.run(db._client.aclose())

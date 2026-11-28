@@ -6,7 +6,7 @@ report can be handed to a stakeholder as-is.
 
 This module is also the canonical home for the small analytics primitives
 (`distribution_pct`, `l1_distance`, `biggest_changes`, `window_metrics`, the
-drift score/verdict) that the baseline and behavior-change endpoints in
+drift score/verdict) that the older baseline endpoint in
 ``api/agents.py`` reuse. Keeping them here (a service, imported by the api layer)
 avoids duplicating the logic and avoids a circular import — the report route in
 ``api/agents.py`` imports this module, and this module imports nothing from the
@@ -23,6 +23,7 @@ import asyncio
 from datetime import datetime, timezone
 
 from services.actions import action_breakdown
+from services.behavior_change import compute_behavior_change, describe_check
 
 REPORT_VERSION = "1.0"
 
@@ -34,10 +35,6 @@ def _iso_utc(dt: datetime) -> str:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.isoformat()
-
-# A behavior baseline needs at least this many events before the window to be
-# statistically meaningful (mirrors api/agents.py::MINIMUM_BASELINE_EVENTS).
-MINIMUM_BASELINE_EVENTS = 50
 
 # Longest span a single report may cover, to bound query cost.
 MAX_RANGE_DAYS = 366
@@ -81,17 +78,6 @@ def biggest_changes(
         )
     deltas.sort(key=lambda d: abs(d["delta_pp"]), reverse=True)
     return [d for d in deltas[:top] if d["delta_pp"] != 0]
-
-
-def drift_verdict(behavior_change_pct: float) -> str:
-    """Map a 0-100 behavior-change score to a verdict the dashboard understands."""
-    if behavior_change_pct < 5:
-        return "stable"
-    if behavior_change_pct < 15:
-        return "minor_drift"
-    if behavior_change_pct < 30:
-        return "noticeable_drift"
-    return "significant_drift"
 
 
 # ── Time / validation helpers ──────────────────────────────────────────────
@@ -327,65 +313,42 @@ async def _sessions(pool, tenant_id, agent_id, from_dt, to_dt) -> list[dict]:
     ]
 
 
-async def _drift(pool, tenant_id, agent_id, from_dt, to_dt) -> dict | None:
-    """Behavior drift of the window vs. everything before it.
-
-    Returns ``None`` when there isn't enough history before the window to form a
-    meaningful baseline — an honest "not enough data" rather than a fake score.
-    """
-    baseline_count = (
-        await pool.fetchval(
-            "SELECT COUNT(*) FROM events WHERE tenant_id = $1 AND agent_id = $2 AND timestamp < $3",
-            tenant_id, agent_id, from_dt,
-        )
-        or 0
-    )
-    if baseline_count < MINIMUM_BASELINE_EVENTS:
-        return None
-
-    baseline = await window_metrics(pool, tenant_id, agent_id, None, from_dt)
-    recent = await window_metrics(pool, tenant_id, agent_id, from_dt, to_dt)
-
-    dist_shift = l1_distance(baseline["event_distribution"], recent["event_distribution"])
-    trans_shift = l1_distance(baseline["transitions"], recent["transitions"])
-    error_delta = recent["error_rate_pct"] - baseline["error_rate_pct"]
-    error_component = min(abs(error_delta) / 20.0, 1.0)
-
-    score = 0.4 * dist_shift + 0.4 * trans_shift + 0.2 * error_component
-    change_pct = round(score * 100, 1)
-
-    biggest = biggest_changes(
-        "event_distribution", baseline["event_distribution"], recent["event_distribution"]
-    ) + biggest_changes("transitions", baseline["transitions"], recent["transitions"])
-    biggest.sort(key=lambda d: abs(d["delta_pp"]), reverse=True)
-
-    return {
-        "score": round(score, 4),
-        "verdict": drift_verdict(change_pct),
-        "behavior_change_pct": change_pct,
-        "error_rate_change_pp": round(error_delta, 2),
-        "biggest_changes": biggest[:8],
-    }
+async def _behavior_change(pool, tenant_id, agent_id, from_dt, to_dt) -> dict:
+    """Behavior change of the report period against the period of the same
+    length before it: the same checks as ``GET /v1/agents/{id}/behavior-change``."""
+    span = to_dt - from_dt
+    return await compute_behavior_change(pool, tenant_id, agent_id, from_dt - span, from_dt, to_dt)
 
 
 # ── Health + recommendations (deterministic, cite the metric) ──────────────
 
 
-def derive_health(summary: dict, drift: dict | None) -> str:
+# Health turns to "drift" at this many flagged behavior changes, and to
+# "attention" at one or more.
+DRIFT_FLAGGED_CHECKS = 3
+
+
+def _flagged(change: dict | None) -> list[dict]:
+    if not change or change.get("status") != "ok":
+        return []
+    return [c for c in change["checks"] if c["flagged"]]
+
+
+def derive_health(summary: dict, change: dict | None) -> str:
     """Single health verdict for the window (tones match the dashboard)."""
     if summary["total_events"] == 0:
         return "idle"
-    verdict = drift["verdict"] if drift else None
+    flagged = len(_flagged(change))
     if summary["error_rate_pct"] > 10:
         return "error"
-    if verdict in ("noticeable_drift", "significant_drift"):
+    if flagged >= DRIFT_FLAGGED_CHECKS:
         return "drift"
-    if summary["error_rate_pct"] > 5 or verdict == "minor_drift":
+    if summary["error_rate_pct"] > 5 or flagged:
         return "attention"
     return "healthy"
 
 
-def build_recommendations(summary: dict, drift: dict | None, previous: dict) -> list[dict]:
+def build_recommendations(summary: dict, change: dict | None, previous: dict) -> list[dict]:
     """Rule-based, deterministic recommendations. Each cites the metric behind it."""
     recs: list[dict] = []
 
@@ -434,14 +397,15 @@ def build_recommendations(summary: dict, drift: dict | None, previous: dict) -> 
             }
         )
 
-    if drift and drift["verdict"] in ("noticeable_drift", "significant_drift"):
+    flagged = _flagged(change)
+    if flagged:
+        listed = "; ".join(describe_check(c) for c in flagged[:3])
         recs.append(
             {
-                "severity": "warning",
+                "severity": "warning" if len(flagged) >= DRIFT_FLAGGED_CHECKS else "info",
                 "category": "behavior",
-                "title": f"Behavior drift detected ({drift['behavior_change_pct']}%)",
-                "detail": "This agent is behaving differently from its historical baseline. Check the "
-                "biggest changes to confirm it's intended and not a regression.",
+                "title": f"{len(flagged)} behavior change{'s' if len(flagged) != 1 else ''} flagged vs the previous period",
+                "detail": f"{listed}. Check that these changes are intended and not a regression.",
             }
         )
 
@@ -500,13 +464,13 @@ async def build_report(
     # concurrently (≈2 round-trips total rather than ~8 sequential ones).
     summary = await _summary(pool, tenant_id, agent_id, from_dt, to_dt)
 
-    prev_summary, timeseries, top_raw, distribution, sessions, drift, actions = await asyncio.gather(
+    prev_summary, timeseries, top_raw, distribution, sessions, change, actions = await asyncio.gather(
         _summary(pool, tenant_id, agent_id, prev_from, from_dt),
         _timeseries(pool, tenant_id, agent_id, from_dt, to_dt, granularity),
         _top_events(pool, tenant_id, agent_id, from_dt, to_dt),
         window_metrics(pool, tenant_id, agent_id, from_dt, to_dt),
         _sessions(pool, tenant_id, agent_id, from_dt, to_dt),
-        _drift(pool, tenant_id, agent_id, from_dt, to_dt),
+        _behavior_change(pool, tenant_id, agent_id, from_dt, to_dt),
         action_breakdown(pool, tenant_id, agent_id, from_ts=from_dt, to_ts=to_dt),
     )
 
@@ -520,7 +484,7 @@ async def build_report(
         "sessions": prev_summary["sessions"],
         "error_rate_pct": prev_summary["error_rate_pct"],
     }
-    summary["health"] = derive_health(summary, drift)
+    summary["health"] = derive_health(summary, change)
 
     return {
         "agent": agent_id,
@@ -542,6 +506,7 @@ async def build_report(
         # Which tools / APIs were called in the period, with error rates.
         "actions": actions,
         "sessions": sessions,
-        "drift": drift,
-        "recommendations": build_recommendations(summary, drift, summary["previous"]),
+        # Measured changes vs the previous period of the same length.
+        "behavior_change": change,
+        "recommendations": build_recommendations(summary, change, summary["previous"]),
     }

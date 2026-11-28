@@ -25,22 +25,10 @@ const OSS_TABS: TabItem[] = [
   { href: '/dashboard/suggestions', label: 'Suggestions', active: false },
 ]
 
-const MANAGED_TABS: TabItem[] = [
-  ...OSS_TABS,
-  { href: '/dashboard/fleet', label: 'Agent Fleets', active: false },
-]
-
 describe('Tabs', () => {
   it('renders four tabs for the open-source edition', () => {
     render(<Tabs items={OSS_TABS} />)
     expect(screen.getAllByRole('tab')).toHaveLength(4)
-    expect(screen.queryByText('Agent Fleets')).toBeNull()
-  })
-
-  it('renders five tabs including Agent Fleets for managed plans', () => {
-    render(<Tabs items={MANAGED_TABS} />)
-    expect(screen.getAllByRole('tab')).toHaveLength(5)
-    expect(screen.getByText('Agent Fleets')).toBeInTheDocument()
   })
 
   it('exposes the active tab via aria-selected', () => {

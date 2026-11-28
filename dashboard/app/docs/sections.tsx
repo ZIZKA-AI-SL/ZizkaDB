@@ -240,8 +240,8 @@ const SDK_METHODS = [
     desc: "Memory block formatted for system prompt injection.",
   },
   {
-    method: "baseline(agent)",
-    desc: "Behavioral baseline and drift score vs historical sessions.",
+    method: "behavior_change(agent, window)",
+    desc: "What changed vs the previous period of the same length (24h, 7d, 30d, 90d), as measured checks.",
   },
   {
     method: "memory_diff(session_id)",
@@ -489,10 +489,10 @@ await db.log(agent="my-bot", event="started", data={})`}</Code>
           work without embeddings.
         </p>
       </Step>
-      <Step n={3} title="Use drift & search">
+      <Step n={3} title="Use behavior change & search">
         <p style={S.p}>
-          Once you have enough sessions, use{" "}
-          <code style={codeMonoDark}>baseline()</code> and
+          Once you have a few days of events, use{" "}
+          <code style={codeMonoDark}>behavior_change()</code> (or the Behavior tab) and
           semantic search in the dashboard or SDK.
         </p>
       </Step>
@@ -627,9 +627,9 @@ asyncio.run(main())`}</Code>
         max_tokens=2000,
     )
 
-    # Drift vs baseline (needs enough sessions with session_id)
-    baseline = await db.baseline("support-bot", recent_window=50)
-    print(baseline)
+    # What changed: last 7 days vs the 7 days before
+    change = await db.behavior_change("support-bot", "7d")
+    print(change["summary"])
 
 asyncio.run(main())`}</Code>
       </Step>
@@ -695,8 +695,8 @@ asyncio.run(run_turn("Hello", "sess_001"))`}</Code>
             a: "Configure embeddings in Settings. Log a few events first so there is history to search.",
           },
           {
-            q: "baseline shows warming_up",
-            a: "Log more sessions with session_id on each event. Drift needs volume.",
+            q: "Behavior shows \"Not enough data to compare\"",
+            a: "Each period needs at least 100 events. Pick a longer window (7d, 30d, 90d), or log more events with session_id on each.",
           },
         ].map((item) => (
           <div
@@ -807,7 +807,7 @@ const chain = await db.why(tool.eventId)
 chain.print()`}</Code>
       </Step>
 
-      <Step n={7} title="Search, replay, context, baseline">
+      <Step n={7} title="Search, replay, context, behavior change">
         <Code lang="typescript">{`// Semantic search
 const hits = await db.search({
   query: 'billing complaint',
@@ -828,8 +828,9 @@ const context = await db.contextFor({
   maxTokens: 2000,
 })
 
-// Behavioral drift
-const baseline = await db.baseline({ agent: 'support-bot', recentWindow: 50 })`}</Code>
+// What changed: last 7 days vs the 7 days before
+const change = await db.behaviorChange({ agent: 'support-bot', window: '7d' })
+const flagged = change.checks.filter((c) => c.flagged)`}</Code>
       </Step>
 
       <h2 style={{ ...S.h2, marginTop: 16 }}>
@@ -983,12 +984,12 @@ export function RestSection() {
   }'`}</Code>
       </Step>
 
-      <Step n={9} title="Agents, baseline, session diff, forget">
+      <Step n={9} title="Agents, behavior change, session diff, forget">
         <Code lang="bash">{`# List agents
 curl https://db.zizka.ai/v1/agents -H "Authorization: Bearer zizkadb_live_xxxx"
 
-# Behavioral baseline / drift
-curl "https://db.zizka.ai/v1/agents/support-bot/baseline?recent_window=50" \\
+# Behavior change: last 7 days vs the 7 days before (24h, 7d, 30d, 90d)
+curl "https://db.zizka.ai/v1/agents/support-bot/behavior-change?window=7d" \\
   -H "Authorization: Bearer zizkadb_live_xxxx"
 
 # Session summary
@@ -1035,7 +1036,7 @@ curl -X DELETE https://db.zizka.ai/v1/memory/forget \\
               ["GET", "/v1/memory/diff/{session_id}", "Session diff"],
               ["DELETE", "/v1/memory/forget", "GDPR erasure"],
               ["GET", "/v1/agents", "List agents"],
-              ["GET", "/v1/agents/{id}/baseline", "Drift baseline"],
+              ["GET", "/v1/agents/{id}/behavior-change", "Behavior change vs previous period"],
               ["GET", "/v1/agents/{id}/sessions", "List sessions"],
               ["GET", "/v1/settings/embeddings", "Embedding config"],
               ["PUT", "/v1/settings/embeddings", "Update embeddings (JWT)"],
@@ -1771,10 +1772,12 @@ tool = await db.log(..., event="tool_call", parent_id=msg.event_id)
 await db.why(tool.event_id)  # user_message → tool_call`,
         },
         {
-          title: "Sessions & baselines",
-          body: "Use session_id on every event in one run. After enough sessions, baseline() compares recent behavior to historical patterns and returns a drift score.",
-          code: `baseline = await db.baseline("support-bot", recent_window=50)
-# drift.score: 0 = identical, 1 = totally different`,
+          title: "Sessions & behavior change",
+          body: "Use session_id on every event in one run. behavior_change() compares a period (24h, 7d, 30d, 90d) with the period of the same length before it and returns measured checks: error rate, event types, steps, tools and session length, each with the counts on both sides.",
+          code: `change = await db.behavior_change("support-bot", "7d")
+for c in change["checks"]:
+    if c["flagged"]:
+        print(c["metric"], c["previous"]["value"], "->", c["current"]["value"])`,
         },
         {
           title: "Semantic search",

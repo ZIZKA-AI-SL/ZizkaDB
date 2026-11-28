@@ -2,18 +2,14 @@
 
 import { Suspense } from 'react'
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/ui'
-import { BehaviorPanel } from '@/components/dashboard/BehaviorPanel'
+import { BehaviorChangePanel } from '@/components/dashboard/BehaviorChangePanel'
 import { useAgents } from '@/hooks/useAgents'
 import { useSelectedAgent } from '@/hooks/useSelectedAgent'
-import { useAgentBehavior, type BehaviorWindow } from '@/hooks/useAgentBehavior'
+import { BEHAVIOR_WINDOWS, useBehaviorChange } from '@/hooks/useBehaviorChange'
+import type { BehaviorWindow } from '@/lib/api'
 import { colors, radii } from '@/lib/design-tokens'
 
-const WINDOWS: { key: BehaviorWindow; label: string }[] = [
-  { key: undefined, label: 'Sessions' },
-  { key: '24h', label: '24h' },
-  { key: '7d', label: '7d' },
-  { key: '30d', label: '30d' },
-]
+const WINDOWS: { key: BehaviorWindow; label: string }[] = BEHAVIOR_WINDOWS.map((key) => ({ key, label: key }))
 
 function WindowSelector({
   value,
@@ -32,7 +28,7 @@ function WindowSelector({
           const active = value === w.key
           return (
             <button
-              key={String(w.key)}
+              key={w.key}
               onClick={() => onChange(w.key)}
               aria-pressed={active}
               className="px-3 py-1 text-xs transition whitespace-nowrap"
@@ -55,7 +51,7 @@ function WindowSelector({
 function BehaviorContent() {
   const { agents, loading: agentsLoading, error: agentsError } = useAgents()
   const { agentId } = useSelectedAgent(agents)
-  const { baseline, loading, error, window, setWindow, recompute } = useAgentBehavior(agentId)
+  const { data, loading, error, window, pinned, setWindow, unpin, permalink } = useBehaviorChange(agentId)
 
   if (agentsLoading) return <Skeleton rows={6} />
   if (agentsError) return <ErrorState message={agentsError} />
@@ -66,7 +62,7 @@ function BehaviorContent() {
         <PageHeader title="Agent Behavior" />
         <EmptyState
           title="No agents yet"
-          description="Behavior baselines are built from recorded sessions. Once an agent starts logging events, its baseline appears here."
+          description="Behavior change is measured from recorded events. Once an agent starts logging events, it appears here."
         />
       </>
     )
@@ -80,7 +76,7 @@ function BehaviorContent() {
             Agent Behavior
           </h1>
           <p className="text-xs mt-1" style={{ color: colors.textMuted }}>
-            How this agent&apos;s recent behavior compares with its established baseline.
+            What changed in this agent&apos;s behavior compared with the period of the same length before.
           </p>
         </div>
         <WindowSelector value={window} onChange={setWindow} />
@@ -90,17 +86,12 @@ function BehaviorContent() {
         <Skeleton rows={6} />
       ) : error ? (
         <ErrorState message={error} />
-      ) : baseline && agentId ? (
-        <BehaviorPanel
-          baseline={baseline}
-          agentId={agentId}
-          window={window}
-          onRecompute={recompute}
-        />
+      ) : data ? (
+        <BehaviorChangePanel data={data} permalink={permalink} pinned={pinned} onUnpin={unpin} />
       ) : (
         <EmptyState
-          title="Not enough sessions yet"
-          description="Behavior baselines need recorded sessions. Log events with this agent, then check back."
+          title="No behavior data yet"
+          description="Behavior change is measured from recorded events. Log events with this agent, then check back."
         />
       )}
     </>

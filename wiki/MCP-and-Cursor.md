@@ -66,7 +66,8 @@ Dev key `zizkadb_dev_local` is auto-injected on localhost (matches `DEV_API_KEY`
 | `why` | Causal chain |
 | `query_events` | List/filter recent events |
 | `time_travel` | State at timestamp |
-| `get_baseline` | Behavioral baseline vs recent sessions |
+| `get_baseline` | Older drift score: recent sessions vs history |
+| `get_behavior_change` | What changed vs the previous period of the same length (24h, 7d, 30d, 90d), as measured checks |
 | `get_token_usage` | Token/cost aggregation for an agent |
 | `get_token_optimization` | Deterministic token-waste suggestions |
 | `memory_diff` | What changed after a session |

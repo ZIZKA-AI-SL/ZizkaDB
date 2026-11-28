@@ -11,7 +11,7 @@ Key facts:
 - Works without OpenAI: keyword search is built in; embeddings are optional (local, OpenAI or your own key).
 - Integrations: LangChain, CrewAI, LangGraph, LiveKit voice agents, OpenClaw (plugin), MCP (Claude, Cursor), REST API.
 - Self-hosted (this repo, free): one agent with one API key; data stays on your servers.
-- ZizkaDB Cloud (https://db.zizka.ai, paid): multiple agents, agent fleets and agent-to-agent message recording.
+- ZizkaDB Cloud (https://db.zizka.ai, paid): multiple agents, each with its own API key.
 - Made by Zizka AI (https://zizka.ai).
 
 ## Start

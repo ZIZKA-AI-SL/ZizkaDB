@@ -420,3 +420,21 @@ class TestTelemetryEnv:
         monkeypatch.setenv("CI", "0")
         monkeypatch.setattr(server.os.path, "exists", lambda p: False)
         assert server._detect_env() == "machine"
+
+
+class TestGetBehaviorChange:
+    @pytest.mark.asyncio
+    async def test_defaults_to_seven_days(self):
+        from zizkadb_mcp.server import get_behavior_change
+        with _patch_api({"status": "ok", "checks": []}) as api:
+            result = await get_behavior_change("support bot")
+        assert result["status"] == "ok"
+        api.assert_awaited_once_with("GET", "/agents/support%20bot/behavior-change?window=7d")
+
+    @pytest.mark.asyncio
+    async def test_custom_window_passes_bounds(self):
+        from zizkadb_mcp.server import get_behavior_change
+        with _patch_api({"status": "ok"}) as api:
+            await get_behavior_change("bot", "custom", "2026-11-01T00:00:00Z", "2026-11-08T00:00:00Z")
+        path = api.await_args.args[1]
+        assert "window=custom" in path and "from=2026-11-01" in path and "to=2026-11-08" in path

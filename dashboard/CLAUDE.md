@@ -28,7 +28,6 @@ so back/forward, refresh, bookmarking and sharing all work.
 | Agent Behavior | `/dashboard/behavior` | all |
 | Reports | `/dashboard/reports` | all — per-agent, date-ranged report (see below) |
 | Suggestions | `/dashboard/suggestions` | all — per-agent, AI evidence-backed recommendations (see below) |
-| Agent Fleets | `/dashboard/fleet` | managed only; OSS redirects to Activity |
 | Settings | `/dashboard/settings` | all — header icon, not a tab |
 
 Legacy routes kept as redirects: `/dashboard` and `/dashboard/search` → Activity;
@@ -86,8 +85,8 @@ cd dashboard && npm run lint && npm run build && npm run test
 ```
 
 All three must pass. `npm run test` is Vitest + React Testing Library, covering
-the pure helpers in `lib/events.ts`, the data hooks, and the `Tabs`/`FleetTable`
-components.
+the pure helpers in `lib/events.ts`, the data hooks, and the `Tabs` and
+`BehaviorChangePanel` components.
 
 Vitest runs with `pool: 'forks'` and `singleFork: true` (see `vitest.config.ts`).
 The default worker-thread pool times out its RPC on synced filesystems such as

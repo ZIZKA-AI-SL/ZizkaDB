@@ -159,7 +159,7 @@ export default function LandingPage() {
           <p style={sectionTitle}>Two ways to run ZizkaDB</p>
           <h2 className="zdb-section-h2" style={h2}>Same product. Your infrastructure or ours.</h2>
           <p className="zdb-lead" style={{ ...lead, marginBottom: 48 }}>
-            Explore the dashboard your team gets — self-host the OSS stack or use managed cloud with Fleet.
+            Explore the dashboard your team gets — self-host the OSS stack for one agent, or use managed cloud for several.
           </p>
 
           <div
@@ -193,7 +193,7 @@ export default function LandingPage() {
                 Managed cloud
               </h3>
               <p style={{ fontSize: 14, color: M.muted, margin: "0 0 16px", lineHeight: 1.6 }}>
-                Hosted on db.zizka.ai — includes Fleet ranking across agents and projects.
+                Hosted on db.zizka.ai — several agents, each with its own API key.
               </p>
               <LiveDashboardDemo variant="managed" autoRotateMs={6000} />
               <div style={{ marginTop: 16 }}>

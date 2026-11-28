@@ -9,7 +9,7 @@ const ROWS: [string, string, string, string, string][] = [
   ["Time travel (state at T)", "✗", "✗", "✗", "✓"],
   ["Semantic search on history", "✗", "✓", "✓", "✓"],
   ["Behavioral baseline / drift", "✗", "✗", "✗", "✓"],
-  ["Cross-agent fleet queries", "✗", "✗", "✗", "✓"],
+  ["Several agents per account (Cloud)", "✗", "✗", "✗", "✓"],
   ["Self-host free", "✓", "✓", "✗", "✓"],
 ];
 

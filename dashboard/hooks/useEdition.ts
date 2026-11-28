@@ -12,7 +12,7 @@ export interface EditionState {
   loading: boolean
 }
 
-/** Plans that mean "managed cloud" (multi-agent + fleet). */
+/** Plans that mean "managed cloud" (several agents). */
 const MANAGED_PLANS = new Set(['pro', 'team'])
 
 /**
@@ -26,10 +26,10 @@ const MANAGED_PLANS = new Set(['pro', 'team'])
  * Why a fallback is needed: the plan is only populated when
  * `API_KEY_LIMITS_ENFORCED=true` (off by default), and self-hosted installs get
  * `users.plan` backfilled to 'pro' on every boot — so plan alone would show
- * fleet features to OSS users.
+ * multi-agent wording to OSS users.
  *
- * Fails CLOSED to `oss`: showing a self-hoster a Fleet tab they can't use is
- * worse than hiding it from a managed user, who can still reach it by URL.
+ * Fails CLOSED to `oss`: showing a self-hoster multi-agent options they can't
+ * use is worse than hiding them from a managed user.
  */
 export function useEdition(): EditionState {
   const envMode = process.env.NEXT_PUBLIC_DEPLOYMENT_MODE?.trim().toLowerCase()

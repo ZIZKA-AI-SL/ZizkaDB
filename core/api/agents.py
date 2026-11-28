@@ -26,7 +26,7 @@ from services.rate_limiter import (
     SlidingWindowStrategy,
     check_rate_fail_open,
 )
-from services import reports, timeline, token_optimization, token_usage
+from services import behavior_change, reports, timeline, token_optimization, token_usage
 from services.actions import action_breakdown, action_distribution
 from services.agent_limits import assert_agent_slot, lock_agent_row
 from services import token_optimization_config
@@ -1052,228 +1052,46 @@ async def agent_baseline(
     }
 
 
-# ── Time-windowed behavior change ──────────────────────────────────────────
+# ── Behavior change: measured checks, period vs the period before ──────────
 #
-# Unlike the session-count baseline above, this endpoint measures behavior
-# change between a calendar-time window (24h / 7d / 30d / custom) and the
-# entire history of events before that window (the baseline epoch).
-#
-# Calculation only starts once there are >= 50 events before the window,
-# ensuring the baseline epoch is statistically meaningful.
-#
-# Composite score (0-100 %):
-#   40 % * L1(event_distribution_baseline, event_distribution_current)
-#   40 % * L1(transition_baseline,         transition_current)
-#   20 % * min(|error_rate_delta_pp| / 20, 1.0)   <- capped at ±20pp = 100 %
-
-
-async def _baseline_for_timewindow(
-    pool,
-    tenant_id: str,
-    agent_id: str,
-    from_ts: datetime | None,
-    to_ts: datetime,
-) -> dict:
-    """Compute baseline metrics for events in [from_ts, to_ts)."""
-    if from_ts is None:
-        ts_filter = "timestamp < $3"
-        params_base = (tenant_id, agent_id, to_ts)
-    else:
-        ts_filter = "timestamp >= $3 AND timestamp < $4"
-        params_base = (tenant_id, agent_id, from_ts, to_ts)
-
-    type_rows = await pool.fetch(
-        f"""
-        SELECT event_type AS key, COUNT(*) AS count
-        FROM events
-        WHERE tenant_id = $1 AND agent_id = $2 AND {ts_filter}
-        GROUP BY event_type
-        """,
-        *params_base,
-    )
-
-    transition_rows = await pool.fetch(
-        f"""
-        SELECT
-            p.event_type || ' -> ' || c.event_type AS key,
-            COUNT(*) AS count
-        FROM events c
-        JOIN events p ON c.parent_event_id = p.event_id AND p.tenant_id = c.tenant_id
-        WHERE c.tenant_id = $1 AND c.agent_id = $2 AND {ts_filter.replace('timestamp', 'c.timestamp')}
-        GROUP BY p.event_type, c.event_type
-        ORDER BY count DESC
-        LIMIT 20
-        """,
-        *params_base,
-    )
-
-    error_row = await pool.fetchrow(
-        f"""
-        SELECT
-            COUNT(*) FILTER (
-                WHERE event_type ILIKE '%error%'
-                   OR event_type ILIKE '%fail%'
-                   OR data ? 'error'
-            )::float * 100.0 / NULLIF(COUNT(*), 0) AS pct
-        FROM events
-        WHERE tenant_id = $1 AND agent_id = $2 AND {ts_filter}
-        """,
-        *params_base,
-    )
-
-    actions = await action_breakdown(pool, tenant_id, agent_id, from_ts=from_ts, to_ts=to_ts)
-
-    total_events = sum(r["count"] for r in type_rows)
-    return {
-        "events":             total_events,
-        "event_distribution": _distribution(type_rows, "key"),
-        "transitions":        _distribution(transition_rows, "key"),
-        "error_rate_pct":     round(error_row["pct"] or 0, 2),
-        "actions":            actions,
-        "action_distribution": action_distribution(actions),
-    }
-
-
-MINIMUM_BASELINE_EVENTS = 50
-MINIMUM_CURRENT_EVENTS  = 10
+# The last 24h / 7d / 30d / 90d (or an exact from/to) against the period of the
+# same length just before it. Returns a list of checks, each a measured fact
+# with the counts on both sides and the rule that flags it. No composite score.
+# See services/behavior_change.py.
 
 
 @router.get("/{agent_id}/behavior-change")
 async def agent_behavior_change(
     agent_id: str,
-    window: str = Query(default="7d", pattern=r"^(24h|7d|30d|custom)$"),
-    from_ts: str | None = Query(default=None),
-    to_ts:   str | None = Query(default=None),
-    tenant:  dict = Depends(get_tenant),
+    window: str = Query(default="7d", pattern=r"^(24h|7d|30d|90d|custom)$"),
+    from_: str | None = Query(default=None, alias="from", description="ISO-8601 start (custom window)"),
+    to: str | None = Query(
+        default=None,
+        description="ISO-8601 end. Presets end here, rounded down to the hour (default now).",
+    ),
+    from_ts: str | None = Query(default=None, description="Older name of `from`."),
+    to_ts: str | None = Query(default=None, description="Older name of `to`."),
+    tenant: dict = Depends(get_tenant),
 ):
     """
-    Time-windowed behavior change for an agent.
+    What changed in this agent's behavior: the selected period against the
+    period of the same length just before it.
 
-    Compares the event distribution and transition patterns inside the selected
-    time window against all events before that window (the baseline epoch).
-    Returns a composite behavior change percentage (0-100) and a breakdown of
-    contributing factors.
-
-    Requires >= 50 events before the window to establish a meaningful baseline.
+    Each check is one measured fact (error rate, share of an event type, a
+    transition or a tool, a tool's error rate, events per session, session
+    duration) with the counts on both sides and the rule that flags it.
+    Deterministic: the same request returns the same response.
     """
-    agent_id  = _validate_agent_id(agent_id)
+    agent_id = _validate_agent_id(agent_id)
     await assert_agent_allowed(tenant, agent_id)
-    pool      = get_pool()
-    tenant_id = tenant["tenant_id"]
 
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-
-    if window == "24h":
-        win_start = now - timedelta(hours=24)
-        win_end   = now
-    elif window == "7d":
-        win_start = now - timedelta(days=7)
-        win_end   = now
-    elif window == "30d":
-        win_start = now - timedelta(days=30)
-        win_end   = now
-    else:
-        if not from_ts or not to_ts:
-            raise bad_request(detail="from_ts and to_ts are required for custom window")
-        try:
-            win_start = datetime.fromisoformat(from_ts.replace("Z", "+00:00")).replace(tzinfo=None)
-            win_end   = datetime.fromisoformat(to_ts.replace("Z", "+00:00")).replace(tzinfo=None)
-        except ValueError:
-            raise bad_request(detail="from_ts / to_ts must be ISO 8601 timestamps")
-
-    baseline_count = await pool.fetchval(
-        "SELECT COUNT(*) FROM events WHERE tenant_id = $1 AND agent_id = $2 AND timestamp < $3",
-        tenant_id, agent_id, win_start,
-    ) or 0
-
-    if baseline_count < MINIMUM_BASELINE_EVENTS:
-        total = await pool.fetchval(
-            "SELECT COUNT(*) FROM events WHERE tenant_id = $1 AND agent_id = $2",
-            tenant_id, agent_id,
-        ) or 0
-        return {
-            "agent":                    agent_id,
-            "status":                   "insufficient_data",
-            "message":                  (
-                f"Need at least {MINIMUM_BASELINE_EVENTS} events before the selected window to "
-                f"establish a baseline epoch. You have {baseline_count} pre-window events "
-                f"({total} total). Keep logging."
-            ),
-            "total_events":             total,
-            "baseline_events_needed":   MINIMUM_BASELINE_EVENTS,
-            "baseline_events_available": baseline_count,
-            "window":                   window,
-        }
-
-    current_count = await pool.fetchval(
-        "SELECT COUNT(*) FROM events WHERE tenant_id = $1 AND agent_id = $2 AND timestamp >= $3 AND timestamp < $4",
-        tenant_id, agent_id, win_start, win_end,
-    ) or 0
-
-    if current_count < MINIMUM_CURRENT_EVENTS:
-        return {
-            "agent":               agent_id,
-            "status":              "no_current_data",
-            "message":             (
-                f"Only {current_count} events in the selected {window} window. "
-                f"Need at least {MINIMUM_CURRENT_EVENTS} for a meaningful comparison."
-            ),
-            "current_event_count": current_count,
-            "window":              window,
-            "window_start":        win_start.isoformat(),
-            "window_end":          win_end.isoformat(),
-        }
-
-    baseline_w = await _baseline_for_timewindow(pool, tenant_id, agent_id, None,      win_start)
-    current_w  = await _baseline_for_timewindow(pool, tenant_id, agent_id, win_start, win_end)
-
-    dist_shift    = _l1_distance(baseline_w["event_distribution"], current_w["event_distribution"])
-    trans_shift   = _l1_distance(baseline_w["transitions"],        current_w["transitions"])
-    error_delta   = current_w["error_rate_pct"] - baseline_w["error_rate_pct"]
-    error_component = min(abs(error_delta) / 20.0, 1.0)
-
-    behavior_score = 0.4 * dist_shift + 0.4 * trans_shift + 0.2 * error_component
-    behavior_change_pct = round(behavior_score * 100, 1)
-
-    if behavior_change_pct < 5:
-        verdict = "stable"
-    elif behavior_change_pct < 15:
-        verdict = "minor"
-    elif behavior_change_pct < 30:
-        verdict = "noticeable"
-    else:
-        verdict = "significant"
-
-    biggest = (
-        _biggest_changes("event_distribution", baseline_w["event_distribution"], current_w["event_distribution"])
-        + _biggest_changes("transitions",       baseline_w["transitions"],        current_w["transitions"])
-        # Which tool / API moved. Reported only: the score above is unchanged.
-        + _biggest_changes("actions",           baseline_w["action_distribution"], current_w["action_distribution"])
-    )
-    biggest.sort(key=lambda d: abs(d["delta_pp"]), reverse=True)
-
-    return {
-        "agent":               agent_id,
-        "status":              "ok",
-        "window":              window,
-        "window_start":        win_start.isoformat(),
-        "window_end":          win_end.isoformat(),
-        "behavior_change_pct": behavior_change_pct,
-        "verdict":             verdict,
-        "components": {
-            "distribution_shift_pct": round(dist_shift  * 100, 1),
-            "transition_shift_pct":   round(trans_shift * 100, 1),
-            "error_rate_delta_pp":    round(error_delta, 2),
-        },
-        "baseline_window": {
-            "to_ts":       win_start.isoformat(),
-            "event_count": baseline_w["events"],
-        },
-        "current_window": {
-            "from_ts":     win_start.isoformat(),
-            "to_ts":       win_end.isoformat(),
-            "event_count": current_w["events"],
-        },
-        "biggest_changes": biggest[:8],
-        "actions":         current_w["actions"],
-    }
+    start = from_ or from_ts
+    end = to or to_ts
+    try:
+        from_dt = reports.parse_utc_naive(start, "from") if start else None
+        to_dt = reports.parse_utc_naive(end, "to") if end else None
+        return await behavior_change.behavior_change(
+            get_pool(), tenant["tenant_id"], agent_id, window, to=to_dt, from_=from_dt,
+        )
+    except ValueError as exc:
+        raise bad_request(detail=str(exc))

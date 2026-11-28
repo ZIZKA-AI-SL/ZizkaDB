@@ -9,8 +9,8 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
         NEXT_PUBLIC_DEV_MODE: ${NEXT_PUBLIC_DEV_MODE:-false}
-        # Which edition the dashboard renders as: self_hosted (4 tabs) or
-        # managed (adds Agent Fleets). Mirrors the backend DEPLOYMENT_MODE.
+        # Which edition the dashboard renders as: self_hosted (one agent, one
+        # key) or managed (ZizkaDB Cloud). Mirrors the backend DEPLOYMENT_MODE.
         NEXT_PUBLIC_DEPLOYMENT_MODE: ${NEXT_PUBLIC_DEPLOYMENT_MODE:-self_hosted}
     container_name: zizkadb_dashboard
     ports:

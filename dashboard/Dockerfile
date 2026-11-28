@@ -11,7 +11,7 @@ ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_DEV_MODE=false
 ENV NEXT_PUBLIC_DEV_MODE=$NEXT_PUBLIC_DEV_MODE
-# Edition signal: self_hosted (4 tabs) or managed (adds Agent Fleets).
+# Edition signal: self_hosted (one agent, one key) or managed (ZizkaDB Cloud).
 ARG NEXT_PUBLIC_DEPLOYMENT_MODE=self_hosted
 ENV NEXT_PUBLIC_DEPLOYMENT_MODE=$NEXT_PUBLIC_DEPLOYMENT_MODE
 ENV NEXT_TELEMETRY_DISABLED=1

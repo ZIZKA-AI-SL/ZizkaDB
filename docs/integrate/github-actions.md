@@ -37,7 +37,7 @@ Framework callbacks (LangChain, CrewAI, LangGraph, LiveKit, OpenClaw), TypeScrip
 
 ## One agent per install
 
-The open-source edition records **one agent per install**, and the CI instance is a fresh install. Log all steps under one agent name. When a test logs a second name, the API answers `409 agent_limit_reached` and the action's report explains it. Multiple agents, fleets and agent-to-agent recording are part of [ZizkaDB Cloud](https://db.zizka.ai).
+The open-source edition records **one agent per install**, and the CI instance is a fresh install. Log all steps under one agent name. When a test logs a second name, the API answers `409 agent_limit_reached` and the action's report explains it. Multiple agents are part of [ZizkaDB Cloud](https://db.zizka.ai).
 
 ## Open a CI run on your machine
 
