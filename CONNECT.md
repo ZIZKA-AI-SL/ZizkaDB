@@ -64,7 +64,7 @@ export ZIZKADB_AGENT=my-bot
 
 ## Name your tools and API calls
 
-An event type like `tool_call` says *that* a tool ran. Name it and the dashboard, reports and drift detection show *which* one: `tool_call · lookup_order`, calls and error rate per tool, and "refund calls up 12pp" instead of "tool calls up".
+An event type like `tool_call` says *that* a tool ran. Name it and the dashboard, reports and behavior change show *which* one: `tool_call · lookup_order`, calls and error rate per tool, and "refund calls up 12pp" instead of "tool calls up".
 
 ```python
 call = await db.log_tool("support-bot", "lookup_order", args={"order_id": "ORD-8842"})

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "zizkadb-crewai"
 version = "0.1.5"
-description = "CrewAI logging helpers for ZizkaDB — observability and causal debugging for multi-agent crews"
+description = "CrewAI logging helpers for ZizkaDB — audit trail and causal debugging for multi-agent crews"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.10"
@@ -15,7 +15,7 @@ keywords = [
     "ai-agents",
     "causal-lineage",
     "agent-audit",
-    "observability",
+    "audit-trail",
     "zizkadb",
 ]
 classifiers = [

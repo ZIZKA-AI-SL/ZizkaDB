@@ -34,9 +34,7 @@
     "langchain",
     "crewai",
     "llm-debugging",
-    "behavioral-drift",
     "gdpr",
-    "observability",
     "zizkadb",
     "audit-trail",
     "tamper-evident",
@@ -44,7 +42,9 @@
     "article-12",
     "session-replay",
     "time-travel-debugging",
-    "drift-detection"
+    "behavior-change",
+    "dora",
+    "compliance"
   ],
   "author": "Zizka AI",
   "license": "AGPL-3.0",

@@ -10,7 +10,7 @@ readme = "README.md"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.10"
 authors = [{ name = "Zizka AI", email = "founder@zizka.ai" }]
-keywords = ["ai-agents", "causal-lineage", "agent-audit", "self-hosted", "langchain", "crewai", "llm-debugging", "behavioral-drift", "gdpr", "observability", "audit-trail", "tamper-evident", "eu-ai-act", "article-12", "session-replay", "time-travel-debugging", "drift-detection"]
+keywords = ["ai-agents", "causal-lineage", "agent-audit", "self-hosted", "langchain", "crewai", "llm-debugging", "gdpr", "audit-trail", "tamper-evident", "eu-ai-act", "article-12", "session-replay", "time-travel-debugging", "behavior-change", "dora", "compliance"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
