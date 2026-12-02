@@ -1,6 +1,6 @@
 # ZizkaDB Wiki
 
-**Don't observe — audit your AI agent.** ZizkaDB is a causal database for AI agents: causal lineage, time-travel debugging, session replay, a tamper-evident audit trail, agent memory, semantic search and dashboards. It is an agentic database built for agent auditability, and its record supports EU AI Act Article 12 logging as part of EU AI Act compliance.
+**Prove what your AI agents did.** ZizkaDB is an audit trail database for AI agents in regulated industries: every decision linked to its cause, checksummed and hash-chained, so an auditor can check that no record was changed. It supports record-keeping under the EU AI Act (Article 12), DORA and GDPR. Editions (open source, Cloud, Enterprise) are compared in the [README](https://github.com/ZIZKA-AI-SL/ZizkaDB#open-source-cloud-and-enterprise).
 
 | Resource | Link |
 |----------|------|
@@ -15,7 +15,9 @@
 | npm SDK | [zizkadb-sdk](https://www.npmjs.com/package/zizkadb-sdk) **0.8.0** |
 | OpenClaw plugin | [ClawHub @zizka-ai/zizkadb](https://clawhub.ai/plugins/@zizka-ai/zizkadb) · [npm zizkadb-openclaw](https://www.npmjs.com/package/zizkadb-openclaw) **0.1.2** |
 | Docs site | [db.zizka.ai/docs](https://db.zizka.ai/docs) |
-| Managed cloud (optional) | [db.zizka.ai/signup](https://db.zizka.ai/signup) |
+| Managed cloud (Frankfurt) | [db.zizka.ai/signup](https://db.zizka.ai/signup) |
+| Enterprise (your VPC) | [db.zizka.ai/enterprise](https://db.zizka.ai/enterprise) |
+| Trust & compliance | [db.zizka.ai/trust](https://db.zizka.ai/trust) |
 
 ---
 
@@ -28,9 +30,9 @@ When an agent misbehaves in production, scattered logs are not enough. ZizkaDB s
 | Why did the agent do that? | `why(event_id)` |
 | What did it know at 2pm Tuesday? | `at(agent, timestamp)` |
 | Find similar past failures | `search()` / `context_for()` |
-| Is this agent drifting? | Agent drift measurement: `baseline(agent)` drift score + dashboard |
+| Did this agent's behavior change? | `behavior_change(agent, window)`: measured checks against the previous period, with the counts on both sides |
 
-**Not** a vector DB alone. **Not** traces alone. An **operational database for AI agents**: every event is SHA-256 checksummed and hash-chained, so the record is cryptographic telemetry for AI agents that an agent audit can verify, and agent drift shows up as a measured score.
+**Not** a vector DB alone. **Not** traces alone. An **operational database for AI agents**: every event is SHA-256 checksummed and hash-chained, so the record is one an auditor can verify, and behavior change shows up as measured counts.
 
 ---
 

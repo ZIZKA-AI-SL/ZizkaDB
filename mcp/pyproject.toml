@@ -11,7 +11,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Zizka AI", email = "founder@zizka.ai" }]
-keywords = ["mcp", "ai", "agents", "audit", "observability", "zizkadb", "claude", "cursor", "causal-lineage", "audit-trail", "tamper-evident", "eu-ai-act", "article-12", "session-replay", "time-travel-debugging", "drift-detection"]
+keywords = ["mcp", "ai", "agents", "audit", "zizkadb", "claude", "cursor", "causal-lineage", "audit-trail", "tamper-evident", "eu-ai-act", "article-12", "session-replay", "time-travel-debugging", "behavior-change", "dora", "gdpr"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",

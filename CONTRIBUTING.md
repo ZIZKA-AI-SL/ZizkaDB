@@ -2,7 +2,7 @@
 
 Thank you for your interest in ZizkaDB. We welcome bug reports, documentation improvements, SDK and integration work, dashboard UX, and core API changes — whether you are fixing a typo or designing a new primitive.
 
-This guide explains how to get started, what we expect in pull requests, and the extra care required when changing a **multi-tenant operational database** (schema, auth, event storage, and drift baselines).
+This guide explains how to get started, what we expect in pull requests, and the extra care required when changing a **multi-tenant audit trail database** (schema, auth, event storage, and the hash chain).
 
 **Quick links**
 
@@ -29,12 +29,12 @@ You do **not** need a large PR to help.
 
 | Type | Examples |
 |------|----------|
-| **Report bugs** | Events not appearing, drift score wrong, MCP tool failing — open a [GitHub issue](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues) with repro steps |
+| **Report bugs** | Events not appearing, behavior change check wrong, MCP tool failing — open a [GitHub issue](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues) with repro steps |
 | **Improve docs** | README, wiki, `dashboard/app/docs`, integration guides |
 | **Fix issues** | Pick an open issue or ask on the [community board](https://db.zizka.ai/community) |
 | **SDKs & MCP** | Python / TypeScript SDK, `zizkadb-mcp` tools |
 | **Integrations** | LangChain, CrewAI (PyPI adapters); example patterns for other frameworks (`examples/`) |
-| **Dashboard** | Agent views, drift UI, settings |
+| **Dashboard** | Agent views, behavior change, settings |
 | **Core API** | Event pipeline, search, baselines, auth |
 | **Examples** | Minimal demos under `examples/` |
 | **Discuss design** | Open an issue or community post before large architectural changes |

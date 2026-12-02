@@ -2,7 +2,7 @@
 
 **PyPI:** [zizkadb-crewai 0.1.5](https://pypi.org/project/zizkadb-crewai/0.1.5/) · requires `zizkadb-sdk>=0.5.0`
 
-Self-hosted, open-source **observability and causal debugging** for [CrewAI](https://crewai.com).
+Self-hosted, open-source **audit trail and causal debugging** for [CrewAI](https://crewai.com).
 
 A CrewAI run is normally a black box: when the output is wrong, it's hard to see which task or
 agent caused it. `zizkadb-crewai` logs every step of a crew run to [ZizkaDB](https://github.com/ZIZKA-AI-SL/ZizkaDB)

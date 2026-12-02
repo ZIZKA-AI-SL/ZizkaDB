@@ -1,6 +1,6 @@
 # CrewAI integration
 
-Self-hosted, open-source observability and **causal debugging** for [CrewAI](https://crewai.com).
+Self-hosted, open-source **audit trail and causal debugging** for [CrewAI](https://crewai.com).
 This page is the reference for using and extending the integration.
 
 - Package: [`zizkadb-crewai`](https://pypi.org/project/zizkadb-crewai/) (PyPI, AGPL-3.0)

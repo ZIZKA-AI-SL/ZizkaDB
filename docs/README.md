@@ -45,3 +45,5 @@ Start here if you are not sure which file to read.
 
 - **Self-hosted (this repository):** one agent with one API key, always enforced; no monthly event cap.
 - **ZizkaDB Cloud:** agents and API keys (Pro 3, Team 10; one key per agent) and events per calendar month (Pro 500,000, Team 1,500,000), enforced by the managed service.
+- **ZizkaDB Enterprise:** single-tenant in your VPC under a commercial licence (5, 50 or unlimited agents).
+- Full feature comparison, including the Cloud and Enterprise compliance controls: [README → Open source, Cloud and Enterprise](../README.md#open-source-cloud-and-enterprise).

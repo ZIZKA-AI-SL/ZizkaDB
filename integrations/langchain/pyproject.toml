@@ -15,7 +15,7 @@ keywords = [
     "ai-agents",
     "causal-lineage",
     "agent-audit",
-    "observability",
+    "audit-trail",
     "zizkadb",
 ]
 classifiers = [
