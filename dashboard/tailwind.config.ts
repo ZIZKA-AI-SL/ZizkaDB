@@ -8,6 +8,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Product (dashboard, login, signup) text colours from lib/design-tokens.ts.
+        ink: '#16133d',
+        'on-brand': '#ffffff',
         brand: {
           50:  '#f0fdf4',
           100: '#dcfce7',

@@ -7,18 +7,20 @@
 @tailwind utilities;
 
 :root {
-  /* Mirrors lib/design-tokens.ts (refined dark slate + indigo accent). */
-  --bg: #0b0f16;
-  --surface: #161c26;
-  --border: #2a3340;
-  --text: #e8edf5;
-  --muted: #9aa7b8;
-  --brand: #6366f1;
+  /* Mirrors lib/design-tokens.ts (light ZizkaDB theme, indigo accent). */
+  --bg: #f4f5fb;
+  --surface: #ffffff;
+  --border: #e2e4f0;
+  --text: #2a2d45;
+  --muted: #565b77;
+  --brand: #4f46e5;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
+  background: #f4f5fb; /* colors.bg */
+  color: #2a2d45; /* colors.text */
   font-family: 'Inter', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
@@ -31,12 +33,12 @@ body {
 /* Scrollbar */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #2a3340; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #3a4453; }
+::-webkit-scrollbar-thumb { background: #c8cce0; border-radius: 4px; } /* colors.borderStrong */
+::-webkit-scrollbar-thumb:hover { background: #a9aec8; }
 
 /* Visible keyboard focus for every interactive element (accessibility). */
 :focus-visible {
-  outline: 2px solid #6366f1;
+  outline: 2px solid #4f46e5;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -45,20 +47,20 @@ body {
    interactive elements opt in with these classes instead of each re-inventing
    hover feedback. */
 .row-hover { transition: background-color 120ms ease, border-color 120ms ease; }
-.row-hover:hover { background-color: #1f2733 !important; }
+.row-hover:hover { background-color: #eef0f8 !important; } /* colors.surfaceHover */
 
 .opt-hover { transition: background-color 120ms ease; }
-.opt-hover:hover { background-color: #1f2733 !important; }
+.opt-hover:hover { background-color: #eef0f8 !important; }
 
 .icon-hover { transition: background-color 120ms ease, color 120ms ease; }
-.icon-hover:hover { background-color: #1f2733; color: #e8edf5 !important; }
+.icon-hover:hover { background-color: #eef0f8; color: #16133d !important; }
 
 .link-hover { transition: color 120ms ease; }
-.link-hover:hover { color: #ffffff !important; }
+.link-hover:hover { color: #4f46e5 !important; } /* colors.accent */
 
 /* Works on any button tone (brightens bg + border + text together). */
 .btn-hover { transition: filter 120ms ease; }
-.btn-hover:not(:disabled):hover { filter: brightness(1.4); }
+.btn-hover:not(:disabled):hover { filter: brightness(1.08); }
 
 /* Code blocks that aren't styled by a component (e.g. onboarding snippets).
    Component-owned <pre> (JsonBlock, event payloads) set their own look and
@@ -120,3 +122,15 @@ pre:not(.pre-plain) {
   .report-insights__body[hidden] { display: block !important; }
   .report-insights__toggle svg:last-child { display: none; } /* hide the chevron */
 }
+
+/* Sidebar links: inactive items dim slightly and brighten on hover. */
+.sidebar-link:not([data-active]) { opacity: 0.85; }
+.sidebar-link:not([data-active]):hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+
+/* Overview agent cards lift slightly and take an indigo outline on hover. */
+.agent-card { transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease; }
+.agent-card:hover { transform: translateY(-2px); border-color: #4f46e5 !important; box-shadow: 0 8px 20px rgba(22, 19, 61, 0.1) !important; }
+@media (prefers-reduced-motion: reduce) { .agent-card:hover { transform: none; } }
+
+/* Product pages keep the canvas colour behind the frame, even past the content. */
+body:has([data-product-shell]) { background: #f4f5fb; /* colors.bg */ }

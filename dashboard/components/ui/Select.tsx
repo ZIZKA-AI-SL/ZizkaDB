@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { colors, radii } from '@/lib/design-tokens'
+import { colors, radii, shadows } from '@/lib/design-tokens'
 
 export interface SelectOption<T extends string = string> {
   value: T
@@ -102,7 +102,7 @@ export function Select<T extends string = string>({
             background: colors.surface,
             border: `1px solid ${colors.borderStrong}`,
             borderRadius: radii.lg,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+            boxShadow: shadows.raised,
           }}
         >
           {options.map((o, i) => {

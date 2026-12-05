@@ -6,6 +6,7 @@ import type { CSSProperties } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { StartTrialButton } from "./marketing/StartTrialButton";
 import { BRAND, brandCtaStyle } from "./brand";
+import { M } from "./marketing/marketing-theme";
 
 export type SiteNavActive =
   | "docs"
@@ -22,7 +23,7 @@ type SiteNavProps = {
 
 const linkStyle = (on: boolean): CSSProperties => ({
   fontSize: 14,
-  color: on ? "#fff" : "#ffffff",
+  color: on ? M.ink : M.muted,
   fontWeight: on ? 600 : 400,
   textDecoration: "none",
 });
@@ -32,9 +33,9 @@ const mobileLinkStyle = (on: boolean): CSSProperties => ({
   padding: "14px 0",
   fontSize: 16,
   fontWeight: on ? 600 : 500,
-  color: on ? "#fff" : "#ffffff",
+  color: on ? M.ink : M.muted,
   textDecoration: "none",
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
+  borderBottom: `1px solid ${M.line}`,
 });
 
 export function SiteNav({ active, suffix }: SiteNavProps) {
@@ -56,10 +57,10 @@ export function SiteNav({ active, suffix }: SiteNavProps) {
           width: 40px;
           height: 40px;
           padding: 0;
-          border: 1px solid rgba(255,255,255,0.16);
+          border: 1px solid ${M.lineStrong};
           border-radius: 10px;
-          background: rgba(255,255,255,0.06);
-          color: #fff;
+          background: #ffffff;
+          color: ${M.ink};
           cursor: pointer;
         }
         .site-nav-menu-btn:focus-visible {
@@ -70,7 +71,7 @@ export function SiteNav({ active, suffix }: SiteNavProps) {
           position: fixed;
           inset: 0;
           top: 56px;
-          background: rgba(0,0,0,0.55);
+          background: rgba(22,19,61,0.45);
           z-index: 98;
         }
         .site-nav-mobile-panel {
@@ -80,8 +81,8 @@ export function SiteNav({ active, suffix }: SiteNavProps) {
           right: 0;
           max-height: calc(100dvh - 56px);
           overflow-y: auto;
-          background: rgba(6,6,16,0.98);
-          border-bottom: 1px solid rgba(255,255,255,0.08);
+          background: rgba(255,255,255,0.98);
+          border-bottom: 1px solid ${M.line};
           padding: 8px 20px 24px;
           padding-bottom: calc(24px + env(safe-area-inset-bottom));
           z-index: 99;
@@ -94,10 +95,10 @@ export function SiteNav({ active, suffix }: SiteNavProps) {
           justifyContent: "space-between",
           padding: "0 max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right))",
           height: 56,
-          borderBottom: "1px solid rgba(255,255,255,0.08)",
+          borderBottom: `1px solid ${M.line}`,
           position: "sticky",
           top: 0,
-          background: "rgba(6,6,16,0.92)",
+          background: "rgba(255,255,255,0.92)",
           backdropFilter: "blur(10px)",
           zIndex: 100,
           gap: 12,
@@ -105,7 +106,7 @@ export function SiteNav({ active, suffix }: SiteNavProps) {
         }}
       >
         <div style={{ minWidth: 0, flexShrink: 1 }}>
-          <BrandLogo suffix={suffix} />
+          <BrandLogo theme="light" suffix={suffix} />
         </div>
 
         <div
@@ -126,10 +127,10 @@ export function SiteNav({ active, suffix }: SiteNavProps) {
             style={{
               fontSize: 14,
               fontWeight: 500,
-              color: "rgba(255,255,255,0.85)",
+              color: M.ink,
               textDecoration: "none",
               padding: "7px 16px",
-              border: "1px solid rgba(255,255,255,0.16)",
+              border: `1px solid ${M.lineStrong}`,
               borderRadius: 8,
             }}
           >
@@ -187,9 +188,9 @@ export function SiteNav({ active, suffix }: SiteNavProps) {
                   padding: "12px 16px",
                   fontSize: 15,
                   fontWeight: 600,
-                  color: "rgba(255,255,255,0.9)",
+                  color: M.ink,
                   textDecoration: "none",
-                  border: "1px solid rgba(255,255,255,0.16)",
+                  border: `1px solid ${M.lineStrong}`,
                   borderRadius: 10,
                 }}
               >

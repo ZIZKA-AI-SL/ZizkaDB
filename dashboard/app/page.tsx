@@ -23,6 +23,8 @@ import {
   ghostBtn,
   outlineBtn,
   card,
+  onDarkPrimaryBtn,
+  onDarkSecondaryBtn,
 } from "@/components/marketing/marketing-theme";
 import { GITHUB_URL } from "@/lib/constants";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
@@ -86,13 +88,13 @@ export default function LandingPage() {
           padding: "88px 40px 72px",
           position: "relative",
           overflow: "hidden",
-          background: "#000000",
+          background: M.heroBg,
           borderBottom: `1px solid ${M.line}`,
         }}
       >
         <HeroOperationalField />
         <div style={{ ...container(820), textAlign: "center", position: "relative", zIndex: 2 }}>
-          <p style={{ ...sectionTitle, marginBottom: 16 }} className="zdb-section-title">
+          <p style={{ ...sectionTitle, color: M.onDarkMuted, marginBottom: 16 }} className="zdb-section-title">
             Operational intelligence for AI agents
           </p>
           <h1
@@ -103,7 +105,7 @@ export default function LandingPage() {
               lineHeight: 1.1,
               margin: "0 0 20px",
               letterSpacing: -0.9,
-              color: M.ink,
+              color: M.onDark,
             }}
           >
             {HERO_TITLE}
@@ -112,7 +114,7 @@ export default function LandingPage() {
             className="zdb-hero-value"
             style={{
               fontSize: 18,
-              color: M.muted,
+              color: M.onDarkSoft,
               margin: "0 auto 36px",
               lineHeight: 1.65,
               maxWidth: 560,
@@ -131,14 +133,14 @@ export default function LandingPage() {
               marginBottom: 48,
             }}
           >
-            <StartTrialButton style={primaryBtn}>
+            <StartTrialButton style={onDarkPrimaryBtn}>
               Use managed cloud
             </StartTrialButton>
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noreferrer"
-              style={secondaryBtn}
+              style={onDarkSecondaryBtn}
             >
               Self-host open source
             </a>
@@ -389,7 +391,7 @@ export default function LandingPage() {
         className="zdb-section"
         style={{
           padding: "88px 40px",
-          background: "#000000",
+          background: M.heroBg,
           position: "relative",
           overflow: "hidden",
         }}
@@ -408,7 +410,7 @@ export default function LandingPage() {
             style={{
               fontSize: 36,
               fontWeight: 700,
-              color: M.ink,
+              color: M.onDark,
               margin: "0 0 14px",
               letterSpacing: -0.6,
               lineHeight: 1.15,
@@ -419,7 +421,7 @@ export default function LandingPage() {
           <p
             style={{
               fontSize: 17,
-              color: M.muted,
+              color: M.onDarkSoft,
               margin: "0 0 28px",
               lineHeight: 1.65,
             }}
@@ -435,13 +437,13 @@ export default function LandingPage() {
               flexWrap: "wrap",
             }}
           >
-            <StartTrialButton style={primaryBtn}>
+            <StartTrialButton style={onDarkPrimaryBtn}>
               Use managed cloud
             </StartTrialButton>
-            <Link href="/docs" style={ghostBtn}>
+            <Link href="/docs" style={onDarkSecondaryBtn}>
               Read the docs
             </Link>
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" style={ghostBtn}>
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer" style={onDarkSecondaryBtn}>
               GitHub
             </a>
           </div>

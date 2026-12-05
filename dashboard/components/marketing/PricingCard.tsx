@@ -2,6 +2,7 @@ import { BRAND, BRAND_SHADOW_TINT } from "@/components/brand";
 import Link from "next/link";
 import { M, pricingCardShell, pricingCtaStyle } from "./marketing-theme";
 import type { PricingPlan } from "./pricing-plans";
+import { colors } from '@/lib/design-tokens'
 
 export function PricingCard({ plan }: { plan: PricingPlan }) {
   const filledCta = !!(plan.highlight || plan.ctaPrimary);
@@ -25,7 +26,7 @@ export function PricingCard({ plan }: { plan: PricingPlan }) {
             left: "50%",
             transform: "translateX(-50%)",
             background: BRAND,
-            color: "#fff",
+            color: colors.onBrand,
             fontSize: 10,
             fontWeight: 700,
             padding: "3px 12px",
@@ -98,7 +99,7 @@ export function PricingCard({ plan }: { plan: PricingPlan }) {
               lineHeight: 1.45,
             }}
           >
-            <span style={{ color: M.ink, fontWeight: 800, flexShrink: 0 }}>
+            <span style={{ color: M.successOnDark, fontWeight: 800, flexShrink: 0 }}>
               ✓
             </span>
             <span>{f}</span>
@@ -126,7 +127,7 @@ export function PricingCard({ plan }: { plan: PricingPlan }) {
               style={{
                 textAlign: "center",
                 fontSize: 11,
-                color: "#555",
+                color: M.muted,
                 margin: 0,
                 fontWeight: 600,
                 lineHeight: 1.4,

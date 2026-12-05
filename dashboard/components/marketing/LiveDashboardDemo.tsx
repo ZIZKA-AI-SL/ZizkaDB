@@ -89,7 +89,7 @@ export function LiveDashboardDemo({ variant, autoRotateMs = 0 }: Props) {
                 fontSize: 13,
                 fontWeight: on ? 600 : 500,
                 color: on ? M.ink : M.muted,
-                background: on ? 'rgba(249,115,22,0.12)' : 'transparent',
+                background: on ? 'rgba(79,70,229,0.12)' : 'transparent',
                 border: 'none',
                 borderBottom: on ? `2px solid ${BRAND}` : '2px solid transparent',
                 borderRadius: '8px 8px 0 0',
@@ -138,7 +138,7 @@ function ActivityPanel() {
             }}
           >
             <span style={{ color: M.faint, fontFamily: 'monospace' }}>{r.time}</span>
-            <span style={{ color: BRAND_LIGHT, fontWeight: 600 }}>{r.event}</span>
+            <span style={{ color: BRAND, fontWeight: 600 }}>{r.event}</span>
             <span style={{ color: M.inkSoft, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {r.detail}
             </span>
@@ -221,8 +221,8 @@ function SuggestionsPanel() {
                 fontWeight: 700,
                 padding: '3px 8px',
                 borderRadius: 99,
-                background: 'rgba(249,115,22,0.15)',
-                color: BRAND_LIGHT,
+                background: 'rgba(79,70,229,0.15)',
+                color: BRAND,
               }}
             >
               {item.impact}

@@ -57,11 +57,11 @@ export function BrandLogo({
   const wordmarkStyle: CSSProperties = {
     fontWeight: 700,
     fontSize: variant === 'full' ? 22 : 15,
-    color: isDark ? '#ffffff' : '#111111',
+    color: isDark ? '#ffffff' : '#16133d', // colors.textStrong
   }
   const suffixStyle: CSSProperties = {
     fontSize: variant === 'full' ? 13 : 12,
-    color: isDark ? 'rgba(255,255,255,0.55)' : '#888888',
+    color: isDark ? 'rgba(255,255,255,0.72)' : '#565b77', // colors.textMuted
     marginTop: variant === 'full' ? 4 : undefined,
     marginLeft: variant === 'nav' ? (suffix ? 2 : 4) : undefined,
   }

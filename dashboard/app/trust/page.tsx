@@ -998,7 +998,7 @@ function Code({ children, lang }: { children: string; lang?: string }) {
           style={{
             display: "block",
             fontSize: 10,
-            color: "#999",
+            color: "#636884",
             marginBottom: 8,
             textTransform: "uppercase",
             letterSpacing: 1,

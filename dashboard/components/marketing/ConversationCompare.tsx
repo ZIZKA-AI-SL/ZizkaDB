@@ -95,7 +95,7 @@ function ComparePanel({
         style={{
           padding: "18px 20px",
           background: highlight
-            ? "linear-gradient(135deg, rgba(249,115,22,0.15), rgba(17,24,39,0.9))"
+            ? "linear-gradient(135deg, rgba(79,70,229,0.15), rgba(17,24,39,0.9))"
             : M.surface,
           borderBottom: `1px solid ${M.line}`,
         }}
@@ -133,7 +133,7 @@ function ComparePanel({
               background: muted
                 ? M.surface
                 : highlight && i === 0
-                  ? "rgba(249,115,22,0.12)"
+                  ? "rgba(79,70,229,0.12)"
                   : M.surfaceHover,
               border: `1px solid ${M.line}`,
             }}

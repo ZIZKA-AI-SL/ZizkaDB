@@ -22,7 +22,7 @@ export interface SeverityMeta {
 
 export const SEVERITY_META: Record<SuggestionSeverity, SeverityMeta> = {
   critical: { label: 'Critical', fg: colors.danger, bg: colors.dangerBg },
-  high: { label: 'High', fg: '#f97316', bg: '#2a1a0a' },
+  high: { label: 'High', fg: colors.high, bg: colors.highBg },
   medium: { label: 'Medium', fg: colors.warning, bg: colors.warningBg },
   low: { label: 'Low', fg: colors.info, bg: colors.infoBg },
   informational: { label: 'Info', fg: colors.textMuted, bg: colors.surfaceHover },

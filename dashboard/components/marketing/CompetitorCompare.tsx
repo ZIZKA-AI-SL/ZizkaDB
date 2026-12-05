@@ -69,7 +69,7 @@ export function CompetitorCompare() {
                       fontWeight: 800,
                       color: M.inkSoft,
                       borderBottom: `2px solid ${M.line}`,
-                      background: i === 4 ? "rgba(249,115,22,0.12)" : M.surface,
+                      background: i === 4 ? "rgba(79,70,229,0.12)" : M.surface,
                     }}
                   >
                     {col}
@@ -102,7 +102,7 @@ export function CompetitorCompare() {
                         fontWeight: 800,
                         color: cellColor(v),
                         borderBottom: `1px solid ${M.line}`,
-                        background: j === 3 ? "rgba(249,115,22,0.08)" : M.bgElevated,
+                        background: j === 3 ? "rgba(79,70,229,0.08)" : M.bgElevated,
                       }}
                     >
                       {v}
@@ -157,7 +157,7 @@ export function CompetitorCompare() {
                     key={MOBILE_COMPETITORS[j]}
                     style={{
                       padding: "10px 12px",
-                      background: j === 3 ? "rgba(249,115,22,0.08)" : M.bgElevated,
+                      background: j === 3 ? "rgba(79,70,229,0.08)" : M.bgElevated,
                       textAlign: "center",
                     }}
                   >

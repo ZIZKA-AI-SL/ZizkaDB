@@ -1,68 +1,115 @@
-import { BRAND, BRAND_DARK, BRAND_LIGHT, BRAND_PALE } from '@/components/brand'
+import { BRAND, BRAND_DARK, BRAND_INK, BRAND_LIGHT, BRAND_MUTED, BRAND_PALE } from '@/components/brand'
+import { colors, shadows } from '@/lib/design-tokens'
 
-/** Unified marketing palette — aligned with zizka.ai (dark navy + orange). */
+/**
+ * Public site palette: the light ZizkaDB theme shared with the product
+ * (soft canvas, white cards, indigo actions; values from lib/design-tokens).
+ *
+ * `ink`/`muted`/`line` are for the light page. The hero band, final call to
+ * action and footer sit on the deep-indigo brand colour and use the `onDark*`
+ * tokens instead. The `*OnLight` names are kept as aliases for older callers.
+ *
+ * Contrast targets (WCAG 2.2 AA): body >= 4.5:1, UI/large >= 3:1.
+ */
 export const M = {
   brand: BRAND,
   brandDark: BRAND_DARK,
   brandLight: BRAND_LIGHT,
   brandPale: BRAND_PALE,
+  brandInk: BRAND_INK,
 
-  bg: '#060610',
-  bgElevated: '#0b0f1a',
-  surface: '#111827',
-  surfaceHover: '#1a2234',
-  ink: '#ffffff',
-  inkSoft: '#ffffff',
-  muted: '#ffffff',
-  faint: '#ffffff',
-  line: 'rgba(255,255,255,0.1)',
-  lineStrong: 'rgba(255,255,255,0.16)',
+  bg: colors.bg,
+  bgElevated: colors.surface,
+  surface: colors.surface,
+  surfaceHover: colors.surfaceHover,
+  surfaceAlt: colors.surfaceAlt,
 
-  success: '#22c55e',
-  danger: '#f87171',
-  warn: '#fbbf24',
+  ink: colors.textStrong,
+  inkSoft: colors.text,
+  muted: colors.textMuted,
+  faint: colors.textFaint,
+  line: colors.border,
+  lineStrong: colors.borderStrong,
+  link: BRAND_MUTED,
+  linkHover: BRAND_DARK,
 
-  heroBg: 'linear-gradient(145deg, #060610 0%, #0b0f1a 42%, #111827 100%)',
-  heroGlowOrange: 'radial-gradient(ellipse 80% 60% at 20% 20%, rgba(249,115,22,0.18) 0%, transparent 55%)',
-  heroGlowBlue: 'radial-gradient(ellipse 70% 50% at 85% 30%, rgba(249,115,22,0.08) 0%, transparent 55%)',
-  heroBorder: 'rgba(255,255,255,0.08)',
-  previewBg: '#0b0f16',
-  previewBorder: 'rgba(255,255,255,0.12)',
-  previewSurface: '#161c26',
+  /** Text and lines on the deep-indigo brand band. */
+  onDark: '#ffffff',
+  onDarkSoft: 'rgba(255,255,255,0.86)',
+  onDarkMuted: 'rgba(255,255,255,0.72)',
+  onDarkLine: 'rgba(255,255,255,0.16)',
 
-  /** Legacy aliases — dark sections (compare panels). */
-  wash: '#0b0f1a',
+  inkOnLight: colors.textStrong,
+  mutedOnLight: colors.textMuted,
+  faintOnLight: colors.textFaint,
+  lineOnLight: colors.border,
+  lineStrongOnLight: colors.borderStrong,
+  linkOnLight: BRAND_MUTED,
+
+  success: colors.success,
+  successOnDark: '#86efac',
+  successBg: colors.successBg,
+  danger: colors.danger,
+  dangerBg: colors.dangerBg,
+  warn: colors.warning,
+  warnBg: colors.warningBg,
+  accentSoft: colors.accentSoft,
+
+  heroBg: `linear-gradient(150deg, ${BRAND_INK} 0%, #2a2470 55%, #3b3399 100%)`,
+  heroGlowOrange: 'radial-gradient(ellipse 80% 60% at 20% 20%, rgba(129,140,248,0.22) 0%, transparent 55%)',
+  heroGlowBlue: 'radial-gradient(ellipse 70% 50% at 85% 30%, rgba(165,180,252,0.12) 0%, transparent 55%)',
+  heroBorder: 'rgba(255,255,255,0.12)',
+  previewBg: colors.surface,
+  previewBorder: colors.border,
+  previewSurface: colors.surfaceAlt,
+
+  /** Legacy aliases. */
+  wash: colors.surfaceAlt,
   blue: BRAND,
-  bluePale: 'rgba(249,115,22,0.12)',
+  bluePale: colors.accentSoft,
 } as const
 
 export const container = (max = 960) => ({ maxWidth: max, margin: '0 auto' } as const)
 
 export const h2 = {
-  fontSize: 32,
+  fontSize: 34,
   fontWeight: 700,
-  letterSpacing: -0.5,
+  letterSpacing: -0.6,
   color: M.ink,
   margin: '0 0 12px',
   textAlign: 'center' as const,
   lineHeight: 1.25,
 }
 
+export const h2OnLight = { ...h2, color: M.inkOnLight }
+
 export const sectionTitle = {
   fontSize: 13,
   fontWeight: 700,
   letterSpacing: 0.5,
-  color: M.brandLight,
+  color: BRAND_MUTED,
   textAlign: 'center' as const,
   margin: '0 0 8px',
   textTransform: 'uppercase' as const,
+}
+
+export const sectionTitleOnLight = {
+  ...sectionTitle,
+  color: M.linkOnLight,
 }
 
 export const card = {
   background: M.surface,
   borderRadius: 16,
   border: `1px solid ${M.line}`,
-  boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+  boxShadow: shadows.card,
+} as const
+
+export const cardOnLight = {
+  background: M.surface,
+  borderRadius: 16,
+  border: `1px solid ${M.lineOnLight}`,
+  boxShadow: shadows.card,
 } as const
 
 export const lead = {
@@ -73,6 +120,8 @@ export const lead = {
   maxWidth: 580,
   margin: '0 auto 40px',
 }
+
+export const leadOnLight = { ...lead, color: M.mutedOnLight }
 
 export const primaryBtn = {
   display: 'inline-flex' as const,
@@ -88,7 +137,7 @@ export const primaryBtn = {
   fontSize: 15,
   border: 'none',
   cursor: 'pointer',
-  boxShadow: '0 4px 24px rgba(249,115,22,0.38)',
+  boxShadow: '0 4px 16px rgba(79,70,229,0.28)',
 }
 
 export const secondaryBtn = {
@@ -97,8 +146,8 @@ export const secondaryBtn = {
   justifyContent: 'center' as const,
   gap: 8,
   padding: '14px 24px',
-  background: 'rgba(255,255,255,0.06)',
-  color: M.ink,
+  background: M.surface,
+  color: BRAND_MUTED,
   borderRadius: 12,
   textDecoration: 'none',
   fontWeight: 600,
@@ -111,7 +160,7 @@ export const ghostBtn = {
   alignItems: 'center' as const,
   gap: 8,
   padding: '14px 24px',
-  background: 'rgba(255,255,255,0.06)',
+  background: M.surface,
   color: M.inkSoft,
   borderRadius: 12,
   textDecoration: 'none',
@@ -132,6 +181,20 @@ export const outlineBtn = {
   fontWeight: 600,
   fontSize: 14,
   border: `1px solid ${M.lineStrong}`,
+}
+
+export const outlineBtnOnLight = {
+  ...outlineBtn,
+  color: M.inkOnLight,
+  background: '#fff',
+  border: `1px solid ${M.lineStrongOnLight}`,
+}
+
+export const secondaryBtnOnLight = {
+  ...secondaryBtn,
+  background: M.surface,
+  color: M.inkOnLight,
+  border: `1px solid ${M.lineStrongOnLight}`,
 }
 
 export const pricingCardShell = {
@@ -155,7 +218,7 @@ export function pricingCtaStyle(filled: boolean) {
     color: filled ? '#fff' : M.inkSoft,
     border: filled ? 'none' : `1px solid ${M.lineStrong}`,
     transition: 'opacity 0.15s ease, box-shadow 0.15s ease',
-    boxShadow: filled ? '0 4px 14px rgba(249,115,22,0.25)' : 'none',
+    boxShadow: filled ? '0 4px 14px rgba(79,70,229,0.22)' : 'none',
   } as const
 }
 
@@ -165,5 +228,20 @@ export const authPanel = {
   borderRadius: 16,
   padding: '28px 24px',
   border: `1px solid ${M.line}`,
-  boxShadow: '0 8px 40px rgba(0,0,0,0.4)',
+  boxShadow: shadows.raised,
 } as const
+
+/** Buttons on the deep-indigo band (hero, final call to action). */
+export const onDarkPrimaryBtn = {
+  ...primaryBtn,
+  background: '#ffffff',
+  color: BRAND_INK,
+  boxShadow: '0 4px 18px rgba(0,0,0,0.18)',
+}
+
+export const onDarkSecondaryBtn = {
+  ...secondaryBtn,
+  background: 'rgba(255,255,255,0.08)',
+  color: '#ffffff',
+  border: '1px solid rgba(255,255,255,0.32)',
+}

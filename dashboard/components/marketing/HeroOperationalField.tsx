@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { BRAND_INK } from '@/components/brand'
 
-const BG = '#000000'
+// Painted on the deep-indigo hero band.
+const BG = BRAND_INK
 
 type Star = {
   theta: number
@@ -211,8 +213,8 @@ export function HeroOperationalField({ variant = 'hero' }: Props) {
           position: 'absolute',
           inset: 0,
           background: subtle
-            ? 'radial-gradient(ellipse 60% 55% at 50% 45%, rgba(0,0,0,0.5) 0%, transparent 72%)'
-            : 'radial-gradient(ellipse 58% 52% at 50% 42%, rgba(0,0,0,0.62) 0%, transparent 70%)',
+            ? 'radial-gradient(ellipse 60% 55% at 50% 45%, rgba(31,27,82,0.55) 0%, transparent 72%)'
+            : 'radial-gradient(ellipse 58% 52% at 50% 42%, rgba(31,27,82,0.7) 0%, transparent 70%)',
         }}
       />
     </div>

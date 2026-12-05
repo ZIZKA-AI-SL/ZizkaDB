@@ -163,7 +163,7 @@ export default function CommunityPage() {
         )}
 
         {loading ? (
-          <p style={{ color: "#888", fontSize: 14 }}>Loading…</p>
+          <p style={{ color: "#565b77", fontSize: 14 }}>Loading…</p>
         ) : posts.length === 0 ? (
           <div
             style={{
@@ -174,7 +174,7 @@ export default function CommunityPage() {
               textAlign: "center",
             }}
           >
-            <p style={{ color: "#888", margin: 0 }}>
+            <p style={{ color: "#565b77", margin: 0 }}>
               No posts yet. Be the first to share something.
             </p>
           </div>
@@ -215,7 +215,7 @@ export default function CommunityPage() {
                   >
                     {p.category}
                   </span>
-                  <span style={{ fontSize: 12, color: "#aaa" }}>
+                  <span style={{ fontSize: 12, color: "#636884" }}>
                     {p.author_name} ·{" "}
                     {formatDistanceToNow(new Date(p.created_at), {
                       addSuffix: true,
@@ -225,7 +225,7 @@ export default function CommunityPage() {
                     <span
                       style={{
                         fontSize: 12,
-                        color: "#888",
+                        color: "#565b77",
                         marginLeft: "auto",
                       }}
                     >
@@ -460,7 +460,7 @@ function NewPostForm({
         onChange={onFile}
         style={{ fontSize: 13, marginBottom: 12 }}
       />
-      {uploading && <p style={{ fontSize: 12, color: "#888" }}>Uploading…</p>}
+      {uploading && <p style={{ fontSize: 12, color: "#565b77" }}>Uploading…</p>}
       {images.length > 0 && (
         <div
           style={{

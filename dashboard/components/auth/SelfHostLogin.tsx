@@ -180,7 +180,7 @@ function Shell({ children }: { children: ReactNode }) {
     >
       <div style={{ width: '100%', maxWidth: 400, padding: '0 24px' }}>
         <div style={{ textAlign: 'center', marginBottom: 36 }}>
-          <BrandLogo variant='full' suffix='The operational database for AI agents' />
+          <BrandLogo theme="light" variant='full' suffix='The operational database for AI agents' />
         </div>
         {children}
       </div>

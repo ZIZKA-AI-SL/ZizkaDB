@@ -31,7 +31,7 @@ function FooterAnchor({ link }: { link: FooterLink }) {
 
 export function MarketingFooter() {
   return (
-    <footer className="zdb-footer" style={{ background: M.bg, color: '#ffffff' }}>
+    <footer className="zdb-footer" style={{ background: M.brandInk, color: '#ffffff' }}>
       <div
         className="zdb-footer-grid"
         style={{
@@ -88,7 +88,7 @@ export function MarketingFooter() {
         ))}
       </div>
 
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ borderTop: `1px solid ${M.onDarkLine}` }}>
         <div
           className="zdb-footer-meta"
           style={{

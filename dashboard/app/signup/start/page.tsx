@@ -65,7 +65,7 @@ function SignupStartInner() {
     }}>
       <div style={{ width: '100%', maxWidth: 560 }}>
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <BrandLogo variant="full" suffix="Get started with ZizkaDB" />
+          <BrandLogo theme="light" variant="full" suffix="Get started with ZizkaDB" />
         </div>
 
         <div style={authCard}>
@@ -107,7 +107,7 @@ function SignupStartInner() {
               border: `1px solid ${M.line}`,
               fontSize: 13,
               fontWeight: 600,
-              color: M.brandLight,
+              color: M.link,
               textAlign: 'center',
             }}
           >

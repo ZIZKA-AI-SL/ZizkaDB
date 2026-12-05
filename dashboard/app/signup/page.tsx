@@ -128,6 +128,7 @@ function SignupForm() {
       <div style={{ width: "100%", maxWidth: 420, padding: "0 24px" }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
           <BrandLogo
+            theme="light"
             variant="full"
             suffix="The operational database for AI agents"
           />
