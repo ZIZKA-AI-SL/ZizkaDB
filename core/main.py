@@ -26,6 +26,7 @@ from api.demo_requests import router as demo_requests_router
 from api.community import router as community_router
 from api.marketing_subscriptions import router as marketing_subscriptions_router
 from api.metrics import router as metrics_router
+from api.compliance import router as compliance_router
 from middleware.body_limit import BodyLimitMiddleware
 from middleware.request_id import RequestIdMiddleware
 from services.runtime_env import env_name, is_dev_mode
@@ -145,11 +146,17 @@ async def lifespan(app: FastAPI):
     from services.retention import retention_loop
 
     retention_task = asyncio.create_task(retention_loop(get_pool))
+    from services.anchoring import anchoring_loop
+
+    anchor_task = asyncio.create_task(anchoring_loop(get_pool))
     logger.info("ZizkaDB started")
     yield
     retention_task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await retention_task
+    anchor_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await anchor_task
     await close_db()
     logger.info("ZizkaDB stopped")
 
@@ -266,6 +273,7 @@ app.include_router(telemetry_router, prefix="/v1/telemetry", tags=["telemetry"])
 app.include_router(billing_checkout_router, prefix="/v1/billing", tags=["billing"])
 app.include_router(settings_router,  prefix="/v1/settings",  tags=["settings"])
 app.include_router(account_router,   prefix="/v1/account",   tags=["account"])
+app.include_router(compliance_router, prefix="/v1/compliance", tags=["compliance"])
 app.include_router(demo_requests_router, prefix="/v1/demo-requests", tags=["demo"])
 app.include_router(community_router, prefix="/v1/community", tags=["community"])
 app.include_router(marketing_subscriptions_router, prefix="/v1/marketing-subscriptions", tags=["marketing"])
