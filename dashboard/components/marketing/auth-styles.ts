@@ -52,13 +52,13 @@ export const authSubmitBtn = {
   fontSize: 14,
   fontWeight: 600,
   background: `linear-gradient(135deg, ${BRAND} 0%, ${BRAND_DARK} 100%)`,
-  color: '#fff',
+  color: M.onDark,
   border: 'none',
   cursor: 'pointer',
 } as const
 
 export const authLink = {
-  color: M.brandLight,
+  color: M.link,
   fontWeight: 600,
   textDecoration: 'none',
 } as const

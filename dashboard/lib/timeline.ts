@@ -3,7 +3,7 @@
  * Time is in epoch milliseconds throughout; labels use the viewer's local time.
  */
 
-import { colors } from './design-tokens'
+import { chartColors, colors } from './design-tokens'
 import { isErrorEvent } from './events'
 
 export const MIN = 60_000
@@ -128,18 +128,9 @@ export function bucketLabel(seconds: number): string {
   return `${seconds / 60} min`
 }
 
-// Distinct, non-red hues for ordinary event types; red is reserved for errors.
-const KNOWN_COLORS: Record<string, string> = {
-  user_message: '#94a3b8',
-  llm_start: '#818cf8',
-  llm_end: '#6366f1',
-  tool_call: '#22d3ee',
-  tool_result: '#22c55e',
-  assistant_response: '#c084fc',
-  agent_start: '#2dd4bf',
-  agent_end: '#a3e635',
-}
-const PALETTE = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6', '#60a5fa', '#4ade80', '#e879f9', '#facc15', '#2dd4bf']
+// Distinct, non-red hues for ordinary event types (design-tokens chartColors); red is reserved for errors.
+const KNOWN_COLORS = chartColors.eventTypes
+const PALETTE = chartColors.palette
 
 function hash(s: string): number {
   let h = 0

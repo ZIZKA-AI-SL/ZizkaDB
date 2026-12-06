@@ -195,7 +195,7 @@ export function OtpForm({
             {loading ? copy.sendingLabel : copy.sendLabel}
           </button>
           {copy.emailHint ? (
-            <p style={{ fontSize: 12, color: '#bbb', textAlign: 'center' }}>
+            <p style={{ fontSize: 12, color: '#636884', textAlign: 'center' }}>
               {copy.emailHint}
             </p>
           ) : null}
@@ -307,7 +307,7 @@ function ErrorBlock({
             {' '}
             <Link
               href={`/login?email=${encodeURIComponent(email)}`}
-              style={{ color: M.brandLight, fontWeight: 600 }}
+              style={{ color: M.link, fontWeight: 600 }}
             >
               Sign in →
             </Link>
@@ -394,7 +394,7 @@ const LOGIN_STYLES = {
     color: '#111',
     marginBottom: 6,
   } satisfies CSSProperties,
-  subtitle: { fontSize: 14, color: '#888', marginBottom: 24 } satisfies CSSProperties,
+  subtitle: { fontSize: 14, color: '#565b77', marginBottom: 24 } satisfies CSSProperties,
   label: {
     display: 'block',
     fontSize: 13,
@@ -425,8 +425,8 @@ const LOGIN_STYLES = {
   blurBorder: '#ddd',
   emailStrong: '#111',
   resendReady: '#555',
-  resendWait: '#bbb',
-  backLink: '#888',
+  resendWait: '#636884',
+  backLink: '#565b77',
 }
 
 const SIGNUP_STYLES = {

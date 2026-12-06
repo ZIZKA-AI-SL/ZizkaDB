@@ -105,7 +105,7 @@ const primaryLinkBtn: CSSProperties = {
   textDecoration: "none",
   fontWeight: 600,
   fontSize: 14,
-  boxShadow: "0 4px 18px rgba(249,115,22,0.3)",
+  boxShadow: "0 4px 18px rgba(79,70,229,0.3)",
 };
 const outlineLinkBtn: CSSProperties = {
   display: "inline-flex",
@@ -273,7 +273,7 @@ export default function EuAiActPage() {
             style={{
               fontSize: 11,
               fontWeight: 700,
-              color: "#aaa",
+              color: "#636884",
               letterSpacing: 1,
               textTransform: "uppercase",
               marginBottom: 10,
@@ -454,7 +454,7 @@ export default function EuAiActPage() {
                   style={{
                     fontSize: 12,
                     fontWeight: 600,
-                    color: "#888",
+                    color: "#565b77",
                     textTransform: "uppercase",
                     letterSpacing: 0.5,
                     margin: "16px 0 8px",

@@ -91,7 +91,7 @@ function NavItem({
         display: "block",
         width: "100%",
         textAlign: "left",
-        background: active ? "rgba(249,115,22,0.12)" : "none",
+        background: active ? "rgba(79,70,229,0.12)" : "none",
         border: "none",
         borderRadius: 7,
         padding: "7px 12px",

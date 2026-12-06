@@ -1,10 +1,10 @@
 /**
  * Design tokens for the dashboard.
  *
- * The dashboard styles with inline hex values scattered across files, which is
- * why screens drifted apart visually. Everything new imports from here so the
- * observability look (near-black surfaces, off-white text, colour used only to
- * carry meaning) stays consistent.
+ * The signed-in product (dashboard, login, signup) styles from here only, so
+ * every screen shares one look: the light ZizkaDB theme (light canvas, white
+ * cards, deep-indigo sidebar, bright-indigo actions). Never write hex values
+ * in a product component; add a token here instead.
  *
  * Colour semantics — deliberate, not decorative:
  *   success  healthy / create actions
@@ -14,38 +14,71 @@
  */
 
 export const colors = {
-  // Refined dark: a deep-slate base with real elevation between layers, so
-  // cards separate from the background and borders are actually visible
-  // (the old near-black palette read as "dim" and options were hard to find).
-  bg: '#0b0f16', // deep slate app background
-  surface: '#161c26', // cards, panels — visibly raised above bg
-  surfaceAlt: '#10151d', // inputs, insets
-  surfaceHover: '#1f2733',
-  border: '#2a3340', // visible dividers/outlines
-  borderStrong: '#3a4453',
+  // Light ZizkaDB theme, taken from the logo: a light canvas, white raised
+  // surfaces, deep-indigo navigation and a bright indigo for everything
+  // interactive. Same names as before, so every screen follows these values.
+  bg: '#f4f5fb', // app canvas
+  surface: '#ffffff', // cards, panels
+  surfaceAlt: '#f8f8fd', // inputs, insets, code
+  surfaceHover: '#eef0f8',
+  border: '#e2e4f0', // hairline dividers/outlines
+  borderStrong: '#c8cce0',
 
-  text: '#e8edf5', // primary (~13:1 on bg)
-  textStrong: '#ffffff',
-  textMuted: '#9aa7b8', // secondary (~9:1 on bg)
-  textFaint: '#7c8798', // tertiary — labels/timestamps (AA ~5:1 on bg)
+  text: '#2a2d45', // primary body text
+  textStrong: '#16133d', // headings, key numbers
+  textMuted: '#565b77', // secondary (AA on white and canvas)
+  textFaint: '#636884', // labels/timestamps (AA on white)
 
-  success: '#22c55e', // emerald — positive / healthy / create actions
-  successBg: '#10251a',
-  // Indigo is the interactive accent: active tab, focus ring, links, chart
-  // events series. `info` keeps its name so the 28 files referencing
-  // colors.info pick it up without edits.
-  info: '#6366f1',
-  infoBg: '#1a1e3a',
-  warning: '#f59e0b',
-  warningBg: '#2a1f0a',
-  danger: '#f87171',
-  dangerBg: '#2a1416',
+  success: '#15803d', // positive / healthy
+  successBg: '#dcf5e4',
+  // Indigo is the interactive accent: active tab, focus ring, links, primary
+  // buttons, chart events series. `info` keeps its name for existing callers.
+  info: '#4f46e5',
+  infoBg: '#eef0ff',
+  warning: '#b45309',
+  warningBg: '#fdf0d5',
+  danger: '#c62828',
+  dangerBg: '#fde4e4',
+  accent: '#4f46e5',
+  accentSoft: '#eef0ff',
+
+  brand: '#1f1b52', // sidebar / navigation background
+  onBrand: '#ffffff', // text and icons on brand or accent fills
+
+  high: '#c2410c', // "high" severity: between warning and danger
+  highBg: '#ffedd5',
+  overlay: 'rgba(22, 19, 61, 0.45)', // dims the page behind dialogs
+} as const
+
+/**
+ * Categorical colours for data (event types, series). Deeper shades so each
+ * stays readable on white; red is reserved for errors.
+ */
+export const chartColors = {
+  eventTypes: {
+    user_message: '#64748b',
+    llm_start: '#6366f1',
+    llm_end: '#4338ca',
+    tool_call: '#0891b2',
+    tool_result: '#15803d',
+    assistant_response: '#9333ea',
+    agent_start: '#0d9488',
+    agent_end: '#65a30d',
+  } as Record<string, string>,
+  palette: ['#0284c7', '#7c3aed', '#059669', '#d97706', '#db2777', '#2563eb', '#16a34a', '#c026d3', '#ca8a04', '#0d9488'],
+  consumers: { workflow: '#c026d3', tool: '#0891b2', user: '#7c3aed' },
+} as const
+
+/** One soft elevation for cards and tiles; stronger for menus and dialogs. */
+export const shadows = {
+  card: '0 1px 2px rgba(22, 19, 61, 0.05)',
+  raised: '0 12px 32px rgba(22, 19, 61, 0.14)',
 } as const
 
 export const radii = {
   sm: 6,
-  md: 8,
-  lg: 12,
+  md: 10,
+  lg: 14,
   full: 9999,
 } as const
 

@@ -35,29 +35,29 @@ export function CookiePrivacyConsent() {
     }
     const card: CSSProperties = {
       width: 'min(980px, 100%)',
-      background: '#111',
-      border: '1px solid #1f1f1f',
+      background: '#ffffff',
+      border: '1px solid #e2e4f0',
       borderRadius: 14,
       padding: '14px 16px',
-      color: '#e5e5e5',
+      color: '#2a2d45',
       display: 'flex',
       gap: 14,
       alignItems: 'center',
       justifyContent: 'space-between',
       flexWrap: 'wrap',
-      boxShadow: '0 18px 50px rgba(0,0,0,0.45)',
+      boxShadow: '0 12px 32px rgba(22, 19, 61, 0.14)',
     }
     const text: CSSProperties = {
       fontSize: 13,
       lineHeight: 1.5,
-      color: '#e5e5e5',
+      color: '#2a2d45',
       flex: '1 1 520px',
     }
     const actions: CSSProperties = { display: 'flex', gap: 10, flex: '0 0 auto' }
     const btn: CSSProperties = {
-      border: '1px solid #2a2a2a',
-      background: '#0a0a0a',
-      color: '#e5e5e5',
+      border: '1px solid #c8cce0',
+      background: '#ffffff',
+      color: '#2a2d45',
       borderRadius: 10,
       padding: '8px 12px',
       fontSize: 13,
@@ -65,11 +65,11 @@ export function CookiePrivacyConsent() {
       cursor: 'pointer',
     }
     const btnPrimary: CSSProperties = {
-      border: '1px solid #f97316',
-      background: '#f97316',
-      color: '#111',
+      border: '1px solid #4f46e5',
+      background: '#4f46e5',
+      color: '#ffffff',
     }
-    const link: CSSProperties = { color: '#a3a3a3', textDecoration: 'underline' }
+    const link: CSSProperties = { color: '#565b77', textDecoration: 'underline' }
 
     return { wrap, card, text, actions, btn, btnPrimary, link }
   }, [visible])
@@ -87,8 +87,8 @@ export function CookiePrivacyConsent() {
     <div style={styles.wrap} aria-hidden={!visible}>
       <div style={styles.card} role="dialog" aria-label="Cookie and privacy notice">
         <div style={styles.text}>
-          <strong style={{ color: '#fff' }}>Cookie and Privacy Consent</strong>
-          <div style={{ marginTop: 4, color: '#a3a3a3' }}>
+          <strong style={{ color: '#16133d' }}>Cookie and Privacy Consent</strong>
+          <div style={{ marginTop: 4, color: '#565b77' }}>
             We use cookies/local storage for essential site functionality and to improve the product. You can accept or
             decline — you’ll still have full access either way.{' '}
             <a href="/privacy" style={styles.link}>

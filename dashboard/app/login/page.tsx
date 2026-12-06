@@ -32,7 +32,7 @@ function LoginFallback() {
         justifyContent: "center",
         background: "#fafafa",
         fontFamily: "Inter, system-ui, sans-serif",
-        color: "#888",
+        color: "#565b77",
       }}
     >
       Loading…
@@ -135,6 +135,7 @@ function LoginForm() {
       <div style={{ width: "100%", maxWidth: 400, padding: "0 24px" }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
           <BrandLogo
+            theme="light"
             variant="full"
             suffix="The operational database for AI agents"
           />
@@ -236,7 +237,7 @@ function LoginForm() {
             <p
               style={{
                 fontSize: 12,
-                color: "#aaa",
+                color: "#636884",
                 marginTop: 0,
                 marginBottom: 20,
                 textAlign: "center",
@@ -266,7 +267,7 @@ function LoginForm() {
             style={{
               textAlign: "center",
               fontSize: 13,
-              color: "#aaa",
+              color: "#636884",
               marginTop: 16,
             }}
           >
@@ -283,12 +284,12 @@ function LoginForm() {
           style={{
             textAlign: "center",
             fontSize: 13,
-            color: "#ccc",
+            color: "#565b77",
             marginTop: 8,
           }}
         >
           Self-hosting?{" "}
-          <a href="https://github.com/ZIZKA-AI-SL/ZizkaDB/wiki" style={{ color: "#aaa", textDecoration: "none" }}>
+          <a href="https://github.com/ZIZKA-AI-SL/ZizkaDB/wiki" style={{ color: "#636884", textDecoration: "none" }}>
             View setup guide →
           </a>
         </p>

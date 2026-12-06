@@ -38,7 +38,7 @@ export default function SignupPlanPage() {
     >
       <div style={{ width: "100%", maxWidth: 720 }}>
         <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <BrandLogo variant="full" suffix="Choose your plan" />
+          <BrandLogo theme="light" variant="full" suffix="Choose your plan" />
         </div>
 
         <div style={authCard}>
@@ -54,7 +54,7 @@ export default function SignupPlanPage() {
               margin: "0 0 24px",
               fontSize: 13,
               fontWeight: 600,
-              color: M.brandLight,
+              color: M.link,
             }}
           >
             1 month free trial · No credit card required · Cancel anytime
@@ -84,9 +84,9 @@ export default function SignupPlanPage() {
                       : plan.highlight
                         ? `2px solid ${BRAND}44`
                         : `1px solid ${M.line}`,
-                    background: isSelected ? "rgba(249,115,22,0.12)" : M.bgElevated,
+                    background: isSelected ? "rgba(79,70,229,0.12)" : M.bgElevated,
                     boxShadow: isSelected
-                      ? "0 8px 24px rgba(249,115,22,0.12)"
+                      ? "0 8px 24px rgba(79,70,229,0.12)"
                       : "none",
                     position: "relative",
                   }}
@@ -158,7 +158,7 @@ export default function SignupPlanPage() {
                           gap: 8,
                         }}
                       >
-                        <span style={{ color: M.brandLight, fontWeight: 800 }}>
+                        <span style={{ color: M.link, fontWeight: 800 }}>
                           ✓
                         </span>{" "}
                         {f}

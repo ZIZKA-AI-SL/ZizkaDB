@@ -11,7 +11,7 @@
 
 import { type ReactNode } from 'react'
 import { AlertCircle, Loader2, Copy, Check } from 'lucide-react'
-import { colors, radii, STATUS_COLORS, STATUS_LABELS, type StatusTone } from '@/lib/design-tokens'
+import { colors, radii, shadows, STATUS_COLORS, STATUS_LABELS, type StatusTone } from '@/lib/design-tokens'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 
 /* ── Layout ─────────────────────────────────────────────────────────────── */
@@ -20,17 +20,25 @@ export function PageHeader({
   title,
   description,
   actions,
+  section = false,
 }: {
   title: string
   description?: string
   actions?: ReactNode
+  /** Inside an agent's pages the agent name is the page heading, so this
+   * renders as a smaller section heading (h2) under it. */
+  section?: boolean
 }) {
+  const Heading = section ? 'h2' : 'h1'
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
       <div className="min-w-0">
-        <h1 className="text-lg font-semibold" style={{ color: colors.textStrong }}>
+        <Heading
+          className={section ? 'text-base font-semibold' : 'text-2xl font-bold tracking-tight'}
+          style={{ color: colors.textStrong }}
+        >
           {title}
-        </h1>
+        </Heading>
         {description && (
           <p className="text-sm mt-0.5" style={{ color: colors.textMuted }}>
             {description}
@@ -58,6 +66,7 @@ export function Card({
         background: colors.surface,
         border: `1px solid ${colors.border}`,
         borderRadius: radii.lg,
+        boxShadow: shadows.card,
       }}
     >
       {children}
@@ -68,8 +77,8 @@ export function Card({
 /* ── Controls ───────────────────────────────────────────────────────────── */
 
 const BUTTON_TONES = {
-  default: { bg: colors.surface, fg: colors.text, border: colors.border },
-  primary: { bg: colors.successBg, fg: colors.success, border: `${colors.success}40` },
+  default: { bg: colors.surface, fg: colors.text, border: colors.borderStrong },
+  primary: { bg: colors.accent, fg: colors.onBrand, border: colors.accent },
   danger: { bg: colors.dangerBg, fg: colors.danger, border: `${colors.danger}40` },
 } as const
 
@@ -97,10 +106,10 @@ export function Button({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`btn-hover inline-flex items-center gap-1.5 font-medium disabled:opacity-40 ${
+      className={`btn-hover focus-ring inline-flex items-center gap-1.5 font-medium disabled:opacity-40 disabled:cursor-not-allowed ${
         size === 'sm' ? 'text-xs px-2.5 py-1.5' : 'text-sm px-4 py-2'
       }`}
-      style={{ background: bg, color: fg, border: `1px solid ${border}`, borderRadius: radii.md }}
+      style={{ background: bg, color: fg, border: `1px solid ${border}`, borderRadius: radii.md, boxShadow: shadows.card }}
     >
       {children}
     </button>
@@ -188,7 +197,7 @@ export function ErrorState({
       role="alert"
       style={{
         background: colors.dangerBg,
-        border: `1px solid #3a1f1f`,
+        border: `1px solid ${colors.danger}33`,
         borderRadius: radii.lg,
         color: colors.danger,
       }}
@@ -256,9 +265,9 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
     <button
       type="button"
       onClick={() => copy(value)}
-      className="btn-hover inline-flex items-center gap-1.5 text-xs px-2.5 py-1"
+      className="btn-hover focus-ring inline-flex items-center gap-1.5 text-xs px-2.5 py-1"
       style={{
-        background: colors.surfaceHover,
+        background: colors.surface,
         border: `1px solid ${colors.borderStrong}`,
         borderRadius: radii.md,
         color: copied ? colors.success : colors.text,
@@ -267,5 +276,61 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
       {copied ? <Check size={12} /> : <Copy size={12} />}
       {copied ? 'Copied' : label}
     </button>
+  )
+}
+
+/* ── Headline numbers ───────────────────────────────────────────────────── */
+
+export type StatTileTone = 'accent' | 'success' | 'warning' | 'danger' | 'brand'
+
+const STAT_TONES: Record<StatTileTone, { fg: string; bg: string }> = {
+  accent: { fg: colors.accent, bg: colors.accentSoft },
+  success: { fg: colors.success, bg: colors.successBg },
+  warning: { fg: colors.warning, bg: colors.warningBg },
+  danger: { fg: colors.danger, bg: colors.dangerBg },
+  brand: { fg: colors.brand, bg: colors.accentSoft },
+}
+
+/** One headline number: a tinted icon, the value, an uppercase label and an optional detail line. */
+export function StatTile({
+  icon,
+  tone,
+  value,
+  label,
+  detail,
+}: {
+  icon: ReactNode
+  tone: StatTileTone
+  value: string
+  label: string
+  detail?: string
+}) {
+  const { fg, bg } = STAT_TONES[tone]
+  return (
+    <div
+      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:gap-4 sm:p-5"
+      style={{ background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.lg, boxShadow: shadows.card }}
+    >
+      <span
+        className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center"
+        style={{ background: bg, color: fg, borderRadius: radii.md }}
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <div className="text-2xl font-bold" style={{ color: colors.textStrong }}>
+          {value}
+        </div>
+        <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: colors.textMuted }}>
+          {label}
+        </div>
+        {detail && (
+          <div className="mt-1 text-xs" style={{ color: colors.textFaint }}>
+            {detail}
+          </div>
+        )}
+      </div>
+    </div>
   )
 }

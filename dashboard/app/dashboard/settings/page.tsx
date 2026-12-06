@@ -115,18 +115,18 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="font-semibold text-lg mb-1" style={{ color: "#ffffff" }}>
+      <h1 className="font-semibold text-lg mb-1" style={{ color: "#16133d" }}>
         Settings
       </h1>
-      <p className="text-sm mb-5" style={{ color: "#9aa7b8" }}>
+      <p className="text-sm mb-5" style={{ color: "#565b77" }}>
         Embeddings, API keys, and account.
       </p>
       <p
         className="text-xs mb-8 rounded-lg px-3 py-2.5"
         style={{
-          color: "#9aa7b8",
-          background: "#161c26",
-          border: "1px solid #2a3340",
+          color: "#565b77",
+          background: "#ffffff",
+          border: "1px solid #e2e4f0",
         }}
       >
         {isOss ? (
@@ -148,10 +148,10 @@ export default function SettingsPage() {
       {/* Embeddings */}
       <div
         className="rounded-xl p-5 mb-6"
-        style={{ background: "#161c26", border: "1px solid #2a3340" }}
+        style={{ background: "#ffffff", border: "1px solid #e2e4f0" }}
       >
-        <h2 className="text-sm font-medium text-white mb-1">Embeddings</h2>
-        <p className="text-xs mb-4" style={{ color: "#9aa7b8" }}>
+        <h2 className="text-sm font-medium text-ink mb-1">Embeddings</h2>
+        <p className="text-xs mb-4" style={{ color: "#565b77" }}>
           {isOss
             ? "Self-hosted installs do not index vectors by default. Set EMBEDDINGS_ENABLED=true in infra/.env, restart the API, then add your OpenAI API key here to enable semantic search and context injection (OpenAI text-embedding-3-small)."
             : "Choose the model used for semantic search and context injection (like Pinecone's embedding choice). All models use 1536 dimensions. New events use this model; existing vectors are not re-indexed automatically."}
@@ -159,7 +159,7 @@ export default function SettingsPage() {
         {embLoading ? (
           <div
             className="h-20 rounded animate-pulse"
-            style={{ background: "#1f2733" }}
+            style={{ background: "#eef0f8" }}
           />
         ) : (
           <form
@@ -192,14 +192,14 @@ export default function SettingsPage() {
                 text-embedding-3-small (1536-dim) with the user's own key. */}
             {!isOss && (
               <>
-                <label className="block text-xs mb-1" style={{ color: "#e8edf5" }}>
+                <label className="block text-xs mb-1" style={{ color: "#2a2d45" }}>
                   Model
                 </label>
                 <select
                   value={embModel}
                   onChange={(e) => setEmbModel(e.target.value)}
-                  className="w-full rounded-lg px-3 py-2 text-sm text-white mb-4 outline-none"
-                  style={{ background: "#1f2733", border: "1px solid #3a4453" }}
+                  className="w-full rounded-lg px-3 py-2 text-sm text-ink mb-4 outline-none"
+                  style={{ background: "#eef0f8", border: "1px solid #c8cce0" }}
                 >
                   {(catalog.find((p) => p.id === embProvider)?.models ?? []).map((m) => (
                     <option key={m.id} value={m.id}>
@@ -212,7 +212,7 @@ export default function SettingsPage() {
 
             {/* Platform-key option is managed-cloud only; OSS always brings its own key. */}
             {!isOss && (
-              <label className="flex items-center gap-2 text-sm text-white mb-3 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-ink mb-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={usePlatformKey}
@@ -226,7 +226,7 @@ export default function SettingsPage() {
               <>
                 <label
                   className="block text-xs mb-1"
-                  style={{ color: "#e8edf5" }}
+                  style={{ color: "#2a2d45" }}
                 >
                   Your OpenAI API key
                 </label>
@@ -235,8 +235,8 @@ export default function SettingsPage() {
                   value={customApiKey}
                   onChange={(e) => setCustomApiKey(e.target.value)}
                   placeholder="sk-..."
-                  className="w-full rounded-lg px-3 py-2 text-sm text-white mb-3 outline-none font-mono"
-                  style={{ background: "#1f2733", border: "1px solid #3a4453" }}
+                  className="w-full rounded-lg px-3 py-2 text-sm text-ink mb-3 outline-none font-mono"
+                  style={{ background: "#eef0f8", border: "1px solid #c8cce0" }}
                 />
               </>
             )}
@@ -253,25 +253,25 @@ export default function SettingsPage() {
                     ? "Enter your OpenAI API key first"
                     : undefined
                 }
-                className="px-4 py-2 rounded-lg text-sm font-medium text-black disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ background: "#22c55e" }}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ background: "#15803d" }}
               >
                 {embSaving ? "Saving…" : "Save embeddings"}
               </button>
               <span
                 className="text-xs"
-                style={{ color: embReady ? "#22c55e" : "#f97316" }}
+                style={{ color: embReady ? "#15803d" : "#4f46e5" }}
               >
                 {embReady ? "Configured" : "Not configured"}
               </span>
             </div>
             {embMsg && (
-              <p className="text-xs mt-3" style={{ color: "#22c55e" }}>
+              <p className="text-xs mt-3" style={{ color: "#15803d" }}>
                 {embMsg}
               </p>
             )}
             {embErr && (
-              <p className="text-xs mt-3" style={{ color: "#f87171" }}>
+              <p className="text-xs mt-3" style={{ color: "#c62828" }}>
                 {embErr}
               </p>
             )}
@@ -284,12 +284,12 @@ export default function SettingsPage() {
       {!isOss && (
       <div
         className="rounded-xl p-5 mb-6"
-        style={{ background: "#161c26", border: "1px solid #2a3340" }}
+        style={{ background: "#ffffff", border: "1px solid #e2e4f0" }}
       >
-        <h2 className="text-sm font-medium text-white mb-1">
+        <h2 className="text-sm font-medium text-ink mb-1">
           Test event logging
         </h2>
-        <p className="text-xs mb-4" style={{ color: "#9aa7b8" }}>
+        <p className="text-xs mb-4" style={{ color: "#565b77" }}>
           Logs to agent{" "}
           <span className="font-mono">dashboard-connection-test</span> (not your
           app agent). To test a specific agent, open that agent and click{" "}
@@ -312,18 +312,18 @@ export default function SettingsPage() {
               setTestBusy(false);
             }
           }}
-          className="px-4 py-2 rounded-lg text-sm font-medium text-black disabled:opacity-40"
-          style={{ background: "#22c55e" }}
+          className="px-4 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-40"
+          style={{ background: "#15803d" }}
         >
           {testBusy ? "Sending…" : "Send test event"}
         </button>
         {testMsg && (
-          <p className="text-xs mt-3" style={{ color: "#22c55e" }}>
+          <p className="text-xs mt-3" style={{ color: "#15803d" }}>
             {testMsg}
           </p>
         )}
         {testErr && (
-          <p className="text-xs mt-3" style={{ color: "#f87171" }}>
+          <p className="text-xs mt-3" style={{ color: "#c62828" }}>
             {testErr}
           </p>
         )}
@@ -337,12 +337,12 @@ export default function SettingsPage() {
       {!isOss && (
       <div
         className="rounded-xl p-5 mb-6"
-        style={{ background: "#161c26", border: "1px solid #2a3340" }}
+        style={{ background: "#ffffff", border: "1px solid #e2e4f0" }}
       >
-        <h2 className="text-sm font-medium text-white mb-1">
+        <h2 className="text-sm font-medium text-ink mb-1">
           Tenant-wide API key
         </h2>
-        <p className="text-xs mb-3" style={{ color: "#9aa7b8" }}>
+        <p className="text-xs mb-3" style={{ color: "#565b77" }}>
           For apps that log to <strong>many agent names</strong> with one key
           (e.g. one key → <span className="font-mono">conv-user1</span>,{" "}
           <span className="font-mono">conv-user2</span>). Most users should
@@ -354,13 +354,13 @@ export default function SettingsPage() {
             className="rounded-lg p-3 mb-3"
             style={{ background: "#0d2010", border: "1px solid #22c55e40" }}
           >
-            <p className="text-xs mb-2" style={{ color: "#22c55e" }}>
+            <p className="text-xs mb-2" style={{ color: "#15803d" }}>
               Tenant-wide key — copy now
             </p>
             <div className="flex items-center gap-2">
               <code
                 className="flex-1 text-xs font-mono truncate rounded px-2 py-1.5"
-                style={{ background: "#0b0f16", color: "#e8edf5" }}
+                style={{ background: "#f4f5fb", color: "#2a2d45" }}
               >
                 {tenantNewKey}
               </code>
@@ -368,12 +368,12 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => copy(tenantNewKey)}
                 className="p-1.5 rounded"
-                style={{ background: "#1f2733" }}
+                style={{ background: "#eef0f8" }}
               >
                 {copied ? (
-                  <Check size={14} style={{ color: "#22c55e" }} />
+                  <Check size={14} style={{ color: "#15803d" }} />
                 ) : (
-                  <Copy size={14} style={{ color: "#e8edf5" }} />
+                  <Copy size={14} style={{ color: "#2a2d45" }} />
                 )}
               </button>
             </div>
@@ -418,8 +418,8 @@ export default function SettingsPage() {
             onChange={(e) => setTenantKeyName(e.target.value)}
             placeholder="Key name (e.g. zizka.ai production)"
             disabled={tenantKeyCreating || quota.at_limit}
-            className="flex-1 rounded-lg px-3 py-2 text-sm text-white outline-none disabled:opacity-40"
-            style={{ background: "#1f2733", border: "1px solid #3a4453" }}
+            className="flex-1 rounded-lg px-3 py-2 text-sm text-ink outline-none disabled:opacity-40"
+            style={{ background: "#eef0f8", border: "1px solid #c8cce0" }}
           />
           <button
             type="submit"
@@ -431,8 +431,8 @@ export default function SettingsPage() {
                   : "API key limit reached — upgrade your plan to create more"
                 : undefined
             }
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-black disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ background: "#22c55e" }}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ background: "#15803d" }}
           >
             <Plus size={14} />
             {tenantKeyCreating ? "Creating…" : "Create"}
@@ -446,13 +446,13 @@ export default function SettingsPage() {
       {!isOss && (
       <div
         className="rounded-xl overflow-hidden"
-        style={{ border: "1px solid #2a3340" }}
+        style={{ border: "1px solid #e2e4f0" }}
       >
         <div
           className="px-5 py-3 border-b"
-          style={{ background: "#161c26", borderColor: "#2a3340" }}
+          style={{ background: "#ffffff", borderColor: "#e2e4f0" }}
         >
-          <span className="text-xs font-medium" style={{ color: "#e8edf5" }}>
+          <span className="text-xs font-medium" style={{ color: "#2a2d45" }}>
             ALL API KEYS (OVERVIEW)
           </span>
         </div>
@@ -462,42 +462,42 @@ export default function SettingsPage() {
               <div
                 key={i}
                 className="h-10 rounded animate-pulse"
-                style={{ background: "#1f2733" }}
+                style={{ background: "#eef0f8" }}
               />
             ))}
           </div>
         ) : keys.length === 0 ? (
           <div
             className="p-8 text-center text-sm"
-            style={{ color: "#e8edf5", background: "#161c26" }}
+            style={{ color: "#2a2d45", background: "#ffffff" }}
           >
             No API keys yet. Create an agent on the dashboard to get one.
           </div>
         ) : (
-          <div style={{ background: "#161c26" }}>
+          <div style={{ background: "#ffffff" }}>
             {keys.map((key, i) => (
               <div
                 key={key.key_id}
                 className="flex items-center justify-between px-5 py-4"
-                style={{ borderTop: i > 0 ? "1px solid #1f2733" : "none" }}
+                style={{ borderTop: i > 0 ? "1px solid #eef0f8" : "none" }}
               >
                 <div className="flex items-center gap-3">
-                  <Key size={14} style={{ color: "#e8edf5" }} />
+                  <Key size={14} style={{ color: "#2a2d45" }} />
                   <div>
-                    <div className="text-sm text-white">
+                    <div className="text-sm text-ink">
                       {key.name ?? "Unnamed"}
                     </div>
                     <div
                       className="text-xs font-mono mt-0.5"
-                      style={{ color: "#e8edf5" }}
+                      style={{ color: "#2a2d45" }}
                     >
                       {key.prefix}...
                       {key.agent_id ? (
-                        <span className="ml-2" style={{ color: "#e8edf5" }}>
+                        <span className="ml-2" style={{ color: "#2a2d45" }}>
                           · agent: {key.agent_id}
                         </span>
                       ) : (
-                        <span className="ml-2" style={{ color: "#e8edf5" }}>
+                        <span className="ml-2" style={{ color: "#2a2d45" }}>
                           · Unassigned
                         </span>
                       )}
@@ -505,7 +505,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="text-xs" style={{ color: "#e8edf5" }}>
+                  <div className="text-xs" style={{ color: "#2a2d45" }}>
                     {key.last_used
                       ? `Last used ${new Date(key.last_used).toLocaleDateString()}`
                       : "Never used"}
@@ -515,10 +515,10 @@ export default function SettingsPage() {
                     disabled={!key.key_id || revokingId === key.key_id}
                     onClick={() => handleRevoke(key)}
                     className="p-1.5 rounded-lg transition disabled:opacity-40"
-                    style={{ background: "#1f2733" }}
+                    style={{ background: "#eef0f8" }}
                     title="Revoke key"
                   >
-                    <Trash2 size={14} style={{ color: "#f87171" }} />
+                    <Trash2 size={14} style={{ color: "#c62828" }} />
                   </button>
                 </div>
               </div>
@@ -529,7 +529,7 @@ export default function SettingsPage() {
       )}
 
       {accountOptsErr && (
-        <p className="text-xs mt-4" style={{ color: '#f87171' }}>
+        <p className="text-xs mt-4" style={{ color: '#c62828' }}>
           {accountOptsErr}
         </p>
       )}
@@ -537,20 +537,20 @@ export default function SettingsPage() {
       {accountOpts?.managed_cloud && (
         <div
           className="rounded-xl p-5 mt-6"
-          style={{ background: "#161c26", border: "1px solid #7f1d1d55" }}
+          style={{ background: "#ffffff", border: "1px solid #7f1d1d55" }}
         >
           <div className="flex items-start gap-3 mb-3">
             <AlertTriangle
               size={18}
-              style={{ color: "#f87171", marginTop: 2 }}
+              style={{ color: "#c62828", marginTop: 2 }}
             />
             <div>
-              <h2 className="text-sm font-medium text-white mb-1">
+              <h2 className="text-sm font-medium text-ink mb-1">
                 Delete account
               </h2>
               <p
                 className="text-xs"
-                style={{ color: "#e8edf5", lineHeight: 1.6 }}
+                style={{ color: "#2a2d45", lineHeight: 1.6 }}
               >
                 Managed cloud only. This permanently removes your account,
                 agents, events, and API keys. Self-hosted / open-source users
@@ -559,12 +559,12 @@ export default function SettingsPage() {
             </div>
           </div>
           {accountMsg && (
-            <p className="text-xs mb-3" style={{ color: "#22c55e" }}>
+            <p className="text-xs mb-3" style={{ color: "#15803d" }}>
               {accountMsg}
             </p>
           )}
           {accountErr && (
-            <p className="text-xs mb-3" style={{ color: "#f87171" }}>
+            <p className="text-xs mb-3" style={{ color: "#c62828" }}>
               {accountErr}
             </p>
           )}
@@ -601,21 +601,21 @@ export default function SettingsPage() {
           <div
             className="rounded-xl p-6"
             style={{
-              background: "#161c26",
-              border: "1px solid #3a4453",
+              background: "#ffffff",
+              border: "1px solid #c8cce0",
               maxWidth: 440,
               width: "100%",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-semibold text-base">
+              <h3 className="text-ink font-semibold text-base">
                 Before you go
               </h3>
               <button
                 type="button"
                 onClick={() => !accountBusy && setDeleteOpen(false)}
-                style={{ color: "#7c8798" }}
+                style={{ color: "#636884" }}
               >
                 <X size={18} />
               </button>
@@ -626,12 +626,12 @@ export default function SettingsPage() {
                 className="rounded-lg p-4 mb-4"
                 style={{ background: "#0d2010", border: "1px solid #22c55e40" }}
               >
-                <p className="text-sm text-white font-medium mb-1">
+                <p className="text-sm text-ink font-medium mb-1">
                   Get {accountOpts.retention_trial_days ?? 30} more days free
                 </p>
                 <p
                   className="text-xs mb-3"
-                  style={{ color: "#e8edf5", lineHeight: 1.6 }}
+                  style={{ color: "#2a2d45", lineHeight: 1.6 }}
                 >
                   Stay on ZizkaDB cloud with one extra month on your trial — no
                   charge today. One-time offer when deleting your account.
@@ -666,8 +666,8 @@ export default function SettingsPage() {
                       setAccountBusy(false);
                     }
                   }}
-                  className="w-full px-4 py-2 rounded-lg text-sm font-medium text-black disabled:opacity-40"
-                  style={{ background: "#22c55e" }}
+                  className="w-full px-4 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-40"
+                  style={{ background: "#15803d" }}
                 >
                   {accountBusy
                     ? "Applying…"
@@ -678,17 +678,17 @@ export default function SettingsPage() {
 
             <p
               className="text-xs mb-3"
-              style={{ color: "#e8edf5", lineHeight: 1.6 }}
+              style={{ color: "#2a2d45", lineHeight: 1.6 }}
             >
               Or delete permanently. Type{" "}
-              <strong style={{ color: "#fff" }}>DELETE</strong> to confirm.
+              <strong style={{ color: "#16133d" }}>DELETE</strong> to confirm.
             </p>
             <input
               value={deleteConfirm}
               onChange={(e) => setDeleteConfirm(e.target.value)}
               placeholder="DELETE"
-              className="w-full rounded-lg px-3 py-2 text-sm text-white mb-3 outline-none font-mono"
-              style={{ background: "#1f2733", border: "1px solid #3a4453" }}
+              className="w-full rounded-lg px-3 py-2 text-sm text-ink mb-3 outline-none font-mono"
+              style={{ background: "#eef0f8", border: "1px solid #c8cce0" }}
             />
             <button
               type="button"

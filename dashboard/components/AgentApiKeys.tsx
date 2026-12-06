@@ -93,15 +93,15 @@ export function AgentApiKeys({
   return (
     <div
       className="rounded-xl overflow-hidden mb-6"
-      style={{ border: "1px solid #2a3340" }}
+      style={{ border: "1px solid #e2e4f0" }}
     >
       <div
         className="px-5 py-4 flex items-center justify-between gap-3"
-        style={{ background: "#161c26", borderBottom: "1px solid #2a3340" }}
+        style={{ background: "#ffffff", borderBottom: "1px solid #e2e4f0" }}
       >
         <div>
-          <h2 className="text-sm font-medium text-white">API keys</h2>
-          <p className="text-xs mt-0.5" style={{ color: "#e8edf5" }}>
+          <h2 className="text-sm font-medium text-ink">API keys</h2>
+          <p className="text-xs mt-0.5" style={{ color: "#2a2d45" }}>
             Keys for this agent only. Set as{" "}
             <span className="font-mono">ZIZKADB_API_KEY</span> or{" "}
             <span className="font-mono">AGENTDB_API_KEY</span> in your app.
@@ -128,12 +128,12 @@ export function AgentApiKeys({
             }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-40"
             style={{
-              background: "#1f2733",
-              color: "#e8edf5",
-              border: "1px solid #3a4453",
+              background: "#eef0f8",
+              color: "#2a2d45",
+              border: "1px solid #c8cce0",
             }}
           >
-            <Zap size={13} style={{ color: "#22c55e" }} />
+            <Zap size={13} style={{ color: "#15803d" }} />
             {testBusy ? "Sending…" : "Test agent"}
           </button>
           {/* OSS allows a single key: only offer "New key" when none exists
@@ -150,8 +150,8 @@ export function AgentApiKeys({
                     : "API key limit reached — upgrade your plan to create more"
                   : undefined
               }
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-black disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{ background: "#22c55e" }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ background: "#15803d" }}
             >
               <Plus size={13} />
               {creating ? "Creating…" : "New key"}
@@ -162,7 +162,7 @@ export function AgentApiKeys({
       {!quota.unlimited && (
         <div
           className="px-5 py-3"
-          style={{ background: "#161c26", borderBottom: "1px solid #2a3340" }}
+          style={{ background: "#ffffff", borderBottom: "1px solid #e2e4f0" }}
         >
           <ApiKeyUsage quota={quota} />
         </div>
@@ -171,9 +171,9 @@ export function AgentApiKeys({
         <p
           className="px-5 py-2 text-xs"
           style={{
-            color: "#22c55e",
-            background: "#161c26",
-            borderBottom: "1px solid #2a3340",
+            color: "#15803d",
+            background: "#ffffff",
+            borderBottom: "1px solid #e2e4f0",
           }}
         >
           {testMsg}
@@ -183,15 +183,15 @@ export function AgentApiKeys({
       {newKey && (
         <div
           className="px-5 py-4"
-          style={{ background: "#0d2010", borderBottom: "1px solid #2a3340" }}
+          style={{ background: "#0d2010", borderBottom: "1px solid #e2e4f0" }}
         >
-          <p className="text-xs font-medium mb-2" style={{ color: "#22c55e" }}>
+          <p className="text-xs font-medium mb-2" style={{ color: "#15803d" }}>
             New key — copy now, it won&apos;t be shown again.
           </p>
           <div className="flex items-center gap-2">
             <code
               className="flex-1 text-xs font-mono rounded-lg px-3 py-2 truncate"
-              style={{ background: "#0b0f16", color: "#e8edf5" }}
+              style={{ background: "#f4f5fb", color: "#2a2d45" }}
             >
               {newKey}
             </code>
@@ -199,12 +199,12 @@ export function AgentApiKeys({
               type="button"
               onClick={() => copy(newKey)}
               className="p-2 rounded-lg shrink-0"
-              style={{ background: "#1f2733" }}
+              style={{ background: "#eef0f8" }}
             >
               {copied ? (
-                <Check size={14} style={{ color: "#22c55e" }} />
+                <Check size={14} style={{ color: "#15803d" }} />
               ) : (
-                <Copy size={14} style={{ color: "#e8edf5" }} />
+                <Copy size={14} style={{ color: "#2a2d45" }} />
               )}
             </button>
           </div>
@@ -212,26 +212,26 @@ export function AgentApiKeys({
             type="button"
             onClick={() => setNewKey(null)}
             className="text-xs mt-2"
-            style={{ color: "#e8edf5" }}
+            style={{ color: "#2a2d45" }}
           >
             Dismiss
           </button>
         </div>
       )}
 
-      <div style={{ background: "#161c26" }}>
+      <div style={{ background: "#ffffff" }}>
         {loading ? (
           <div className="p-5 space-y-2">
             {[1, 2].map((i) => (
               <div
                 key={i}
                 className="h-10 rounded animate-pulse"
-                style={{ background: "#1f2733" }}
+                style={{ background: "#eef0f8" }}
               />
             ))}
           </div>
         ) : keys.length === 0 ? (
-          <div className="p-6 text-center text-sm" style={{ color: "#e8edf5" }}>
+          <div className="p-6 text-center text-sm" style={{ color: "#2a2d45" }}>
             No keys yet. Create one to connect your app to this agent.
           </div>
         ) : (
@@ -239,28 +239,28 @@ export function AgentApiKeys({
             <div
               key={key.key_id}
               className="flex items-center justify-between px-5 py-4"
-              style={{ borderTop: i > 0 ? "1px solid #1f2733" : "none" }}
+              style={{ borderTop: i > 0 ? "1px solid #eef0f8" : "none" }}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Key
                   size={14}
-                  style={{ color: "#e8edf5" }}
+                  style={{ color: "#2a2d45" }}
                   className="shrink-0"
                 />
                 <div className="min-w-0">
-                  <div className="text-sm text-white truncate">
+                  <div className="text-sm text-ink truncate">
                     {key.name ?? "Unnamed"}
                   </div>
                   <div
                     className="text-xs font-mono mt-0.5"
-                    style={{ color: "#e8edf5" }}
+                    style={{ color: "#2a2d45" }}
                   >
                     {key.prefix}...
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <span className="text-xs" style={{ color: "#e8edf5" }}>
+                <span className="text-xs" style={{ color: "#2a2d45" }}>
                   {key.last_used
                     ? `Used ${new Date(key.last_used).toLocaleDateString()}`
                     : "Never used"}
@@ -270,10 +270,10 @@ export function AgentApiKeys({
                   disabled={revokingId === key.key_id}
                   onClick={() => handleRevoke(key)}
                   className="p-1.5 rounded-lg disabled:opacity-40"
-                  style={{ background: "#1f2733" }}
+                  style={{ background: "#eef0f8" }}
                   title="Revoke key"
                 >
-                  <Trash2 size={14} style={{ color: "#f87171" }} />
+                  <Trash2 size={14} style={{ color: "#c62828" }} />
                 </button>
               </div>
             </div>
@@ -281,7 +281,7 @@ export function AgentApiKeys({
         )}
       </div>
       {err && (
-        <p className="px-5 py-3 text-xs" style={{ color: "#f87171" }}>
+        <p className="px-5 py-3 text-xs" style={{ color: "#c62828" }}>
           {err}
         </p>
       )}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode } from "react";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { codeInlineLight, codeMonoDark } from "@/lib/content-styles";
+import { M } from "@/components/marketing/marketing-theme";
 
 // ── Shared UI (matches docs page) ───────────────────────────────────────────
 
@@ -13,30 +14,30 @@ export const S = {
     fontWeight: 700,
     margin: "0 0 8px",
     letterSpacing: -0.5,
-    color: "#fff",
+    color: M.ink,
   } as const,
   h2: {
     fontSize: 22,
     fontWeight: 700,
     margin: "48px 0 6px",
     letterSpacing: -0.3,
-    color: "#fff",
+    color: M.ink,
   } as const,
   h3: {
     fontSize: 15,
     fontWeight: 600,
     margin: "28px 0 8px",
-    color: "#ffffff",
+    color: M.ink,
   } as const,
   lead: {
     fontSize: 16,
-    color: "#ffffff",
+    color: M.inkSoft,
     lineHeight: 1.7,
     margin: "0 0 32px",
   } as const,
   p: {
     fontSize: 14.5,
-    color: "#ffffff",
+    color: M.inkSoft,
     lineHeight: 1.7,
     margin: "0 0 14px",
   } as const,
@@ -54,8 +55,8 @@ export function Code({
     <div style={{ position: "relative", margin: "10px 0 20px" }}>
       <pre
         style={{
-          background: "#111827",
-          border: "1px solid rgba(255,255,255,0.12)",
+          background: M.brandInk,
+          border: `1px solid ${M.brandInk}`,
           borderRadius: 10,
           padding: "18px 20px",
           fontSize: 13,
@@ -98,7 +99,7 @@ export function Code({
           position: "absolute",
           top: 10,
           right: 12,
-          background: copied ? "#22c55e" : "rgba(255,255,255,0.1)",
+          background: copied ? M.success : "rgba(255,255,255,0.14)",
           border: "none",
           borderRadius: 6,
           padding: "3px 10px",
@@ -130,7 +131,7 @@ export function Step({
           width: 28,
           height: 28,
           borderRadius: "50%",
-          background: "#f97316",
+          background: M.brand,
           color: "#fff",
           fontSize: 13,
           fontWeight: 700,
@@ -143,7 +144,7 @@ export function Step({
         {n}
       </div>
       <div style={{ flex: 1 }}>
-        <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 8, color: "#fff" }}>
+        <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 8, color: M.ink }}>
           {title}
         </div>
         {children}
@@ -160,9 +161,9 @@ export function Callout({
   children: ReactNode;
 }) {
   const styles = {
-    tip: { bg: "rgba(34,197,94,0.12)", border: "rgba(34,197,94,0.35)", text: "#86efac" },
-    warning: { bg: "rgba(251,191,36,0.12)", border: "rgba(251,191,36,0.35)", text: "#fde68a" },
-    info: { bg: "rgba(249,115,22,0.12)", border: "rgba(249,115,22,0.35)", text: "#fdba74" },
+    tip: { bg: M.successBg, border: "rgba(21,128,61,0.3)", text: "#14532d" },
+    warning: { bg: M.warnBg, border: "rgba(180,83,9,0.3)", text: "#78350f" },
+    info: { bg: M.accentSoft, border: "rgba(79,70,229,0.3)", text: M.brandInk },
   };
   const s = styles[type];
   return (
@@ -190,9 +191,9 @@ function MethodRow({ method, desc }: { method: string; desc: string }) {
         display: "flex",
         gap: 16,
         padding: "12px 16px",
-        background: "#111827",
+        background: M.surface,
         borderRadius: 10,
-        border: "1px solid rgba(255,255,255,0.1)",
+        border: `1px solid ${M.line}`,
       }}
     >
       <code
@@ -200,14 +201,14 @@ function MethodRow({ method, desc }: { method: string; desc: string }) {
           fontFamily: "monospace",
           fontSize: 13,
           fontWeight: 600,
-          color: "#fb923c",
+          color: M.link,
           minWidth: 200,
           flexShrink: 0,
         }}
       >
         {method}
       </code>
-      <span style={{ fontSize: 13.5, color: "#ffffff", lineHeight: 1.5 }}>
+      <span style={{ fontSize: 13.5, color: M.inkSoft, lineHeight: 1.5 }}>
         {desc}
       </span>
     </div>
@@ -1357,7 +1358,7 @@ export function McpSection() {
                 fontFamily: "monospace",
                 fontSize: 12.5,
                 fontWeight: 600,
-                color: "#fb923c",
+                color: M.link,
                 minWidth: 140,
                 flexShrink: 0,
               }}

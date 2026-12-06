@@ -54,16 +54,16 @@ export default function CommunityPostPage() {
       <SiteNav active="community" />
 
       <main style={{ maxWidth: 720, margin: '0 auto', padding: '28px 20px 80px' }}>
-        <Link href="/community" style={{ fontSize: 13, color: '#888', textDecoration: 'none' }}>← Back to community</Link>
+        <Link href="/community" style={{ fontSize: 13, color: '#565b77', textDecoration: 'none' }}>← Back to community</Link>
 
-        {loading && <p style={{ marginTop: 24, color: '#888' }}>Loading…</p>}
+        {loading && <p style={{ marginTop: 24, color: '#565b77' }}>Loading…</p>}
         {err && !loading && <p style={{ marginTop: 24, color: '#ef4444' }}>{err}</p>}
 
         {post && (
           <>
             <article style={{ background: '#fff', border: '1px solid #e5e5e5', borderRadius: 12, padding: 24, marginTop: 20 }}>
-              <div style={{ fontSize: 12, color: '#888', marginBottom: 10 }}>
-                <span style={{ fontWeight: 600, textTransform: 'uppercase', color: '#f97316' }}>{post.category}</span>
+              <div style={{ fontSize: 12, color: '#565b77', marginBottom: 10 }}>
+                <span style={{ fontWeight: 600, textTransform: 'uppercase', color: '#4f46e5' }}>{post.category}</span>
                 {' · '}{post.author_name}
                 {' · '}{formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
               </div>
@@ -97,7 +97,7 @@ export default function CommunityPostPage() {
                     padding: '14px 16px', marginBottom: 10,
                   }}
                 >
-                  <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>
+                  <div style={{ fontSize: 12, color: '#565b77', marginBottom: 6 }}>
                     <strong style={{ color: '#111' }}>{r.author_name}</strong>
                     {' · '}{formatDistanceToNow(new Date(r.created_at), { addSuffix: true })}
                   </div>
