@@ -315,6 +315,34 @@ async def _ensure_fts_index() -> None:
     await _ensure_index_concurrently("idx_events_fts", f"ON events USING gin ({FTS_DOCUMENT})")
 
 
+# RFC 3161 trusted timestamps of chain heads (services/anchoring.py).
+ANCHOR_DDL = """
+CREATE TABLE IF NOT EXISTS chain_anchors (
+    anchor_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    root        VARCHAR(64) NOT NULL,
+    tsa_url     TEXT NOT NULL,
+    token       BYTEA NOT NULL,             -- RFC 3161 TimeStampResp, DER
+    gen_time    TIMESTAMPTZ NOT NULL,
+    serial      TEXT,
+    policy      TEXT,
+    leaf_count  INTEGER NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS chain_anchor_leaves (
+    anchor_id   UUID NOT NULL REFERENCES chain_anchors(anchor_id) ON DELETE CASCADE,
+    tenant_id   UUID NOT NULL,
+    agent_id    VARCHAR(255) NOT NULL,
+    sequence_no BIGINT NOT NULL,
+    chain_hash  VARCHAR(64) NOT NULL,
+    leaf_index  INTEGER NOT NULL,
+    proof       JSONB NOT NULL,
+    PRIMARY KEY (tenant_id, agent_id, sequence_no),
+    FOREIGN KEY (agent_id, tenant_id) REFERENCES agents (agent_id, tenant_id) ON DELETE CASCADE
+);
+"""
+
+
 # Any constant works; it only has to be the same in every worker.
 MIGRATION_LOCK_ID = 7_301_884_221
 
@@ -662,6 +690,9 @@ async def _run_migrations():
         ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS scope VARCHAR(16) NOT NULL DEFAULT 'read_write';
         ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
     """)
+
+    # Trusted timestamp anchors (on when TSA_URL is set).
+    await _pg_pool.execute(ANCHOR_DDL)
 
 
 

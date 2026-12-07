@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Hourly RFC 3161 trusted timestamps, now in the open-source edition.** Set `TSA_URL` (for example `https://freetsa.org/tsr`, or a qualified eIDAS TSA for evidence) and every `ANCHOR_INTERVAL_SECONDS` (default 3600) ZizkaDB puts each agent's newest chain link into a Merkle tree and has the Time-Stamping Authority sign the root. Only the 32-byte root leaves the server; each agent's leaf keeps its inclusion proof. `GET /v1/compliance/anchors?agent=` lists the anchors; `GET /v1/compliance/anchors/{id}/token?agent=` returns the token for `openssl ts -verify`. New `scripts/verify_anchor.py` (standard library plus `openssl`) checks the proof, the TSA's signature and that today's chain still runs through the stamped link. Off when `TSA_URL` is unset. Guide: [docs/integrate/trusted-timestamps.md](docs/integrate/trusted-timestamps.md).
+
 ### Changed
 
 - **Dashboard and site: the light ZizkaDB theme from db.zizka.ai.** Light canvas, white cards, indigo for everything interactive and a deep-indigo hero band and footer, replacing the dark slate and orange palette. Same token names (`lib/design-tokens.ts`, `components/marketing/marketing-theme.ts`), so every screen follows; event-type and status colours use deeper shades that stay readable on white, and controls show an indigo keyboard focus ring. Settings, API keys, docs, login, signup, the cookie banner and the subscribe popup were moved off hard-coded dark colours.

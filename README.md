@@ -377,7 +377,7 @@ ZizkaDB comes in three editions. They share the same engine: the same event mode
 | Credential and agent version sealed into each event | ✅ | ✅ | ✅ |
 | GDPR erasure with content-free tombstones | ✅ | ✅ | ✅ |
 | Retention, redaction before storage, NDJSON export and import | ✅ | ✅ | ✅ |
-| Trusted timestamps on the chain head | Manual ([guide](docs/integrate/anchor-chain-head.md)) | ✅ Hourly, RFC 3161 | ✅ |
+| Hourly RFC 3161 trusted timestamps of each chain head ([guide](docs/integrate/trusted-timestamps.md)) | ✅ | ✅ | ✅ |
 | **Compliance controls** | | | |
 | Evidence pack: a ZIP of an agent's events, chain links, erasure receipts and timestamps, with a `verify.py` your auditor runs offline | — | ✅ | ✅ |
 | Legal hold, per agent or account: blocks retention, erasure and deletion | — | ✅ | ✅ |
@@ -464,7 +464,7 @@ An audit trail database for AI agents, for regulated industries in Europe. It re
 Self-hosting is free and open source (AGPL-3.0; the MCP server is MIT): one agent with one API key, data on your own servers. [ZizkaDB Cloud](https://db.zizka.ai) is the paid managed service, with several agents and the compliance controls. [Enterprise](https://db.zizka.ai/enterprise) runs in your own VPC under a commercial licence. See [Open source, Cloud and Enterprise](#open-source-cloud-and-enterprise).
 
 **Which features are not in the open-source edition?**  
-Several agents per account, evidence packs, hourly RFC 3161 trusted timestamps, legal hold, minimum retention, auditor keys and the fleet view. They are part of ZizkaDB Cloud and Enterprise. Everything needed to record, explain and verify one agent's history is open source.
+Several agents per account, evidence packs, legal hold, minimum retention, auditor keys and the fleet view. They are part of ZizkaDB Cloud and Enterprise. Everything needed to record, explain and verify one agent's history is open source, including hourly RFC 3161 trusted timestamps.
 
 **Where is ZizkaDB Cloud hosted?**  
 On AWS in Frankfurt, Germany (eu-central-1). Events, vectors and backups stay in that region. The sub-processors are listed on [db.zizka.ai/trust](https://db.zizka.ai/trust). Self-hosted and Enterprise keep everything on your own infrastructure.
@@ -494,7 +494,7 @@ No. Observability and LLMOps tools such as Langfuse or LangSmith show you span t
 Yes, as the record-keeping part: every event is checksummed and hash-chained per agent, `verify_chain()` proves nothing was edited, removed or reordered, and GDPR erasure leaves a tombstone. It supports your obligations and is part of EU AI Act compliance work; it doesn't make a system compliant on its own.
 
 **How do I prove the logs weren't changed?**  
-`db.verify_chain(agent)` (or `GET /v1/events/chain`) rechecks every checksum and link and returns the chain head. Store the head somewhere else; checking again later from that head proves nothing before it was rewritten. To keep that copy out of reach of whoever controls the database, timestamp it and give a copy to someone else: [docs/integrate/anchor-chain-head.md](docs/integrate/anchor-chain-head.md). ZizkaDB Cloud and Enterprise do this every hour with an RFC 3161 Time-Stamping Authority and put the stamps in the evidence pack.
+`db.verify_chain(agent)` (or `GET /v1/events/chain`) rechecks every checksum and link and returns the chain head. Store the head somewhere else; checking again later from that head proves nothing before it was rewritten. To keep that copy out of reach of whoever controls the database, set `TSA_URL`: every hour ZizkaDB has an RFC 3161 Time-Stamping Authority sign each agent's newest link, and `scripts/verify_anchor.py` checks the stamps ([docs/integrate/trusted-timestamps.md](docs/integrate/trusted-timestamps.md)). To stamp by hand instead, see [docs/integrate/anchor-chain-head.md](docs/integrate/anchor-chain-head.md). ZizkaDB Cloud and Enterprise also put the stamps in the evidence pack.
 
 **My server's login page asks for an admin token. Where is it?**  
 A server install generates one on first start. Single container: `docker exec zizkadb sed -n 's/^GEN_SELFHOST_ADMIN_TOKEN=//p' /data/secrets.env`. Full stack: the `SELFHOST_ADMIN_TOKEN` you set in `infra/.env`. After signing in, create your API key in **Settings**.

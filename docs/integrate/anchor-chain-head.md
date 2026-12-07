@@ -2,6 +2,8 @@
 
 `GET /v1/events/chain` (`verify_chain()` in the SDKs) proves that nothing in an agent's history was edited, removed or reordered, **as long as the chain's newest link is still the one the server recorded**. Someone with write access to the database can delete the newest events and also move the recorded head back. After that the chain is shorter but consistent, and a full check returns `intact: true`.
 
+> **ZizkaDB can do this for you every hour:** set `TSA_URL` and see [trusted-timestamps.md](trusted-timestamps.md). This page shows the manual way, which also works with any other anchor (a transparency log, a write-once bucket).
+
 Only a copy of the head kept outside ZizkaDB catches that. [ADR-009](../adr/009-audit-hash-chain.md) explains why. This page shows how to keep that copy so that the person who controls the database can't quietly replace it.
 
 ## What it proves, and what it doesn't

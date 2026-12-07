@@ -299,3 +299,28 @@ CREATE TABLE IF NOT EXISTS sdk_update_subscriptions (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_sdk_update_subscriptions_email
     ON sdk_update_subscriptions (LOWER(email));
+
+-- RFC 3161 trusted timestamps of chain heads (services/anchoring.py).
+CREATE TABLE IF NOT EXISTS chain_anchors (
+    anchor_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    root        VARCHAR(64) NOT NULL,
+    tsa_url     TEXT NOT NULL,
+    token       BYTEA NOT NULL,             -- RFC 3161 TimeStampResp, DER
+    gen_time    TIMESTAMPTZ NOT NULL,
+    serial      TEXT,
+    policy      TEXT,
+    leaf_count  INTEGER NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS chain_anchor_leaves (
+    anchor_id   UUID NOT NULL REFERENCES chain_anchors(anchor_id) ON DELETE CASCADE,
+    tenant_id   UUID NOT NULL,
+    agent_id    VARCHAR(255) NOT NULL,
+    sequence_no BIGINT NOT NULL,
+    chain_hash  VARCHAR(64) NOT NULL,
+    leaf_index  INTEGER NOT NULL,
+    proof       JSONB NOT NULL,
+    PRIMARY KEY (tenant_id, agent_id, sequence_no),
+    FOREIGN KEY (agent_id, tenant_id) REFERENCES agents (agent_id, tenant_id) ON DELETE CASCADE
+);

@@ -127,6 +127,9 @@ services:
       # enforced (multiple agents are a ZizkaDB Cloud feature). The default is
       # self_hosted so the cap holds even without an infra/.env.
       DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-self_hosted}
+      # RFC 3161 Time-Stamping Authority for hourly chain anchors; empty = off.
+      TSA_URL: ${TSA_URL:-}
+      ANCHOR_INTERVAL_SECONDS: ${ANCHOR_INTERVAL_SECONDS:-3600}
       # Self-hosted dashboard sign-in when ENV=production (empty = login disabled).
       SELFHOST_ADMIN_TOKEN: ${SELFHOST_ADMIN_TOKEN:-}
       # Self-hosted semantic search / context_for (needs OPENAI_API_KEY and the

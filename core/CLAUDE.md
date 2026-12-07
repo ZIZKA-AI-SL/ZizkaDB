@@ -21,6 +21,7 @@ The fifteen routers mounted in `main.py` (`app.include_router`):
 | `api/billing_checkout.py` | `/v1/billing` | `require_dashboard_session` |
 | `api/settings.py` | `/v1/settings` | `require_dashboard_session` |
 | `api/account.py` | `/v1/account` | `require_dashboard_session` |
+| `api/compliance.py` | `/v1/compliance` | `get_tenant` + `assert_agent_allowed` (anchors and their tokens) |
 | `api/demo_requests.py` | `/v1/demo-requests` | public (honeypot + rate limit) |
 | `api/community.py` | `/v1/community` | public (honeypot on writes) |
 | `api/marketing_subscriptions.py` | `/v1/marketing-subscriptions` | public (honeypot on writes) |
