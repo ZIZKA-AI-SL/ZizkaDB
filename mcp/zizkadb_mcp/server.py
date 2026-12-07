@@ -206,11 +206,11 @@ async def log_event(
     parent_id: str = "",
 ) -> dict:
     """
-    Log an event to ZizkaDB.
+    Record one agent event in ZizkaDB: a decision, a tool call, a message or a
+    response, with its data and, optionally, the event that caused it.
 
-    Use this every time your agent takes an action: a tool call, a decision,
-    a user message, or an agent response. Logging builds the causal graph
-    that powers why(), search_memory(), and get_context().
+    Useful when the user wants an action or decision recorded in the audit
+    trail. Linked events build the causal chain that why() traces.
 
     Args:
         agent:      Unique identifier for your agent (e.g. "support-bot"): letters, numbers,
@@ -253,7 +253,7 @@ async def search_memory(
 
     Finds past decisions, tool calls, conversations, or any event. Works on any
     server: keyword search without embeddings, keyword + meaning (hybrid) with
-    them. Useful before a new task to see what happened in similar situations.
+    them. Useful when the user asks what happened before in a similar situation.
 
     Args:
         query: Natural language description of what you're looking for
@@ -568,7 +568,7 @@ async def memory_diff(session_id: str) -> dict:
 
     Returns event counts, types seen, causal depth, whether any errors
     occurred, and event types that had never appeared in prior sessions.
-    Call this at the end of a session to understand what changed.
+    Useful when the user asks what changed in a session.
 
     Args:
         session_id: The session to analyse
