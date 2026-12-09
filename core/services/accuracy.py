@@ -73,14 +73,14 @@ async def accuracy(pool, tenant_id: str, agent_id: str, from_ts: datetime, to_ts
         raise AccuracyError("group_by must be a simple field name of the check data")
     rows = await pool.fetch(
         f"""
-        SELECT data->>'check' AS check_name, data->>'{group_by}' AS grp,
+        SELECT data->>'check' AS check_name, data->>$5 AS grp,
                COUNT(*) AS total, COUNT(*) FILTER (WHERE data->>'passed' = 'true') AS passed
         FROM events
         WHERE tenant_id = $1::uuid AND agent_id = $2 AND timestamp >= $3 AND timestamp < $4
           AND {_CHECK_PREDICATE}
         GROUP BY 1, 2
         """,
-        tenant_id, agent_id, from_ts, to_ts,
+        tenant_id, agent_id, from_ts, to_ts, group_by,
     )
     thresholds = {t["check"]: t for t in await list_thresholds(pool, tenant_id, agent_id)}
     checks: dict[str, dict] = {}
