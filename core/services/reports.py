@@ -44,6 +44,13 @@ _ERROR_PREDICATE = (
     "event_type ILIKE '%error%' OR event_type ILIKE '%fail%' OR data ? 'error'"
 )
 
+# Check results: the agent's own quality checks on its answers, logged as
+# event "check" with data.passed (SDK log_check). A failed check is not a
+# runtime error, so it is counted on its own and kept out of the error rate.
+CHECK_EVENT = "check"
+_CHECK_PREDICATE = "event_type = 'check' AND jsonb_typeof(data->'passed') = 'boolean'"
+_CHECK_FAILED_PREDICATE = f"{_CHECK_PREDICATE} AND data->>'passed' = 'false'"
+
 
 # ── Pure analytics primitives (canonical home) ─────────────────────────────
 
@@ -192,7 +199,9 @@ async def _summary(pool, tenant_id, agent_id, from_dt, to_dt) -> dict:
             COUNT(DISTINCT date_trunc('day', timestamp)) AS active_days,
             MIN(timestamp)                             AS first_event,
             MAX(timestamp)                             AS last_event,
-            COUNT(*) FILTER (WHERE {_ERROR_PREDICATE}) AS error_count
+            COUNT(*) FILTER (WHERE {_ERROR_PREDICATE}) AS error_count,
+            COUNT(*) FILTER (WHERE {_CHECK_PREDICATE}) AS check_count,
+            COUNT(*) FILTER (WHERE {_CHECK_FAILED_PREDICATE}) AS check_failed
         FROM events
         WHERE tenant_id = $1 AND agent_id = $2
           AND timestamp >= $3 AND timestamp < $4
@@ -201,6 +210,8 @@ async def _summary(pool, tenant_id, agent_id, from_dt, to_dt) -> dict:
     )
     total = row["total_events"] or 0
     errors = row["error_count"] or 0
+    checks = row["check_count"] or 0
+    failed = row["check_failed"] or 0
     return {
         "total_events": total,
         "unique_event_types": row["unique_event_types"] or 0,
@@ -210,6 +221,14 @@ async def _summary(pool, tenant_id, agent_id, from_dt, to_dt) -> dict:
         "error_rate_pct": round(errors * 100.0 / total, 2) if total else 0.0,
         "first_event": row["first_event"].isoformat() if row["first_event"] else None,
         "last_event": row["last_event"].isoformat() if row["last_event"] else None,
+        # Results of the agent's own checks (log_check). total 0 = none recorded,
+        # so the report says nothing about answer quality.
+        "checks": {
+            "total": checks,
+            "passed": checks - failed,
+            "failed": failed,
+            "failed_pct": round(failed * 100.0 / checks, 2) if checks else 0.0,
+        },
     }
 
 
@@ -327,6 +346,14 @@ async def _behavior_change(pool, tenant_id, agent_id, from_dt, to_dt) -> dict:
 # "attention" at one or more.
 DRIFT_FLAGGED_CHECKS = 3
 
+# Share of failed checks (log_check) above which health is "error"; any
+# failed check makes it at least "attention".
+CHECK_FAILED_ERROR_PCT = 10
+
+
+def _checks(summary: dict) -> dict:
+    return summary.get("checks") or {"total": 0, "passed": 0, "failed": 0, "failed_pct": 0.0}
+
 
 def _flagged(change: dict | None) -> list[dict]:
     if not change or change.get("status") != "ok":
@@ -339,11 +366,12 @@ def derive_health(summary: dict, change: dict | None) -> str:
     if summary["total_events"] == 0:
         return "idle"
     flagged = len(_flagged(change))
-    if summary["error_rate_pct"] > 10:
+    checks = _checks(summary)
+    if summary["error_rate_pct"] > 10 or checks["failed_pct"] > CHECK_FAILED_ERROR_PCT:
         return "error"
     if flagged >= DRIFT_FLAGGED_CHECKS:
         return "drift"
-    if summary["error_rate_pct"] > 5 or flagged:
+    if summary["error_rate_pct"] > 5 or flagged or checks["failed"]:
         return "attention"
     return "healthy"
 
@@ -382,6 +410,18 @@ def build_recommendations(summary: dict, change: dict | None, previous: dict) ->
                 "title": f"Elevated error rate ({summary['error_rate_pct']}%)",
                 "detail": "Error rate is above a healthy threshold. Review the most common error "
                 "events in the breakdown below.",
+            }
+        )
+
+    checks = _checks(summary)
+    if checks["failed"]:
+        recs.append(
+            {
+                "severity": "critical" if checks["failed_pct"] > CHECK_FAILED_ERROR_PCT else "warning",
+                "category": "quality",
+                "title": f"{checks['failed']} of {checks['total']} checks failed",
+                "detail": "Your own checks on this agent's answers failed. Open the failed check "
+                "events and follow their parent to the answer that was checked.",
             }
         )
 
@@ -432,13 +472,22 @@ def build_recommendations(summary: dict, change: dict | None, previous: dict) ->
         )
 
     if not recs:
+        if checks["total"]:
+            detail = (
+                f"Error rate is low, behavior is consistent with its baseline and all "
+                f"{checks['total']} checks passed."
+            )
+        else:
+            detail = (
+                "Error rate is low and behavior is consistent with its baseline. Answer quality "
+                "is not measured: no check results were recorded. Log them with log_check."
+            )
         recs.append(
             {
                 "severity": "positive",
                 "category": "health",
                 "title": "No issues found",
-                "detail": "This agent is healthy for the selected period: error rate is low and "
-                "behavior is consistent with its baseline.",
+                "detail": detail,
             }
         )
     return recs

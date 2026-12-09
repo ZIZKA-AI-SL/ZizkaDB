@@ -222,3 +222,47 @@ def test_rec_single_event_type():
 def test_rec_positive_when_all_healthy():
     recs = reports.build_recommendations(_full_summary(), None, {"error_rate_pct": 0})
     assert len(recs) == 1 and recs[0]["severity"] == "positive"
+
+
+# ── check results (log_check): answer quality apart from runtime errors ────
+
+
+def _with_checks(total, failed, err=0.0):
+    s = _full_summary(error_rate_pct=err)
+    s["checks"] = {
+        "total": total, "passed": total - failed, "failed": failed,
+        "failed_pct": round(failed * 100.0 / total, 2) if total else 0.0,
+    }
+    return s
+
+
+def test_health_error_when_most_checks_fail_without_runtime_errors():
+    # The reported case: 2 of 3 answers failed the user's checks, no errors.
+    assert reports.derive_health(_with_checks(3, 2), None) == "error"
+
+
+def test_health_attention_on_a_few_failed_checks():
+    assert reports.derive_health(_with_checks(100, 5), None) == "attention"
+
+
+def test_health_healthy_when_all_checks_pass():
+    assert reports.derive_health(_with_checks(3, 0), None) == "healthy"
+
+
+def test_rec_failed_checks_counted():
+    recs = reports.build_recommendations(_with_checks(3, 2), None, {"error_rate_pct": 0})
+    rec = next(r for r in recs if r["category"] == "quality")
+    assert rec["severity"] == "critical"
+    assert rec["title"] == "2 of 3 checks failed"
+
+
+def test_rec_positive_says_quality_is_not_measured_without_checks():
+    recs = reports.build_recommendations(_full_summary(), None, {"error_rate_pct": 0})
+    assert recs[0]["severity"] == "positive"
+    assert "not measured" in recs[0]["detail"]
+
+
+def test_rec_positive_with_passing_checks():
+    recs = reports.build_recommendations(_with_checks(3, 0), None, {"error_rate_pct": 0})
+    assert recs[0]["severity"] == "positive"
+    assert "all 3 checks passed" in recs[0]["detail"]

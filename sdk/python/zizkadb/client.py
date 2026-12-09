@@ -328,6 +328,43 @@ class ZizkaDB:
             parent_id=parent_id, session_id=session_id, metadata=metadata,
         )
 
+    async def log_check(
+        self,
+        agent: str,
+        check: str,
+        passed: bool,
+        *,
+        answer_id: str | None = None,
+        detail: str | None = None,
+        score: float | None = None,
+        session_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> LogResult:
+        """
+        Log the result of your own check on an agent's answer (a rule, a
+        reviewer, an eval). Failed checks are counted in ``report()``: its
+        health and recommendations reflect them, apart from runtime errors.
+
+        Pass ``answer_id`` (the ``event_id`` of the answer that was checked)
+        so ``why()`` leads from a failed check to the answer and its causes.
+
+        Example:
+            answer = await db.log("dd-agent", "answer", {"text": text})
+            await db.log_check("dd-agent", "cites_source", passed=False,
+                               answer_id=answer.event_id, detail="no source for revenue figure")
+        """
+        if not isinstance(passed, bool):
+            raise TypeError("passed must be True or False")
+        data: dict[str, Any] = {"check": check, "passed": passed}
+        if detail is not None:
+            data["detail"] = detail
+        if score is not None:
+            data["score"] = score
+        return await self.log(
+            agent=agent, event="check", data=data,
+            parent_id=answer_id, session_id=session_id, metadata=metadata,
+        )
+
     async def log_api(
         self,
         agent: str,
