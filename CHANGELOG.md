@@ -6,6 +6,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+Released packages: `zizkadb-sdk` 0.9.0 (PyPI and npm), `zizkadb-mcp` 0.2.0 (PyPI and the MCP Registry), server images `v0.9.0`. The LangChain, CrewAI, LangGraph, LiveKit and OpenClaw integrations are unchanged and work with SDK 0.9.0.
+
+**Highlights**
+
+- **Controls for one agent:** human review records, a suspend switch, a change register, accuracy thresholds, redaction in the SDKs before sending, and export and erasure of one person's records ([guide](docs/integrate/controls.md)).
+- **Check results:** reports count failed checks on answers apart from runtime errors, and say when answer quality is not measured.
+- **Trusted timestamps in open source:** hourly RFC 3161 timestamps of each agent's chain head.
+- **Behavior change, measured:** a period against the period before it, as checks with the counts on both sides.
+- **MCP 0.2.0:** `get_report`, `log_check`, `get_suggestions`, `log_review`, `get_oversight`, `agent_status`, `get_accuracy`, `get_changes`, `export_subject`.
+
+**Upgrading:** `GET /v1/agents/{agent}/behavior-change` returns measured checks instead of `behavior_change_pct` and its verdicts, and the agent report's `drift` field is now `behavior_change`. The new SDK methods need a 0.9.0 server; older servers return 404 for them.
+
 ### Added
 
 - **Controls for one agent: human review, a suspend switch, a change register, accuracy thresholds, redaction in the SDKs and one person's records.** In the Python and TypeScript SDKs, the REST API and MCP. Guide: [docs/integrate/controls.md](docs/integrate/controls.md).

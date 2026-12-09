@@ -1,6 +1,6 @@
 # zizkadb-sdk
 
-**PyPI:** [zizkadb-sdk 0.8.0](https://pypi.org/project/zizkadb-sdk/0.8.0/)
+**PyPI:** [zizkadb-sdk 0.9.0](https://pypi.org/project/zizkadb-sdk/0.9.0/)
 
 Python SDK for [ZizkaDB](https://github.com/ZIZKA-AI-SL/ZizkaDB) — **Why did your agent do that?** Call `db.why(event_id)` or `zizkadb why <id>` after logging with `parent_id`.
 
@@ -149,7 +149,7 @@ Needs a server from release 0.5.0. Full guide: [CONNECT.md](https://github.com/Z
 | `ZizkaDB(redact=["email", "iban"], redact_keys=[...])` | Mask personal data and secrets before an event leaves your app |
 | `export_subject(subject_id)` / `erase_subject(subject_id)` | One person's records by `metadata.subject_id`: export and erasure |
 
-Needs a server from the release after 0.8.0. Guide: [controls.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md).
+Needs a server from release 0.9.0. Guide: [controls.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md).
 
 ## Errors
 

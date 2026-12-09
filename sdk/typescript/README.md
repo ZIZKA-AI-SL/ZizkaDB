@@ -1,6 +1,6 @@
 # zizkadb-sdk
 
-**npm:** [zizkadb-sdk 0.8.0](https://www.npmjs.com/package/zizkadb-sdk)
+**npm:** [zizkadb-sdk 0.9.0](https://www.npmjs.com/package/zizkadb-sdk)
 
 TypeScript SDK for [ZizkaDB](https://db.zizka.ai) — causal lineage, time travel, and semantic search for AI agents.
 
@@ -138,7 +138,7 @@ Needs a server from release 0.6.0. Full guide: [CONNECT.md](https://github.com/Z
 | `new ZizkaDB({ redact: ['email', 'iban'], redactKeys: [...] })` | Mask personal data and secrets before an event leaves your app |
 | `exportSubject(subjectId)` / `eraseSubject(subjectId)` | One person's records by `metadata.subject_id`: export and erasure |
 
-Needs a server from the release after 0.8.0. Guide: [controls.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md).
+Needs a server from release 0.9.0. Guide: [controls.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md).
 
 ## Errors
 
