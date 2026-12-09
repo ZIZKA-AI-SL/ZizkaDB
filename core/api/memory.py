@@ -10,7 +10,7 @@ replacement for LLM-provided memory:
 from fastapi import APIRouter, Depends
 from services.exceptions import bad_request, not_found, service_unavailable
 from pydantic import BaseModel, Field
-from typing import Any
+from typing import Any, Literal
 import asyncio
 import hashlib
 import json
@@ -48,6 +48,9 @@ class ContextRequest(BaseModel):
 class ForgetRequest(BaseModel):
     filter_key: str    # e.g. "user_id", "session_id", "email"
     filter_value: str  # e.g. "user_123"
+    # Where the key is: in the event's data (default) or its metadata, e.g.
+    # metadata.subject_id for the person a decision is about.
+    field: Literal["data", "metadata"] = "data"
 
 
 # ─────────────────────────────────────────
@@ -339,12 +342,14 @@ async def forget(
     tenant: dict = Depends(get_writer_tenant),
 ):
     """
-    Delete all events where data contains a specific key-value pair.
+    Delete all events where data (or, with ``field: "metadata"``, metadata)
+    contains a specific key-value pair.
     Also removes the vectors from Qdrant.
 
     Examples:
         await db.forget(filter_key="user_id", filter_value="user_123")
         await db.forget(filter_key="email", filter_value="user@company.com")
+        await db.erase_subject("cust-42")  # metadata.subject_id
     """
     # An unbound key must not delete tenant-wide; only dashboard sessions may.
     if is_unbound_api_key(tenant):
@@ -363,12 +368,14 @@ async def forget(
     async with pool.acquire() as conn:
         async with conn.transaction():
             # Find matching event IDs
+            # Whitelisted by the request model (data | metadata), safe to interpolate.
+            column = "metadata" if body.field == "metadata" else "data"
             rows = await conn.fetch(
-                """
+                f"""
                 SELECT event_id
                 FROM events
                 WHERE tenant_id = $1
-                  AND data->$2 = to_jsonb($3::text)
+                  AND {column}->$2 = to_jsonb($3::text)
                   AND ($4::text IS NULL OR agent_id = $4)
                 """,
                 tenant_id,

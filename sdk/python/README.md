@@ -138,6 +138,19 @@ Self-hosted ZizkaDB is single-agent: log everything under one agent name and use
 
 Needs a server from release 0.5.0. Full guide: [CONNECT.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/CONNECT.md#beyond-log-and-why).
 
+## Controls for one agent
+
+| Method | What it does |
+|---|---|
+| `log_review(agent, decision_id, decision, reviewer)` / `oversight(agent)` | Record a person's review of a decision; share reviewed and overridden |
+| `guard(agent)` / `is_suspended(agent)` / `suspend` / `resume` | A stop button the agent checks before acting |
+| `log_change(agent, version, summary, prompt=, approved_by=)` / `changes(agent)` | Change register: what changed in each version and who approved it |
+| `set_threshold(agent, check, min_pass_pct)` / `accuracy(agent)` | Declare the pass rate a check must reach; report health follows it |
+| `ZizkaDB(redact=["email", "iban"], redact_keys=[...])` | Mask personal data and secrets before an event leaves your app |
+| `export_subject(subject_id)` / `erase_subject(subject_id)` | One person's records by `metadata.subject_id`: export and erasure |
+
+Needs a server from the release after 0.8.0. Guide: [controls.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md).
+
 ## Errors
 
 | Exception | Meaning |
@@ -145,6 +158,7 @@ Needs a server from release 0.5.0. Full guide: [CONNECT.md](https://github.com/Z
 | `AuthError` | Invalid or revoked API key |
 | `AgentScopeError` | Key is for agent A but you logged to agent B |
 | `NotFoundError` | Event or agent not found |
+| `AgentSuspendedError` | Raised by `guard()` while the agent is suspended |
 
 ## Environment variables
 
@@ -154,6 +168,7 @@ Needs a server from release 0.5.0. Full guide: [CONNECT.md](https://github.com/Z
 | `AGENTDB_API_KEY` | Legacy alias for `ZIZKADB_API_KEY` |
 | `ZIZKADB_AGENT` | Default agent name (used in templates/examples) |
 | `ZIZKADB_HOST` | Self-hosted API URL. Used when the client gets no `host` argument, so with an API key it sends requests here instead of ZizkaDB Cloud (legacy alias `AGENTDB_HOST`) |
+| `ZIZKADB_REDACT` / `ZIZKADB_REDACT_KEYS` | Default `redact` patterns and `redact_keys` (comma-separated) |
 | `ZIZKADB_TELEMETRY` | Set `false` to opt out (anonymous ping on client construct) |
 
 ## Self-host dashboard

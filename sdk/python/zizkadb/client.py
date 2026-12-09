@@ -24,6 +24,7 @@ Usage:
     state = await db.at(agent="my-bot", timestamp=datetime(2026, 5, 1))
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -36,7 +37,10 @@ if TYPE_CHECKING:
     from .session_scope import SessionScope
 
 from .models import Event, LogResult, CausalChain, AgentState, AgentInfo
-from .exceptions import ZizkaDBError, AuthError, NotFoundError, RateLimitError, AgentScopeError
+from .exceptions import (
+    ZizkaDBError, AuthError, NotFoundError, RateLimitError, AgentScopeError, AgentSuspendedError,
+)
+from .redaction import Redactor
 from .telemetry import ping_on_install as _telemetry_ping
 from .context import LineageContext, resolve_log_lineage, record_log_result
 
@@ -130,6 +134,12 @@ class ZizkaDB:
                  (or legacy AGENTDB_HOST) from the environment is used if
                  set; otherwise an api_key means ZizkaDB Cloud.
         timeout: HTTP timeout in seconds. Default 10.
+        redact:  Patterns masked in event data and metadata before they are
+                 sent: "email", "phone", "card", "iban", "ipv4". Default from
+                 ZIZKADB_REDACT (comma-separated).
+        redact_keys: Field names whose values are masked at any depth (common
+                 secret names are always included once redaction is on).
+                 Default from ZIZKADB_REDACT_KEYS.
     """
 
     def __init__(
@@ -138,11 +148,21 @@ class ZizkaDB:
         host: str | None = None,
         timeout: float = 10.0,
         agent_version: str | None = None,
+        redact: list[str] | None = None,
+        redact_keys: list[str] | None = None,
     ):
         # Recorded on every event as metadata.agent_version (the prompt or
         # config version that was running), so an audit can tell which version
         # of an agent did something. ZIZKADB_AGENT_VERSION when not passed.
         self._agent_version = (agent_version or os.getenv("ZIZKADB_AGENT_VERSION") or "").strip() or None
+        # Masked here, before anything is sent (zizkadb/redaction.py).
+        def _env_list(name: str) -> list[str]:
+            return [v.strip() for v in (os.getenv(name) or "").split(",") if v.strip()]
+
+        self._redactor = Redactor(
+            redact if redact is not None else _env_list("ZIZKADB_REDACT"),
+            redact_keys if redact_keys is not None else _env_list("ZIZKADB_REDACT_KEYS"),
+        )
         host = (host or "").strip() or None
         if host is None:
             # A self-hosted key with ZIZKADB_HOST set must not go to Cloud.
@@ -252,13 +272,14 @@ class ZizkaDB:
         payload_data = dict(data)
         if token_usage is not None:
             payload_data["token_usage"] = token_usage
+        payload_data, payload_meta = self._redactor.apply(payload_data, self._stamp(metadata))
         body = {
             "agent": agent,
             "event": event,
             "data": payload_data,
             "parent_id": parent_id,
             "session_id": session_id,
-            "metadata": self._stamp(metadata),
+            "metadata": payload_meta,
         }
         if idempotency_key is not None:
             body["idempotency_key"] = idempotency_key
@@ -583,8 +604,11 @@ class ZizkaDB:
         Returns {"written", "failed", "results"}; one bad event does not
         reject the others, so check results[i]["ok"].
         """
-        events = [{**e, "metadata": self._stamp(e.get("metadata"))} for e in events]
-        return await self._post("/v1/events/batch", {"events": events})
+        prepared = []
+        for e in events:
+            data, metadata = self._redactor.apply(e.get("data", {}), self._stamp(e.get("metadata")))
+            prepared.append({**e, "data": data, "metadata": metadata})
+        return await self._post("/v1/events/batch", {"events": prepared})
 
     # ─────────────────────────────────────────
     # WHY — causal chain for an event
@@ -799,7 +823,7 @@ class ZizkaDB:
     # FORGET — GDPR compliance
     # ─────────────────────────────────────────
 
-    async def forget(self, filter_key: str, filter_value: str) -> dict:
+    async def forget(self, filter_key: str, filter_value: str, field: str = "data") -> dict:
         """
         Delete all events where data[filter_key] == filter_value.
         Also removes vectors from the search index.
@@ -809,6 +833,8 @@ class ZizkaDB:
         Args:
             filter_key:   Field in event data to match (e.g. "user_id", "email")
             filter_value: Value to match (e.g. "user_123")
+            field:        "data" (default) or "metadata"; erase_subject() uses
+                          metadata.subject_id
 
         Returns:
             Dict with deleted_events count and confirmation message
@@ -817,9 +843,11 @@ class ZizkaDB:
             result = await db.forget("user_id", "user_123")
             print(result["deleted_events"])  # e.g. 47
         """
+        if field not in ("data", "metadata"):
+            raise ValueError('field must be "data" or "metadata"')
         return await self._delete(
             "/v1/memory/forget",
-            {"filter_key": filter_key, "filter_value": filter_value},
+            {"filter_key": filter_key, "filter_value": filter_value, "field": field},
         )
 
     # ─────────────────────────────────────────
@@ -977,6 +1005,209 @@ class ZizkaDB:
         return await self._get(f"/v1/agents/{agent}/behavior-change", params)
 
     # ─────────────────────────────────────────
+    # CONTROLS — human review, suspend switch, changes, thresholds, people
+    # ─────────────────────────────────────────
+
+    @staticmethod
+    def _seg(value: str) -> str:
+        return quote(str(value), safe="")
+
+    async def log_review(
+        self,
+        agent: str,
+        decision_id: str,
+        decision: str,
+        reviewer: str,
+        *,
+        reason: str | None = None,
+        session_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> LogResult:
+        """
+        Record that a person reviewed one of the agent's decisions (EU AI Act
+        Art. 14, GDPR Art. 22(3)).
+
+        ``decision`` is ``"approved"``, ``"overridden"`` or ``"rejected"``;
+        ``reviewer`` is the person, as your own system names them. The review
+        is a child of the decision, so ``why()`` and ``oversight()`` connect
+        them, and ``report()`` shows the share of decisions reviewed.
+
+        Example:
+            d = await db.log("loan-agent", "decision", {"outcome": "decline"})
+            await db.log_review("loan-agent", d.event_id, "overridden", "anna@bank.eu",
+                                reason="income was misread")
+        """
+        if decision not in ("approved", "overridden", "rejected"):
+            raise ValueError('decision must be "approved", "overridden" or "rejected"')
+        if not reviewer or not str(reviewer).strip():
+            raise ValueError("reviewer is required: name the person who reviewed")
+        data: dict[str, Any] = {"decision": decision, "reviewer": reviewer}
+        if reason:
+            data["reason"] = reason
+        return await self.log(
+            agent=agent, event="review", data=data,
+            parent_id=decision_id, session_id=session_id, metadata=metadata,
+        )
+
+    async def oversight(
+        self,
+        agent: str,
+        from_: str | None = None,
+        to: str | None = None,
+        decision_events: list[str] | None = None,
+    ) -> dict:
+        """How the agent's decisions were reviewed: share reviewed and
+        overridden, reviewers, time to review, decisions still unreviewed.
+        ``decision_events`` are the event types that count as decisions
+        (default ``["decision"]``). Default period: the last 30 days."""
+        params: dict[str, Any] = {}
+        if from_:
+            params["from"] = from_
+        if to:
+            params["to"] = to
+        if decision_events:
+            params["decision_events"] = decision_events
+        return await self._get(f"/v1/compliance/agents/{self._seg(agent)}/oversight", params)
+
+    async def status(self, agent: str) -> dict:
+        """Whether the agent is suspended, and by whom, when and why."""
+        return await self._get(f"/v1/compliance/agents/{self._seg(agent)}/status", {})
+
+    async def is_suspended(self, agent: str) -> bool:
+        """True when the agent is suspended. Check before acting."""
+        return bool((await self.status(agent)).get("suspended"))
+
+    async def guard(self, agent: str) -> None:
+        """
+        Raise ``AgentSuspendedError`` if the agent is suspended: one line at
+        the start of each task turns suspension into a real stop button
+        (EU AI Act Art. 14(4)(e)).
+
+        Example:
+            await db.guard("loan-agent")   # raises while suspended
+            decision = decide(application)
+        """
+        status = await self.status(agent)
+        if status.get("suspended"):
+            raise AgentSuspendedError(
+                f"{agent} is suspended since {status.get('suspended_at')} by "
+                f"{status.get('suspended_by')}: {status.get('reason')}",
+                status=status,
+            )
+
+    async def suspend(self, agent: str, reason: str) -> dict:
+        """Suspend the agent; recorded in its chain. Agents that call
+        ``guard()`` or ``is_suspended()`` stop acting until ``resume()``.
+        On ZizkaDB Cloud a signed-in person does this in the dashboard."""
+        return await self._post(f"/v1/compliance/agents/{self._seg(agent)}/suspend", {"reason": reason})
+
+    async def resume(self, agent: str, reason: str) -> dict:
+        """Lift the suspension; recorded in the agent's chain."""
+        return await self._post(f"/v1/compliance/agents/{self._seg(agent)}/resume", {"reason": reason})
+
+    async def log_change(
+        self,
+        agent: str,
+        version: str,
+        summary: str,
+        *,
+        model: str | None = None,
+        prompt: str | None = None,
+        prompt_sha256: str | None = None,
+        tools: list[str] | None = None,
+        config: dict[str, Any] | None = None,
+        tested: str | None = None,
+        approved_by: str | None = None,
+    ) -> dict:
+        """
+        Register a new version of the agent in the change register: what
+        changed, how it was tested and who approved it (DORA Art. 9(4)(e),
+        EU AI Act Annex IV). Each version is registered once.
+
+        Pass ``prompt`` to record its SHA-256 (computed here; the prompt
+        itself is not sent). Log events with the same ``agent_version``
+        (``ZizkaDB(agent_version=...)``) so reports split by version.
+
+        Example:
+            await db.log_change("loan-agent", "2.4", "Moved to a newer model",
+                                model="model-b", prompt=SYSTEM_PROMPT,
+                                tested="eval suite 212/215", approved_by="head of credit")
+        """
+        if prompt is not None:
+            prompt_sha256 = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        body: dict[str, Any] = {
+            "version": version, "summary": summary, "model": model,
+            "prompt_sha256": prompt_sha256, "tools": list(tools or []),
+            "config": dict(config or {}), "tested": tested, "approved_by": approved_by,
+        }
+        return await self._post(f"/v1/compliance/agents/{self._seg(agent)}/changes", body)
+
+    async def changes(self, agent: str) -> dict:
+        """The change register, and every agent_version seen in events
+        (with whether it is registered)."""
+        return await self._get(f"/v1/compliance/agents/{self._seg(agent)}/changes", {})
+
+    async def set_threshold(
+        self,
+        agent: str,
+        check: str,
+        min_pass_pct: float,
+        *,
+        min_samples: int = 30,
+        note: str | None = None,
+    ) -> dict:
+        """
+        Declare the minimum pass rate a check must reach (EU AI Act Art. 9(8),
+        15). Recorded in the agent's chain before the results it is measured
+        on. ``report()`` health turns to error while the check is below it.
+        On ZizkaDB Cloud a signed-in person does this in the dashboard.
+
+        Example:
+            await db.set_threshold("loan-agent", "cites_source", 95, min_samples=50)
+        """
+        body = {"min_pass_pct": min_pass_pct, "min_samples": min_samples, "note": note}
+        return await self._put(
+            f"/v1/compliance/agents/{self._seg(agent)}/thresholds/{self._seg(check)}", body,
+        )
+
+    async def accuracy(
+        self,
+        agent: str,
+        from_: str | None = None,
+        to: str | None = None,
+        group_by: str = "group",
+    ) -> dict:
+        """Each check's pass rate against its declared threshold, overall and
+        split by ``data[group_by]`` of the check results. Default period: the
+        last 30 days."""
+        params: dict[str, Any] = {"group_by": group_by}
+        if from_:
+            params["from"] = from_
+        if to:
+            params["to"] = to
+        return await self._get(f"/v1/compliance/agents/{self._seg(agent)}/accuracy", params)
+
+    async def export_subject(self, subject_id: str) -> dict:
+        """
+        Everything recorded about one person (GDPR Art. 15, 20): the events
+        logged with ``metadata={"subject_id": ...}``, each with its checksum
+        and chain hash.
+
+        Example:
+            await db.log("loan-agent", "decision", {...}, metadata={"subject_id": "cust-42"})
+            export = await db.export_subject("cust-42")
+        """
+        return await self._get(f"/v1/compliance/subjects/{self._seg(subject_id)}/export", {})
+
+    async def erase_subject(self, subject_id: str) -> dict:
+        """
+        Erase every event linked to ``metadata.subject_id`` (GDPR Art. 17).
+        Each leaves a content-free tombstone and a receipt, so the chain
+        still verifies.
+        """
+        return await self.forget("subject_id", subject_id, field="metadata")
+
+    # ─────────────────────────────────────────
     # HTTP HELPERS
     # ─────────────────────────────────────────
 
@@ -1029,6 +1260,9 @@ class ZizkaDB:
 
     async def _delete(self, path: str, body: dict) -> Any:
         return await self._request("DELETE", path, json=body)
+
+    async def _put(self, path: str, body: dict) -> Any:
+        return await self._request("PUT", path, json=body)
 
     def _auth_error_message(self, resp: httpx.Response) -> str:
         """Build a clear 401 message tailored to cloud vs self-hosted.

@@ -52,7 +52,16 @@ The server exposes 11 tools over stdio transport:
 | `get_token_usage` | `db.token_usage()` |
 | `get_token_optimization` | `db.token_optimization()` |
 | `memory_diff` | `db.memory_diff()` |
-| `forget` | `db.forget()` |
+| `get_report` | `db.report()` |
+| `log_check` | `db.log_check()` |
+| `get_suggestions` | `db.suggestions()` |
+| `log_review` | `db.log_review()` |
+| `get_oversight` | `db.oversight()` |
+| `agent_status` | `db.status()` |
+| `get_accuracy` | `db.accuracy()` |
+| `get_changes` | `db.changes()` |
+| `export_subject` | `db.export_subject()` |
+| `forget` | `db.forget()` / `db.erase_subject()` |
 
 ---
 

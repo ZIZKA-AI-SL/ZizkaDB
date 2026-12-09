@@ -1,7 +1,9 @@
 from .client import ZizkaDB
 from .context import LineageContext
 from .instrumentation import Instrumentation, instrument
-from .exceptions import ZizkaDBError, AuthError, NotFoundError, RateLimitError, AgentScopeError
+from .exceptions import (
+    ZizkaDBError, AuthError, NotFoundError, RateLimitError, AgentScopeError, AgentSuspendedError,
+)
 
 try:
     from importlib.metadata import version as _pkg_version
@@ -20,5 +22,6 @@ __all__ = [
     "NotFoundError",
     "RateLimitError",
     "AgentScopeError",
+    "AgentSuspendedError",
     "__version__",
 ]

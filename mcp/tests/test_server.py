@@ -438,3 +438,88 @@ class TestGetBehaviorChange:
             await get_behavior_change("bot", "custom", "2026-11-01T00:00:00Z", "2026-11-08T00:00:00Z")
         path = api.await_args.args[1]
         assert "window=custom" in path and "from=2026-11-01" in path and "to=2026-11-08" in path
+
+
+# ── Report, checks, oversight and people ───────────────────────────────────
+
+def _capture():
+    calls = []
+
+    async def capture(method, path, body=None):
+        calls.append({"method": method, "path": path, "body": body})
+        return {"event_id": "e-1"}
+
+    return calls, capture
+
+
+class TestControlsTools:
+    @pytest.mark.asyncio
+    async def test_get_report_builds_query(self):
+        calls, capture = _capture()
+        with patch("zizkadb_mcp.server._api", new=capture):
+            from zizkadb_mcp.server import get_report
+            await get_report(agent="loan agent", from_="2026-11-01", to="2026-12-01", granularity="week")
+        assert calls[0]["method"] == "GET"
+        assert calls[0]["path"] == "/agents/loan%20agent/report?from=2026-11-01&to=2026-12-01&granularity=week"
+
+    @pytest.mark.asyncio
+    async def test_log_check_links_the_answer(self):
+        calls, capture = _capture()
+        with patch("zizkadb_mcp.server._api", new=capture):
+            from zizkadb_mcp.server import log_check
+            await log_check(agent="a", check="cites_source", passed=False, answer_id="ans-1", detail="no source")
+        body = calls[0]["body"]
+        assert body["event"] == "check" and body["parent_id"] == "ans-1"
+        assert body["data"] == {"check": "cites_source", "passed": False, "detail": "no source"}
+
+    @pytest.mark.asyncio
+    async def test_get_suggestions_without_params(self):
+        calls, capture = _capture()
+        with patch("zizkadb_mcp.server._api", new=capture):
+            from zizkadb_mcp.server import get_suggestions
+            await get_suggestions(agent="a")
+        assert calls[0]["path"] == "/agents/a/suggestions"
+
+    @pytest.mark.asyncio
+    async def test_log_review_is_a_child_of_the_decision(self):
+        calls, capture = _capture()
+        with patch("zizkadb_mcp.server._api", new=capture):
+            from zizkadb_mcp.server import log_review
+            await log_review(agent="a", decision_id="d-1", decision="overridden", reviewer="anna", reason="x")
+        body = calls[0]["body"]
+        assert body["event"] == "review" and body["parent_id"] == "d-1"
+        assert body["data"] == {"decision": "overridden", "reviewer": "anna", "reason": "x"}
+
+    @pytest.mark.asyncio
+    async def test_log_review_rejects_unknown_decision_without_calling(self):
+        calls, capture = _capture()
+        with patch("zizkadb_mcp.server._api", new=capture):
+            from zizkadb_mcp.server import log_review
+            result = await log_review(agent="a", decision_id="d", decision="maybe", reviewer="anna")
+        assert result["status"] == 400 and calls == []
+
+    @pytest.mark.asyncio
+    async def test_read_tools_hit_compliance_paths(self):
+        calls, capture = _capture()
+        with patch("zizkadb_mcp.server._api", new=capture):
+            from zizkadb_mcp.server import agent_status, export_subject, get_accuracy, get_changes, get_oversight
+            await agent_status(agent="a")
+            await get_oversight(agent="a", from_="2026-11-01")
+            await get_accuracy(agent="a")
+            await get_changes(agent="a")
+            await export_subject(subject_id="cust/42")
+        assert [c["path"] for c in calls] == [
+            "/compliance/agents/a/status",
+            "/compliance/agents/a/oversight?from=2026-11-01",
+            "/compliance/agents/a/accuracy?group_by=group",
+            "/compliance/agents/a/changes",
+            "/compliance/subjects/cust%2F42/export",
+        ]
+
+    @pytest.mark.asyncio
+    async def test_forget_by_metadata(self):
+        calls, capture = _capture()
+        with patch("zizkadb_mcp.server._api", new=capture):
+            from zizkadb_mcp.server import forget
+            await forget(filter_key="subject_id", filter_value="cust-42", field="metadata")
+        assert calls[0]["body"] == {"filter_key": "subject_id", "filter_value": "cust-42", "field": "metadata"}

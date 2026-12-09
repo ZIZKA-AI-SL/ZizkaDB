@@ -27,6 +27,7 @@ from api.community import router as community_router
 from api.marketing_subscriptions import router as marketing_subscriptions_router
 from api.metrics import router as metrics_router
 from api.compliance import router as compliance_router
+from api.controls import router as controls_router
 from middleware.body_limit import BodyLimitMiddleware
 from middleware.request_id import RequestIdMiddleware
 from services.runtime_env import env_name, is_dev_mode
@@ -274,6 +275,7 @@ app.include_router(billing_checkout_router, prefix="/v1/billing", tags=["billing
 app.include_router(settings_router,  prefix="/v1/settings",  tags=["settings"])
 app.include_router(account_router,   prefix="/v1/account",   tags=["account"])
 app.include_router(compliance_router, prefix="/v1/compliance", tags=["compliance"])
+app.include_router(controls_router,  prefix="/v1/compliance", tags=["controls"])
 app.include_router(demo_requests_router, prefix="/v1/demo-requests", tags=["demo"])
 app.include_router(community_router, prefix="/v1/community", tags=["community"])
 app.include_router(marketing_subscriptions_router, prefix="/v1/marketing-subscriptions", tags=["marketing"])

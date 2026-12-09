@@ -694,6 +694,13 @@ async def _run_migrations():
     # Trusted timestamp anchors (on when TSA_URL is set).
     await _pg_pool.execute(ANCHOR_DDL)
 
+    # One-agent controls: suspend switch, change register, check thresholds,
+    # and the index behind the per-person export (services/controls_schema.py).
+    from services.controls_schema import CONTROLS_DDL, SUBJECT_INDEX_DEFINITION, SUBJECT_INDEX_NAME
+
+    await _pg_pool.execute(CONTROLS_DDL)
+    await _ensure_index_concurrently(SUBJECT_INDEX_NAME, SUBJECT_INDEX_DEFINITION)
+
 
 
 async def init_db():

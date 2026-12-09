@@ -60,7 +60,7 @@ uvx zizkadb-mcp
 # On localhost: dev key auto-injected — no API key needed
 ```
 
-11 MCP tools in `zizkadb_mcp/server.py`: `log_event`, `search_memory`, `get_context`, `why`, `query_events`, `time_travel`, `get_baseline`, `get_token_usage`, `get_token_optimization`, `memory_diff`, `forget`.
+MCP tools in `zizkadb_mcp/server.py`: `log_event`, `reset_log_chain`, `search_memory`, `verify_chain`, `get_context`, `why`, `query_events`, `time_travel`, `get_baseline`, `get_behavior_change`, `get_token_usage`, `get_token_optimization`, `get_report`, `log_check`, `get_suggestions`, `log_review`, `get_oversight`, `agent_status`, `get_accuracy`, `get_changes`, `export_subject`, `memory_diff`, `forget`.
 
 Tests: `pytest mcp/tests/ -v` (also runs in CI).
 

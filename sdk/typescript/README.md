@@ -127,12 +127,26 @@ If your app logs to **different agent ids** per user (e.g. `conv-alice`, `conv-b
 
 Needs a server from release 0.6.0. Full guide: [CONNECT.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/CONNECT.md#beyond-log-and-why).
 
+## Controls for one agent
+
+| Method | What it does |
+|---|---|
+| `logReview({ agent, decisionId, decision, reviewer })` / `oversight({ agent })` | Record a person's review of a decision; share reviewed and overridden |
+| `guard(agent)` / `isSuspended(agent)` / `suspend` / `resume` | A stop button the agent checks before acting |
+| `logChange({ agent, version, summary, prompt, approvedBy })` / `changes(agent)` | Change register: what changed in each version and who approved it |
+| `setThreshold({ agent, check, minPassPct })` / `accuracy({ agent })` | Declare the pass rate a check must reach; report health follows it |
+| `new ZizkaDB({ redact: ['email', 'iban'], redactKeys: [...] })` | Mask personal data and secrets before an event leaves your app |
+| `exportSubject(subjectId)` / `eraseSubject(subjectId)` | One person's records by `metadata.subject_id`: export and erasure |
+
+Needs a server from the release after 0.8.0. Guide: [controls.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md).
+
 ## Errors
 
 | Error | Meaning |
 |-------|---------|
 | `AuthError` | Invalid or revoked API key |
 | `AgentScopeError` | Key is for agent A but you logged to agent B |
+| `AgentSuspendedError` | Thrown by `guard()` while the agent is suspended |
 
 ## Environment variables
 
@@ -141,6 +155,7 @@ Needs a server from release 0.6.0. Full guide: [CONNECT.md](https://github.com/Z
 | `ZIZKADB_API_KEY` | Your cloud API key (preferred) |
 | `AGENTDB_API_KEY` | Legacy alias for `ZIZKADB_API_KEY` |
 | `ZIZKADB_HOST` | Self-hosted API URL. Used when the client gets no `host` argument, so with an API key it sends requests here instead of ZizkaDB Cloud (legacy alias `AGENTDB_HOST`) |
+| `ZIZKADB_REDACT` / `ZIZKADB_REDACT_KEYS` | Default `redact` patterns and `redactKeys` (comma-separated) |
 | `ZIZKADB_TELEMETRY` | Set `false` to opt out (anonymous ping on client construct) |
 
 Core HTTP client only — LangChain, CrewAI, and LiveKit adapters are Python packages (`zizkadb-langchain`, `zizkadb-crewai`, `zizkadb-livekit`). The [OpenClaw plugin](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/integrations/openclaw/README.md) (`zizkadb-openclaw`) is TypeScript and built on this SDK.
