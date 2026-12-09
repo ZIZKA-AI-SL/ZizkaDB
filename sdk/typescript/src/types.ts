@@ -47,6 +47,19 @@ export interface LogToolResultOptions extends LineageOptions {
   durationMs?: number
 }
 
+export interface LogCheckOptions {
+  agent: string
+  /** Name of the check, e.g. "cites_source". */
+  check: string
+  passed: boolean
+  /** eventId of the answer that was checked (logged as the parent). */
+  answerId?: string
+  detail?: string
+  score?: number
+  sessionId?: string
+  metadata?: Record<string, unknown>
+}
+
 export interface LogApiOptions extends LineageOptions {
   agent: string
   method: string

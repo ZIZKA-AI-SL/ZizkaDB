@@ -30,6 +30,7 @@ Log **decisions and actions**, not every token.
 | `tool_result` | Tool output | `{"result": {...}}` |
 | `error` | Failure you want to debug later | `{"message": "...", "code": "..."}` |
 | `decision` | Routing / policy choice | `{"route": "billing", "reason": "..."}` |
+| `check` | Result of your own check on an answer | `{"check": "cites_source", "passed": false, "detail": "..."}` |
 
 Use consistent `event` type strings within your agent so baselines and reports stay meaningful.
 
@@ -64,6 +65,49 @@ plan = await db.log(agent="bot", event="decision", data={"action": "search"}, pa
 tool = await db.log(agent="bot", event="tool_call", data={"tool": "search"}, parent_id=plan.event_id, session_id=sid)
 await db.why(tool.event_id)  # tool → plan → user
 ```
+
+---
+
+## Check results (answer quality)
+
+A runtime error and a wrong answer are different things. An answer can be
+produced without any error and still fail your own checks (a rule, a reviewer,
+an eval). Log each check result as a `check` event, with `parent_id` set to
+the answer that was checked:
+
+```python
+answer = await db.log(agent="dd-agent", event="answer", data={"text": text}, session_id=sid)
+await db.log_check("dd-agent", "cites_source", passed=False,
+                   answer_id=answer.event_id, detail="no source for the revenue figure")
+```
+
+```ts
+const answer = await db.log({ agent: 'dd-agent', event: 'answer', data: { text }, sessionId: sid })
+await db.logCheck({ agent: 'dd-agent', check: 'cites_source', passed: false, answerId: answer.eventId })
+```
+
+Over REST, send `"event": "check"` with `"data": {"check": "...", "passed": false}`
+and `"parent_id"`. `passed` must be a JSON boolean.
+
+`report()` counts check results apart from runtime errors (`summary.checks`).
+Any failed check makes health at least `attention`; more than 10% failed makes
+it `error`. With no check results recorded, the report says that answer
+quality is not measured.
+
+---
+
+## Agents without Python code
+
+The Python SDK is one way in, not the only one:
+
+| Your agent | Use |
+|------------|-----|
+| Node.js / TypeScript | `npm install zizkadb`: the same calls (`log`, `logCheck`, `why`, `verifyChain`, `report`) |
+| Any other language, or a platform with an HTTP step (workflow tools, low-code agent builders) | The REST API below: `POST /v1/events` to record, `GET /v1/events/chain?agent=...` to verify, `GET /v1/agents/{agent}/report` for the report |
+| An MCP client (Claude, Cursor, other MCP hosts) | The ZizkaDB MCP server (`mcp/`) |
+
+Everything the SDKs do goes through this REST API, so nothing is Python-only.
+The OpenAPI description of your own server is at `/openapi.json`.
 
 ---
 
@@ -107,6 +151,7 @@ See [wiki/REST-API.md](../../wiki/REST-API.md) and Swagger.
 - [ ] Same `agent` string in code and dashboard
 - [ ] `session_id` on every event in a conversation
 - [ ] `parent_id` on tool calls and responses
+- [ ] Your own checks on answers logged as `check` events (otherwise reports cannot see answer quality)
 - [ ] `ENV=production` + no dev keys on public deployments
 - [ ] Embeddings configured if you need search / `context_for()` (Settings → Embeddings)
 

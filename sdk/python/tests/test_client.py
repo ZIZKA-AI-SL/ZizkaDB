@@ -432,3 +432,23 @@ def test_log_sends_memory_fields(monkeypatch):
     finally:
         asyncio.run(_close(db))
     assert bodies[0]["supersedes"] == "old" and bodies[0]["importance"] == 0.9
+
+
+def test_log_check_links_the_checked_answer(monkeypatch):
+    db, bodies = _capture_events(monkeypatch)
+    try:
+        asyncio.run(db.log_check("dd-agent", "cites_source", False, answer_id="evt-1", detail="no source"))
+        asyncio.run(db.log_check("dd-agent", "tone", True, score=0.9))
+    finally:
+        asyncio.run(_close(db))
+
+    assert bodies[0]["event"] == "check"
+    assert bodies[0]["parent_id"] == "evt-1"
+    assert bodies[0]["data"] == {"check": "cites_source", "passed": False, "detail": "no source"}
+    assert bodies[1]["data"] == {"check": "tone", "passed": True, "score": 0.9}
+
+
+def test_log_check_requires_a_boolean():
+    db = ZizkaDB(api_key="zizkadb_live_test")
+    with pytest.raises(TypeError):
+        asyncio.run(db.log_check("dd-agent", "x", "no"))

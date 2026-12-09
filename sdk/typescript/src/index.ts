@@ -37,6 +37,7 @@ import type {
   LogOptions,
   LogToolOptions,
   LogToolResultOptions,
+  LogCheckOptions,
   LogApiOptions,
   LogResult,
   QueryOptions,
@@ -426,6 +427,27 @@ export class ZizkaDB {
       agent: options.agent,
       event: failed ? 'tool_error' : 'tool_result',
       data,
+    })
+  }
+
+  /**
+   * Log the result of your own check on an agent's answer (a rule, a
+   * reviewer, an eval). Failed checks are counted in `report()`, apart from
+   * runtime errors. Pass `answerId` (the checked answer's `eventId`) so
+   * `why()` leads from a failed check to the answer and its causes.
+   */
+  async logCheck(options: LogCheckOptions): Promise<LogResult> {
+    if (typeof options.passed !== 'boolean') throw new TypeError('passed must be true or false')
+    const data: Record<string, unknown> = { check: options.check, passed: options.passed }
+    if (options.detail !== undefined) data.detail = options.detail
+    if (options.score !== undefined) data.score = options.score
+    return this.log({
+      agent: options.agent,
+      event: 'check',
+      data,
+      parentId: options.answerId,
+      sessionId: options.sessionId,
+      metadata: options.metadata,
     })
   }
 

@@ -164,6 +164,26 @@ describe('log()', () => {
   })
 })
 
+describe('logCheck()', () => {
+  it('logs a check event linked to the checked answer', async () => {
+    mockFetch(201, { event_id: 'evt-003', timestamp: '2026-06-01T00:00:00Z', sequence_no: 3, checksum: 'x' })
+
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    await db.logCheck({ agent: 'dd-agent', check: 'cites_source', passed: false, answerId: 'evt-001', detail: 'no source' })
+
+    const [, opts] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit]
+    const body = JSON.parse(opts.body as string)
+    expect(body.event).toBe('check')
+    expect(body.parent_id).toBe('evt-001')
+    expect(body.data).toEqual({ check: 'cites_source', passed: false, detail: 'no source' })
+  })
+
+  it('rejects a non-boolean passed', async () => {
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    await expect(db.logCheck({ agent: 'a', check: 'x', passed: 'no' as unknown as boolean })).rejects.toThrow(TypeError)
+  })
+})
+
 // ─────────────────────────────────────────
 // why()
 // ─────────────────────────────────────────

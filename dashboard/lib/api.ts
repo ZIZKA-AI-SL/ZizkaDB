@@ -520,6 +520,8 @@ export interface ReportSummary {
   first_event: string | null
   last_event: string | null
   health: ReportHealth
+  /** Results of the agent's own checks (SDK log_check); total 0 = none recorded. */
+  checks?: { total: number; passed: number; failed: number; failed_pct: number }
   previous: { total_events: number; sessions: number; error_rate_pct: number }
 }
 
