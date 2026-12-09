@@ -1,8 +1,14 @@
 # zizkadb-sdk
 
-**npm:** [zizkadb-sdk 0.9.0](https://www.npmjs.com/package/zizkadb-sdk)
+**npm:** [zizkadb-sdk 0.9.1](https://www.npmjs.com/package/zizkadb-sdk)
 
-TypeScript SDK for [ZizkaDB](https://db.zizka.ai) — causal lineage, time travel, and semantic search for AI agents.
+TypeScript SDK for [ZizkaDB](https://db.zizka.ai), the compliance database for AI agents in regulated industries.
+
+- **Record:** every decision your agent makes, with its cause, in a tamper-evident hash chain. `db.why(eventId)` shows the path behind any decision.
+- **Control:** human review records, a suspend switch the agent checks before acting, a change register and accuracy thresholds declared in advance.
+- **Prove:** verify that no record was edited, removed or reordered; export or erase one person's records.
+
+These support obligations under the EU AI Act (Art. 12, 14, 26), DORA and GDPR. Your processes and human oversight stay yours: no tool makes a system compliant on its own. Guide: [controls](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md) · [regulations](https://db.zizka.ai/eu-ai-act).
 
 ## Setup (managed cloud)
 

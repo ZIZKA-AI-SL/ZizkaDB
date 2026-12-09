@@ -10,7 +10,7 @@ try:
 
     __version__ = _pkg_version("zizkadb-sdk")
 except Exception:
-    __version__ = "0.9.0"
+    __version__ = "0.9.1"
 
 __all__ = [
     "ZizkaDB",

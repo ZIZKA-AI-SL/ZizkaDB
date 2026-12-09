@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ZIZKA-AI-SL/zizkadb-mcp",
   "title": "ZizkaDB",
-  "description": "Causal memory and tamper-evident audit log for AI agents: log, why, search, time travel.",
+  "description": "Compliance records for AI agents: each decision with its cause, human reviews and controls.",
   "repository": {
     "url": "https://github.com/ZIZKA-AI-SL/ZizkaDB",
     "source": "github",
     "subfolder": "mcp"
   },
   "websiteUrl": "https://db.zizka.ai",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "zizkadb-mcp",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "transport": {
         "type": "stdio"
       },

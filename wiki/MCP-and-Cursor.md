@@ -1,6 +1,6 @@
 # MCP and Cursor
 
-**Package:** `zizkadb-mcp` on PyPI (**0.2.0**)  
+**Package:** `zizkadb-mcp` on PyPI (**0.2.1**)  
 **Run:** `uvx zizkadb-mcp`
 
 ## Install uv (for uvx)

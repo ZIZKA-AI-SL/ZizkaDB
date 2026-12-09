@@ -4,20 +4,29 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zizkadb-mcp"
-version = "0.2.0"
-description = "MCP server for ZizkaDB, the audit trail database for AI agents: query tamper-evident decision logs from Cursor, Claude Desktop, and any MCP client"
+version = "0.2.1"
+description = "MCP server for ZizkaDB, the compliance database for AI agents: read an agent's tamper-evident record, report, human reviews and controls from Claude, Cursor or any MCP client."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Zizka AI", email = "founder@zizka.ai" }]
-keywords = ["mcp", "ai", "agents", "audit", "zizkadb", "claude", "cursor", "causal-lineage", "audit-trail", "tamper-evident", "eu-ai-act", "article-12", "session-replay", "time-travel-debugging", "behavior-change", "dora", "gdpr"]
+keywords = ["mcp", "ai-agents", "compliance", "eu-ai-act", "dora", "gdpr", "audit-trail", "audit-log", "record-keeping", "human-oversight", "ai-governance", "tamper-evident", "claude", "cursor", "zizkadb"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Topic :: Database",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Security",
+    "Topic :: System :: Logging",
 ]
 dependencies = [
     "mcp[cli]>=1.0.0,<2.0.0",
@@ -33,6 +42,8 @@ zizkadb-mcp = "zizkadb_mcp.server:main"
 [project.urls]
 Homepage = "https://db.zizka.ai"
 Documentation = "https://db.zizka.ai/docs"
+Changelog = "https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/CHANGELOG.md"
+"Compliance guide" = "https://db.zizka.ai/eu-ai-act"
 Repository = "https://github.com/ZIZKA-AI-SL/ZizkaDB"
 Issues = "https://github.com/ZIZKA-AI-SL/ZizkaDB/issues"
 
