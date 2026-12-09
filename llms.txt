@@ -7,11 +7,12 @@ Key facts:
 - Run locally: `curl -fsSL https://raw.githubusercontent.com/ZIZKA-AI-SL/ZizkaDB/main/scripts/quickstart-remote.sh | bash` starts one container (Postgres, API, dashboard) and logs a demo agent run. API on http://localhost:8000, dashboard on http://localhost:3001. The full stack (`infra/docker-compose.yml`) adds Redis and Qdrant.
 - Core calls: `log()` records an event (`parent_id` links cause and effect), `why(event_id)` walks the causal chain, `at(agent, timestamp)` replays past state, `search()` finds past events (keyword, semantic or hybrid), `context_for(agent, task)` returns ranked memory for the next prompt, `verify_chain(agent)` checks the hash chain.
 - Integrity: checksum per event, per-agent hash chain, tombstones for deletions, secret redaction before storage.
+- Controls for one agent: `log_review()` records a person's review of a decision and `oversight()` the share reviewed; `guard()` stops a suspended agent (`suspend()`, `resume()`); `log_change()` keeps a change register of versions and approvals; `set_threshold()` declares the pass rate a check must reach and `accuracy()` measures it; `ZizkaDB(redact=[...])` masks personal data before sending; `export_subject()` / `erase_subject()` cover one person's records. `report()` combines them. Guide: docs/integrate/controls.md.
 - Database features: idempotent and batch writes, cursor paging, retention, NDJSON export/import, read-only and expiring API keys, Prometheus metrics, backup and restore scripts.
 - Works without OpenAI: keyword search is built in; embeddings are optional (local, OpenAI or your own key).
 - Integrations: LangChain, CrewAI, LangGraph, LiveKit voice agents, OpenClaw (plugin), MCP (Claude, Cursor), REST API.
 - Self-hosted (this repo, free): one agent with one API key; data stays on your servers.
-- ZizkaDB Cloud (https://db.zizka.ai, paid): multiple agents, each with its own API key.
+- ZizkaDB Cloud (https://db.zizka.ai, paid): multiple agents, each with its own API key, plus organisation-wide controls (signed-in reviews, alerts, incidents with reporting deadlines, access log, evidence packs, documents for auditors and regulators).
 - Made by Zizka AI (https://zizka.ai).
 
 ## Start
@@ -27,6 +28,7 @@ Key facts:
 - Integrations: [`zizkadb-langchain`](https://pypi.org/project/zizkadb-langchain/), [`zizkadb-crewai`](https://pypi.org/project/zizkadb-crewai/), [`zizkadb-langgraph`](https://pypi.org/project/zizkadb-langgraph/), [`zizkadb-livekit`](https://pypi.org/project/zizkadb-livekit/), OpenClaw plugin [`@zizka-ai/zizkadb`](https://clawhub.ai/plugins/@zizka-ai/zizkadb) (npm [`zizkadb-openclaw`](https://www.npmjs.com/package/zizkadb-openclaw)) (source: [integrations](https://github.com/ZIZKA-AI-SL/ZizkaDB/tree/main/integrations))
 
 ## Reference
+- [Controls for one agent](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md): human review, suspend switch, change register, thresholds, redaction, one person's records
 - [REST API](https://github.com/ZIZKA-AI-SL/ZizkaDB/wiki/REST-API); live OpenAPI at http://localhost:8000/swagger
 - [Architecture](https://github.com/ZIZKA-AI-SL/ZizkaDB/wiki/Architecture)
 - [Architecture decisions (ADRs)](https://github.com/ZIZKA-AI-SL/ZizkaDB/tree/main/docs/adr): causal lineage, Postgres + Qdrant, audit chain

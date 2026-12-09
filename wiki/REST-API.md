@@ -97,7 +97,7 @@ Event counts per time bucket and event type for the agent's event timeline; ever
 |--------|------|-------------|
 | POST | `/v1/memory/context` | Prompt-ready context for an agent (`agent` required) |
 | GET | `/v1/memory/diff` | What changed after a session |
-| DELETE | `/v1/memory/forget` | GDPR-style delete by metadata field (agent-scoped key: own agent only; unbound key: 400; dashboard: tenant-wide). Deletes vectors first; 503 with nothing deleted if the search index is down — safe to retry. Response includes `vector_cleanup` |
+| DELETE | `/v1/memory/forget` | GDPR-style delete by a `data` field, or a `metadata` field with `"field": "metadata"` (for one person: `filter_key: "subject_id"`) (agent-scoped key: own agent only; unbound key: 400; dashboard: tenant-wide). Deletes vectors first; 503 with nothing deleted if the search index is down — safe to retry. Response includes `vector_cleanup` |
 
 Scoped API keys must match the `agent` on these routes (`assert_agent_allowed`).
 
@@ -110,6 +110,22 @@ Scoped API keys must match the `agent` on these routes (`assert_agent_allowed`).
 | GET | `/v1/agents/{id}/baseline` | Behavioral baseline |
 | GET | `/v1/agents/{id}/token-usage` | Token/cost aggregation |
 | GET | `/v1/agents/{id}/token-optimization` | Deterministic token-waste detectors |
+
+## Controls (per agent)
+
+Guide: [docs/integrate/controls.md](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrate/controls.md). Reads need a key of that agent or a dashboard session; changes need a read-write key of that agent or a dashboard session.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/v1/events` with `"event": "review"` | A person's review: `parent_id` = the decision, `data.decision` (approved, overridden, rejected), `data.reviewer` |
+| GET | `/v1/compliance/agents/{agent}/oversight` | Share of decisions reviewed and overridden, reviewers, time to review (`from`, `to`, `decision_events`) |
+| GET | `/v1/compliance/agents/{agent}/status` | Whether the agent is suspended |
+| POST | `/v1/compliance/agents/{agent}/suspend` · `/resume` | Suspend or resume, with `{"reason"}`; written into the agent's chain |
+| GET | `/v1/compliance/agents/{agent}/suspensions` | Suspension history |
+| POST · GET | `/v1/compliance/agents/{agent}/changes` | Register a version (`version`, `summary`, `model`, `prompt_sha256`, `tools`, `tested`, `approved_by`); list the register and versions seen |
+| PUT | `/v1/compliance/agents/{agent}/thresholds/{check}` | Declare a pass rate (`min_pass_pct`, `min_samples`, `note`) |
+| GET | `/v1/compliance/agents/{agent}/thresholds` · `/accuracy` | Declared thresholds; pass rates against them (`group_by`) |
+| GET | `/v1/compliance/subjects/{subject_id}/export` | Every event linked to `metadata.subject_id` |
 
 ## Health
 

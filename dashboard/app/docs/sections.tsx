@@ -189,6 +189,7 @@ function MethodRow({ method, desc }: { method: string; desc: string }) {
     <div
       style={{
         display: "flex",
+        flexWrap: "wrap",
         gap: 16,
         padding: "12px 16px",
         background: M.surface,
@@ -248,8 +249,36 @@ const SDK_METHODS = [
     method: "memory_diff(session_id)",
     desc: "Summary of what happened in one session.",
   },
-  { method: "forget(key, value)", desc: "GDPR erasure by metadata filter." },
+  { method: "forget(key, value)", desc: "GDPR erasure by a data field, or field=\"metadata\"." },
   { method: "agents()", desc: "List all agents for your tenant." },
+  {
+    method: "report(agent)",
+    desc: "Health, failed checks, behavior change, review coverage, suspension, thresholds and versions, with recommendations.",
+  },
+  {
+    method: "log_review()",
+    desc: "A person's review of a decision (approved, overridden, rejected); oversight() gives the share reviewed.",
+  },
+  {
+    method: "guard(agent)",
+    desc: "Raises while the agent is suspended; suspend() and resume() take a reason.",
+  },
+  {
+    method: "log_change()",
+    desc: "Change register: what changed in each version, how it was tested, who approved it.",
+  },
+  {
+    method: "set_threshold()",
+    desc: "Declare the pass rate a check must reach; accuracy() measures against it.",
+  },
+  {
+    method: "export_subject(id)",
+    desc: "Everything recorded about one person; erase_subject() erases it.",
+  },
+  {
+    method: "ZizkaDB(redact=)",
+    desc: "Mask emails, IBANs, phone and card numbers before an event is sent.",
+  },
 ];
 
 // ── Overview ────────────────────────────────────────────────────────────────
@@ -1339,8 +1368,17 @@ export function McpSection() {
           { tool: "why", desc: "Causal chain for an event_id" },
           { tool: "query_events", desc: "List/filter recent events" },
           { tool: "time_travel", desc: "Logged state at a past timestamp" },
+          { tool: "get_report", desc: "Health, checks, reviews, suspension and thresholds for a period" },
+          { tool: "log_check", desc: "Record a check result on an answer" },
+          { tool: "get_suggestions", desc: "Improvement suggestions grounded in recorded events" },
+          { tool: "log_review", desc: "Record a person's review of a decision" },
+          { tool: "get_oversight", desc: "Share of decisions reviewed and overridden" },
+          { tool: "agent_status", desc: "Whether the agent is suspended" },
+          { tool: "get_accuracy", desc: "Check pass rates against declared thresholds" },
+          { tool: "get_changes", desc: "Change register and versions seen" },
+          { tool: "export_subject", desc: "Everything recorded about one person" },
           { tool: "memory_diff", desc: "Session summary" },
-          { tool: "forget", desc: "GDPR delete by metadata filter" },
+          { tool: "forget", desc: "GDPR delete by a data or metadata field" },
         ].map((item) => (
           <div
             key={item.tool}

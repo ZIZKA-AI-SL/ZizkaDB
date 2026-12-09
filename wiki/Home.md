@@ -72,6 +72,7 @@ Details: [[Agents and API Keys]]
 - [[Getting Started]] — OSS quickstart, first event, connect your code
 - [[Agents and API Keys]] — per-agent vs tenant-wide keys
 - [[Python SDK]] · [[TypeScript SDK]] · [[MCP and Cursor]] · [[REST API]]
+- [[Controls]]: human review, suspend switch, change register, thresholds, redaction, one person's records
 - [[Multi-Agent Apps]]
 - [[Self-Hosting]] · [[Production Deployment]]
 - [[Troubleshooting]]

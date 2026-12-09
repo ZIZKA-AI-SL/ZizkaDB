@@ -326,9 +326,17 @@ Use ZizkaDB to keep an **audit trail of AI agents** in production, explain any d
 | | `ZizkaDB(agent_version=...)` | The prompt or config version that ran, recorded on every event |
 | | `db.forget(key, value)` | GDPR erasure, including the search index, leaving a tombstone (no content; its chain link and checksum let someone with database access confirm an exact guessed event) |
 | | `db.export_events(agent)` / `db.import_events(...)` | Portable NDJSON copy; move between self-host and Cloud |
+| **Control** | `db.log_review(agent, decision_id, "overridden", reviewer)` / `db.oversight(agent)` | A person's review of each decision, and the share reviewed and overridden |
+| | `db.guard(agent)` / `db.suspend(agent, reason)` / `db.resume(...)` | A stop button: the agent checks it before acting, and every suspension is in its chain |
+| | `db.log_change(agent, version, summary, approved_by=)` | Change register: what changed in each version, how it was tested, who approved it |
+| | `db.set_threshold(agent, check, min_pass_pct)` / `db.accuracy(agent)` | The pass rate a check must reach, declared in advance; report health follows it |
+| | `ZizkaDB(redact=["email", "iban"])` | Personal data masked in your process, before an event is sent |
+| | `db.export_subject(id)` / `db.erase_subject(id)` | Everything recorded about one person, and its erasure |
 | **Operate** | `db.log(..., idempotency_key=)` / `db.log_batch(events)` | Safe retries; up to 500 events per request |
 | | `db.iter_events(agent)` | Every event, cursor-paged |
 | | Server settings | Retention, redaction, read-only and expiring keys, `/metrics`, backup and restore |
+
+The controls are explained in [docs/integrate/controls.md](docs/integrate/controls.md). `db.report(agent)` brings them together with health, failed checks and behavior change.
 
 How the integrity checks work: every event is stored with a SHA-256 checksum over its content and audit fields (agent, session, parent, timestamp, sequence), and `GET /v1/events/verify` reports any row whose fields no longer match. Events are also hash-chained per agent, so `GET /v1/events/chain` proves no event was removed, inserted or reordered.
 
@@ -346,12 +354,17 @@ ZizkaDB produces the records these regulations ask for. It **supports** your obl
 | --- | --- | --- |
 | **EU AI Act** (Regulation (EU) 2024/1689) | Art. 12: automatic logging of events over the system's lifetime | Every agent event recorded with its cause, checksummed and hash-chained |
 | | Art. 19 and 26(6): keep logs for at least six months | Retention per agent; on Cloud and Enterprise, a minimum retention that cannot be lowered |
-| | Art. 72: post-market monitoring | Measured behavior change between periods |
+| | Art. 9(8) and 15: accuracy measured against thresholds set in advance | `db.set_threshold()` declares the target in the agent's chain; `db.accuracy()` measures checks against it |
+| | Art. 14 and 26(5): human oversight, and the ability to stop the system | `db.log_review()` records who reviewed each decision; `db.guard()` stops a suspended agent |
+| | Art. 72: post-market monitoring | Measured behavior change between periods; `db.report()` with review coverage and thresholds |
+| | Annex IV: changes over the system's lifecycle | `db.log_change()` change register, with the version on every event |
 | **DORA** (Regulation (EU) 2022/2554) | Art. 17: detect, record and classify ICT-related incidents | Reconstruct an incident from the agent's own record, in order |
+| | Art. 9(4)(e): ICT changes recorded, tested and approved | `db.log_change()` with what was tested and who approved it |
 | | Keep ICT risk inside your control | Self-host inside your own ICT environment, or Enterprise in your VPC |
 | **GDPR** (Regulation (EU) 2016/679) | Art. 15 and 22: explain an automated decision | The causal chain behind the decision, from `db.why()` |
+| | Art. 15 and 20: access and portability | `db.export_subject()`: every event about one person, with its checksum |
 | | Art. 17: right to erasure | `db.forget()` erases personal data and leaves a content-free tombstone, so the chain still verifies; on Cloud and Enterprise, a legal hold blocks erasure of data needed for legal claims (Art. 17(3)(e)) |
-| | Data minimisation and location | Secrets redacted before storage; your own servers, or Cloud on AWS in Frankfurt |
+| | Data minimisation and location | Personal data masked in the SDK before sending, secrets redacted before storage; your own servers, or Cloud on AWS in Frankfurt |
 
 More detail for compliance teams, including sub-processors and data location: [db.zizka.ai/trust](https://db.zizka.ai/trust).
 
@@ -362,7 +375,7 @@ More detail for compliance teams, including sub-processors and data location: [d
 ZizkaDB comes in three editions. They share the same engine: the same event model, causal links, checksums and hash chain.
 
 - **Open source** (this repository): free, AGPL-3.0, on your own servers. One agent with one API key.
-- **[ZizkaDB Cloud](https://db.zizka.ai)**: managed by us on AWS in Frankfurt (eu-central-1). Several agents, and the compliance controls auditors ask for.
+- **[ZizkaDB Cloud](https://db.zizka.ai)**: managed by us on AWS in Frankfurt (eu-central-1). Several agents, the controls run by named people across all of them, and the records and documents auditors and regulators ask for.
 - **[ZizkaDB Enterprise](https://db.zizka.ai/enterprise)**: single-tenant in your own VPC and region, with a commercial licence and a supported install.
 
 | | Open source | Cloud (Pro / Team) | Enterprise (VPC) |
@@ -378,7 +391,19 @@ ZizkaDB comes in three editions. They share the same engine: the same event mode
 | GDPR erasure with content-free tombstones | ✅ | ✅ | ✅ |
 | Retention, redaction before storage, NDJSON export and import | ✅ | ✅ | ✅ |
 | Hourly RFC 3161 trusted timestamps of each chain head ([guide](docs/integrate/trusted-timestamps.md)) | ✅ | ✅ | ✅ |
-| **Compliance controls** | | | |
+| **Controls for an agent** ([guide](docs/integrate/controls.md)) | | | |
+| Human review records, review coverage and signs of rubber-stamping | ✅ | ✅ | ✅ |
+| Suspend switch the agent checks before acting | ✅ | ✅ | ✅ |
+| Change register of versions, tests and approvals | ✅ | ✅ | ✅ |
+| Accuracy thresholds declared in advance, pass rates by group | ✅ | ✅ | ✅ |
+| Redaction in the SDK before sending | ✅ | ✅ | ✅ |
+| One person's records: export and erasure | ✅ | ✅ | ✅ |
+| **Compliance controls across the organisation** | | | |
+| Reviews and suspensions by signed-in people, review policies (two reviewers and more) | — | ✅ | ✅ |
+| Alerts by email or signed webhook, and incidents with AI Act, DORA and GDPR reporting deadlines | — | ✅ | ✅ |
+| Access log: every read and export of the records, hash-chained | — | ✅ | ✅ |
+| People affected: restriction of processing, requests with their deadlines, decision explanations | — | ✅ | ✅ |
+| Documents for auditors and regulators: controls summary, post-market monitoring, Annex IV, FRIA, record of processing, incident report | — | ✅ | ✅ |
 | Evidence pack: a ZIP of an agent's events, chain links, erasure receipts and timestamps, with a `verify.py` your auditor runs offline | — | ✅ | ✅ |
 | Legal hold, per agent or account: blocks retention, erasure and deletion | — | ✅ | ✅ |
 | Minimum retention that can be raised but never lowered | — | ✅ | ✅ |
@@ -393,7 +418,7 @@ ZizkaDB comes in three editions. They share the same engine: the same event mode
 | Price | Free | €29 / €69 per month | Annual licence |
 | | [Quickstart](#quickstart-60-seconds) | [Sign up](https://db.zizka.ai/signup/plan) | [Talk to us](https://db.zizka.ai/enterprise#contact) |
 
-Cloud and Enterprise limits are enforced by those services; this repository enforces one agent with one API key. The compliance controls are not part of the open-source code. Data moves between editions with `db.export_events()` and `db.import_events()`.
+Cloud and Enterprise limits are enforced by those services; this repository enforces one agent with one API key. The controls for an agent are in this repository; the organisation-wide compliance controls are not. Data moves between editions with `db.export_events()` and `db.import_events()`.
 
 ---
 
@@ -416,7 +441,7 @@ flowchart LR
 
 ## Use with your AI assistant (MCP)
 
-Ask Cursor or Claude *"why did support-bot call lookup_order?"* and get the chain back. Add this to your MCP config:
+Ask Cursor or Claude *"why did support-bot call lookup_order?"* and get the chain back, or *"how many of loan-agent's decisions were reviewed this month?"* and get the oversight figures. Tools include `why`, `verify_chain`, `get_report`, `log_check`, `log_review`, `get_oversight`, `agent_status`, `get_accuracy`, `get_changes` and `export_subject`. Add this to your MCP config:
 
 ```json
 {
