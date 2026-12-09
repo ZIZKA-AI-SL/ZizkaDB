@@ -43,13 +43,17 @@ import type {
   QueryOptions,
   SearchOptions,
 } from './types'
-import { ZizkaDBError, AuthError, NotFoundError, AgentScopeError, RateLimitError } from './types'
+import { ZizkaDBError, AuthError, NotFoundError, AgentScopeError, RateLimitError, AgentSuspendedError } from './types'
+import type { LogChangeOptions, LogReviewOptions, SetThresholdOptions } from './types'
+import { Redactor } from './redaction'
 import { LineageContext, resolveLogLineage, recordLogResult, getLineageState } from './context'
 import { readEnv } from './env'
 import packageJson from '../package.json'
 
 export * from './types'
 export { LineageContext } from './context'
+export { Redactor } from './redaction'
+export type { RedactPattern } from './redaction'
 export { instrument, zizkadbMiddleware } from './instrument'
 export type { Instrumentation, InstrumentOptions, InstrumentTarget, MiddlewareOptions } from './instrument'
 export { capture, CapturedRun } from './testing'
@@ -310,15 +314,33 @@ export interface BehaviorChange {
   summary: { checks: number; flagged: number }
 }
 
+/** Hex SHA-256 of a string (Web Crypto in browsers and Node 18+, else node:crypto). */
+async function sha256Hex(text: string): Promise<string> {
+  const subtle = (globalThis as { crypto?: Crypto }).crypto?.subtle
+  if (subtle) {
+    const digest = await subtle.digest('SHA-256', new TextEncoder().encode(text))
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('')
+  }
+  const { createHash } = require('crypto') as typeof import('crypto')
+  return createHash('sha256').update(text, 'utf8').digest('hex')
+}
+
 export class ZizkaDB {
   private readonly baseUrl: string
   private readonly headers: Record<string, string>
   private readonly timeout: number
   private readonly telemetryMode: 'cloud' | 'self-hosted'
   private readonly agentVersion: string | null
+  private readonly redactor: Redactor
 
   constructor(config: ZizkaDBConfig) {
     this.agentVersion = (config.agentVersion ?? readEnv('ZIZKADB_AGENT_VERSION') ?? '').trim() || null
+    // Masked here, before anything is sent (src/redaction.ts).
+    const envList = (name: string) => (readEnv(name) ?? '').split(',').map((v) => v.trim()).filter(Boolean)
+    this.redactor = new Redactor(
+      config.redact ?? envList('ZIZKADB_REDACT'),
+      config.redactKeys ?? envList('ZIZKADB_REDACT_KEYS'),
+    )
     // When host is omitted, ZIZKADB_HOST (or legacy AGENTDB_HOST) is used if
     // set, so a self-hosted key is never sent to Cloud. An explicit host
     // always wins. Runtimes without `process` (browsers, edge) skip the env.
@@ -379,6 +401,14 @@ export class ZizkaDB {
     return { ...(metadata ?? {}), agent_version: this.agentVersion }
   }
 
+  /** Data and stamped metadata, redacted when redaction is on. */
+  private prepare(
+    data: Record<string, unknown>,
+    metadata: Record<string, unknown> | null | undefined,
+  ): { data: Record<string, unknown>; metadata: Record<string, unknown> | null } {
+    return this.redactor.apply(data, this.stamp(metadata))
+  }
+
   async log(options: LogOptions): Promise<LogResult> {
     const explicitParent = options.parentId != null
     const { parentId, sessionId } = resolveLogLineage(
@@ -388,13 +418,14 @@ export class ZizkaDB {
       options.sessionId ?? null,
       explicitParent,
     )
+    const prepared = this.prepare(options.data, options.metadata)
     const res = await this.post('/v1/events', {
       agent: options.agent,
       event: options.event,
-      data: options.data,
+      data: prepared.data,
       parent_id: parentId,
       session_id: sessionId,
-      metadata: this.stamp(options.metadata),
+      metadata: prepared.metadata,
       ...(options.idempotencyKey != null ? { idempotency_key: options.idempotencyKey } : {}),
       ...(options.supersedes != null ? { supersedes: options.supersedes } : {}),
       ...(options.importance != null ? { importance: options.importance } : {}),
@@ -576,10 +607,9 @@ export class ZizkaDB {
       events: events.map(e => ({
         agent: e.agent,
         event: e.event,
-        data: e.data,
+        ...this.prepare(e.data, e.metadata),
         parent_id: e.parentId ?? null,
         session_id: e.sessionId ?? null,
-        metadata: this.stamp(e.metadata),
         ...(e.idempotencyKey != null ? { idempotency_key: e.idempotencyKey } : {}),
         ...(e.supersedes != null ? { supersedes: e.supersedes } : {}),
         ...(e.importance != null ? { importance: e.importance } : {}),
@@ -632,13 +662,14 @@ export class ZizkaDB {
     for (const { event, data, metadata, importance } of options.events) {
       // Bypass resolveLogLineage so branches never inherit each other as
       // parents: parent_id is passed explicitly (may be null) and stored as-is.
+      const prepared = this.prepare(data, metadata)
       const res = await this.post('/v1/events', {
         agent,
         event,
-        data,
+        data: prepared.data,
         parent_id: forkParent,
         session_id: sessionId,
-        ...(metadata || this.agentVersion ? { metadata: this.stamp(metadata) } : {}),
+        ...(prepared.metadata ? { metadata: prepared.metadata } : {}),
         ...(importance !== undefined ? { importance } : {}),
       }) as EventWriteResponse
       const result = parseLogResult(res)
@@ -887,10 +918,13 @@ export class ZizkaDB {
   async forget(options: {
     filterKey: string
     filterValue: string
+    /** 'data' (default) or 'metadata'; eraseSubject() uses metadata.subject_id. */
+    field?: 'data' | 'metadata'
   }): Promise<{ deletedEvents: number; message: string }> {
     const res = await this.delete('/v1/memory/forget', {
       filter_key: options.filterKey,
       filter_value: options.filterValue,
+      field: options.field ?? 'data',
     }) as Record<string, unknown>
     return {
       deletedEvents: res.deleted_events as number,
@@ -1038,6 +1072,162 @@ export class ZizkaDB {
   }
 
   // ─────────────────────────────────────────
+  // CONTROLS — human review, suspend switch, changes, thresholds, people
+  // ─────────────────────────────────────────
+
+  private controlsPath(agent: string, rest: string): string {
+    return `/v1/compliance/agents/${encodeURIComponent(agent)}/${rest}`
+  }
+
+  /**
+   * Record that a person reviewed one of the agent's decisions (EU AI Act
+   * Art. 14, GDPR Art. 22(3)). The review is a child of the decision, so
+   * `why()` and `oversight()` connect them, and `report()` shows the share of
+   * decisions reviewed.
+   *
+   * @example
+   * const d = await db.log({ agent: 'loan-agent', event: 'decision', data: { outcome: 'decline' } })
+   * await db.logReview({ agent: 'loan-agent', decisionId: d.eventId, decision: 'overridden',
+   *                      reviewer: 'anna@bank.eu', reason: 'income was misread' })
+   */
+  async logReview(options: LogReviewOptions): Promise<LogResult> {
+    if (!['approved', 'overridden', 'rejected'].includes(options.decision)) {
+      throw new ZizkaDBError("decision must be 'approved', 'overridden' or 'rejected'")
+    }
+    if (!options.reviewer?.trim()) {
+      throw new ZizkaDBError('reviewer is required: name the person who reviewed')
+    }
+    const data: Record<string, unknown> = { decision: options.decision, reviewer: options.reviewer }
+    if (options.reason) data.reason = options.reason
+    return this.log({
+      agent: options.agent, event: 'review', data, parentId: options.decisionId,
+      sessionId: options.sessionId, metadata: options.metadata,
+    })
+  }
+
+  /**
+   * How the agent's decisions were reviewed: share reviewed and overridden,
+   * reviewers, time to review, decisions still unreviewed. Default period:
+   * the last 30 days; `decisionEvents` default to `['decision']`.
+   */
+  async oversight(options: {
+    agent: string
+    from?: string
+    to?: string
+    decisionEvents?: string[]
+  }): Promise<Record<string, unknown>> {
+    const params: Record<string, string | string[]> = {}
+    if (options.from) params.from = options.from
+    if (options.to) params.to = options.to
+    if (options.decisionEvents?.length) params.decision_events = options.decisionEvents
+    return await this.get(this.controlsPath(options.agent, 'oversight'), params) as Record<string, unknown>
+  }
+
+  /** Whether the agent is suspended, and by whom, when and why. */
+  async status(agent: string): Promise<Record<string, unknown>> {
+    return await this.get(this.controlsPath(agent, 'status'), {}) as Record<string, unknown>
+  }
+
+  /** True when the agent is suspended. Check before acting. */
+  async isSuspended(agent: string): Promise<boolean> {
+    return Boolean((await this.status(agent)).suspended)
+  }
+
+  /**
+   * Throw `AgentSuspendedError` if the agent is suspended: one line at the
+   * start of each task turns suspension into a real stop button (EU AI Act
+   * Art. 14(4)(e)).
+   */
+  async guard(agent: string): Promise<void> {
+    const status = await this.status(agent)
+    if (status.suspended) {
+      throw new AgentSuspendedError(
+        `${agent} is suspended since ${status.suspended_at} by ${status.suspended_by}: ${status.reason}`,
+        status,
+      )
+    }
+  }
+
+  /**
+   * Suspend the agent; recorded in its chain. Agents that call `guard()` or
+   * `isSuspended()` stop acting until `resume()`. On ZizkaDB Cloud a
+   * signed-in person does this in the dashboard.
+   */
+  async suspend(agent: string, reason: string): Promise<Record<string, unknown>> {
+    return await this.post(this.controlsPath(agent, 'suspend'), { reason }) as Record<string, unknown>
+  }
+
+  /** Lift the suspension; recorded in the agent's chain. */
+  async resume(agent: string, reason: string): Promise<Record<string, unknown>> {
+    return await this.post(this.controlsPath(agent, 'resume'), { reason }) as Record<string, unknown>
+  }
+
+  /**
+   * Register a new version of the agent in the change register: what changed,
+   * how it was tested and who approved it (DORA Art. 9(4)(e), EU AI Act
+   * Annex IV). Pass `prompt` to record its SHA-256; the prompt is not sent.
+   */
+  async logChange(options: LogChangeOptions): Promise<Record<string, unknown>> {
+    const promptSha256 = options.prompt !== undefined ? await sha256Hex(options.prompt) : options.promptSha256
+    return await this.post(this.controlsPath(options.agent, 'changes'), {
+      version: options.version,
+      summary: options.summary,
+      model: options.model ?? null,
+      prompt_sha256: promptSha256 ?? null,
+      tools: options.tools ?? [],
+      config: options.config ?? {},
+      tested: options.tested ?? null,
+      approved_by: options.approvedBy ?? null,
+    }) as Record<string, unknown>
+  }
+
+  /** The change register, and every agent_version seen in events. */
+  async changes(agent: string): Promise<Record<string, unknown>> {
+    return await this.get(this.controlsPath(agent, 'changes'), {}) as Record<string, unknown>
+  }
+
+  /**
+   * Declare the minimum pass rate a check must reach (EU AI Act Art. 9(8),
+   * 15). `report()` health turns to error while the check is below it. On
+   * ZizkaDB Cloud a signed-in person does this in the dashboard.
+   */
+  async setThreshold(options: SetThresholdOptions): Promise<Record<string, unknown>> {
+    return await this.put(
+      this.controlsPath(options.agent, `thresholds/${encodeURIComponent(options.check)}`),
+      { min_pass_pct: options.minPassPct, min_samples: options.minSamples ?? 30, note: options.note ?? null },
+    ) as Record<string, unknown>
+  }
+
+  /** Each check's pass rate against its declared threshold, overall and by group. */
+  async accuracy(options: {
+    agent: string
+    from?: string
+    to?: string
+    groupBy?: string
+  }): Promise<Record<string, unknown>> {
+    const params: Record<string, string> = { group_by: options.groupBy ?? 'group' }
+    if (options.from) params.from = options.from
+    if (options.to) params.to = options.to
+    return await this.get(this.controlsPath(options.agent, 'accuracy'), params) as Record<string, unknown>
+  }
+
+  /**
+   * Everything recorded about one person (GDPR Art. 15, 20): the events logged
+   * with `metadata: { subject_id }`, each with its checksum and chain hash.
+   */
+  async exportSubject(subjectId: string): Promise<Record<string, unknown>> {
+    return await this.get(`/v1/compliance/subjects/${encodeURIComponent(subjectId)}/export`, {}) as Record<string, unknown>
+  }
+
+  /**
+   * Erase every event linked to `metadata.subject_id` (GDPR Art. 17). Each
+   * leaves a content-free tombstone and a receipt, so the chain still verifies.
+   */
+  async eraseSubject(subjectId: string): Promise<{ deletedEvents: number; message: string }> {
+    return this.forget({ filterKey: 'subject_id', filterValue: subjectId, field: 'metadata' })
+  }
+
+  // ─────────────────────────────────────────
   // HTTP HELPERS
   // ─────────────────────────────────────────
 
@@ -1060,9 +1250,13 @@ export class ZizkaDB {
 
   private async get(
     path: string,
-    params: Record<string, string>,
+    params: Record<string, string | string[]>,
   ): Promise<unknown> {
-    const qs = new URLSearchParams(params).toString()
+    const search = new URLSearchParams()
+    for (const [k, v] of Object.entries(params)) {
+      for (const item of Array.isArray(v) ? v : [v]) search.append(k, item)
+    }
+    const qs = search.toString()
     const url = qs ? `${this.baseUrl}${path}?${qs}` : `${this.baseUrl}${path}`
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeout)
@@ -1071,6 +1265,22 @@ export class ZizkaDB {
       const res = await fetch(url, {
         method: 'GET',
         headers: this.headers,
+        signal: controller.signal,
+      })
+      return this.handle(res)
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  private async put(path: string, body: unknown): Promise<unknown> {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), this.timeout)
+    try {
+      const res = await fetch(`${this.baseUrl}${path}`, {
+        method: 'PUT',
+        headers: this.headers,
+        body: JSON.stringify(body),
         signal: controller.signal,
       })
       return this.handle(res)

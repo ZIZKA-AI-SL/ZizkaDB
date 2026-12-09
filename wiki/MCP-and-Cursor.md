@@ -71,7 +71,16 @@ Dev key `zizkadb_dev_local` is auto-injected on localhost (matches `DEV_API_KEY`
 | `get_token_usage` | Token/cost aggregation for an agent |
 | `get_token_optimization` | Deterministic token-waste suggestions |
 | `memory_diff` | What changed after a session |
-| `forget` | GDPR-style delete by metadata field |
+| `get_report` | Health, checks, behavior change, review coverage, suspension, thresholds, versions and recommendations for a period |
+| `log_check` | Record a check result on an answer (passed or failed) |
+| `get_suggestions` | Improvement suggestions grounded in recorded events (needs an AI key on the server) |
+| `log_review` | Record a person's review of a decision (approved, overridden, rejected) |
+| `get_oversight` | Share of decisions reviewed and overridden, reviewers, time to review |
+| `agent_status` | Whether the agent is suspended, by whom and why |
+| `get_accuracy` | Each check's pass rate against its declared threshold |
+| `get_changes` | The change register and the versions seen in events |
+| `export_subject` | Everything recorded about one `metadata.subject_id` |
+| `forget` | GDPR erasure by a data field, or `field="metadata"` for `subject_id` |
 
 ## Example prompt in Cursor
 

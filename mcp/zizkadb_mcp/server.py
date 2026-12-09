@@ -562,6 +562,231 @@ async def get_token_optimization(
 
 
 @mcp.tool()
+async def get_report(
+    agent: str,
+    from_: str,
+    to: str,
+    granularity: str = "",
+) -> dict:
+    """
+    One report on an agent over a period: health, errors, failed checks,
+    behavior change, human review, suspension, declared thresholds,
+    registered versions and recommendations, each citing the metric behind it.
+
+    Use it to answer "how is this agent doing?" or to prepare a summary for a
+    risk or compliance review. Read-only.
+
+    Args:
+        agent:       The agent to report on (e.g. "loan-agent").
+        from_:       Start of the period, ISO-8601 (e.g. "2026-11-01"). Required.
+        to:          End of the period, ISO-8601, exclusive. Required. At most 366 days.
+        granularity: Optional: "day" or "week" for the time series.
+
+    Returns:
+        summary (with health: healthy, attention, drift, error or idle),
+        timeseries, top_events, actions, sessions, behavior_change, controls
+        (suspension, oversight, thresholds, changes) and recommendations.
+    """
+    params: dict[str, str] = {"from": from_, "to": to}
+    if granularity:
+        params["granularity"] = granularity
+    return await _api("GET", f"/agents/{quote(agent, safe='')}/report?{urlencode(params)}")
+
+
+@mcp.tool()
+async def log_check(
+    agent: str,
+    check: str,
+    passed: bool,
+    answer_id: str = "",
+    detail: str = "",
+    score: float | None = None,
+) -> dict:
+    """
+    Record the result of a check on one of the agent's answers (a rule, a
+    reviewer, an eval): for example "cites_source" passed or failed.
+
+    Failed checks count in get_report health apart from runtime errors, and
+    against any threshold declared for the check. Pass answer_id (the
+    event_id of the checked answer) so why() leads from a failed check to it.
+
+    Args:
+        agent:     The agent whose answer was checked.
+        check:     Name of the check (e.g. "cites_source").
+        passed:    true or false.
+        answer_id: event_id of the answer that was checked (optional).
+        detail:    Why it passed or failed (optional).
+        score:     A numeric score, if the check has one (optional).
+
+    Returns:
+        event_id, timestamp, sequence_no, checksum
+    """
+    data: dict = {"check": check, "passed": bool(passed)}
+    if detail:
+        data["detail"] = detail
+    if score is not None:
+        data["score"] = score
+    body: dict = {"agent": agent, "event": "check", "data": data, "session_id": get_session_id()}
+    if answer_id:
+        body["parent_id"] = answer_id
+    result = await _api("POST", "/events", body)
+    if isinstance(result, dict) and result.get("event_id"):
+        record_event(result["event_id"])
+    return result
+
+
+@mcp.tool()
+async def get_suggestions(
+    agent: str,
+    from_: str = "",
+    to: str = "",
+    refresh: bool = False,
+) -> dict:
+    """
+    Improvement suggestions for an agent. Signals are measured from its
+    recorded events and a model words them; a suggestion without evidence is
+    dropped. Needs an AI key on the server (status "ai_not_configured"
+    otherwise). Default period: the last 30 days. Read-only.
+
+    Args:
+        agent:   The agent to analyse.
+        from_:   Optional start of the period, ISO-8601.
+        to:      Optional end of the period, ISO-8601, exclusive.
+        refresh: true to recompute instead of returning the cached result.
+
+    Returns:
+        status (ok, no_evidence or ai_not_configured), suggestions and the evidence behind them.
+    """
+    params: dict[str, str] = {}
+    if from_:
+        params["from"] = from_
+    if to:
+        params["to"] = to
+    if refresh:
+        params["refresh"] = "true"
+    qs = f"?{urlencode(params)}" if params else ""
+    return await _api("GET", f"/agents/{quote(agent, safe='')}/suggestions{qs}")
+
+
+@mcp.tool()
+async def log_review(
+    agent: str,
+    decision_id: str,
+    decision: str,
+    reviewer: str,
+    reason: str = "",
+) -> dict:
+    """
+    Record that a person reviewed one of the agent's decisions (human
+    oversight, EU AI Act Art. 14; GDPR Art. 22(3)).
+
+    Use it when the user approves, overrides or rejects a decision the agent
+    made. The review is linked to the decision, and get_oversight and
+    get_report show the share of decisions reviewed.
+
+    Args:
+        agent:       The agent that made the decision.
+        decision_id: event_id of the decision.
+        decision:    "approved", "overridden" or "rejected".
+        reviewer:    The person who reviewed (name or email).
+        reason:      Why, especially for an override (optional).
+
+    Returns:
+        event_id, timestamp, sequence_no, checksum
+    """
+    if decision not in ("approved", "overridden", "rejected"):
+        return {"error": 'decision must be "approved", "overridden" or "rejected"', "status": 400}
+    if not reviewer.strip():
+        return {"error": "reviewer is required: name the person who reviewed", "status": 400}
+    data: dict = {"decision": decision, "reviewer": reviewer}
+    if reason:
+        data["reason"] = reason
+    return await _api("POST", "/events", {
+        "agent": agent, "event": "review", "data": data,
+        "parent_id": decision_id, "session_id": get_session_id(),
+    })
+
+
+@mcp.tool()
+async def get_oversight(agent: str, from_: str = "", to: str = "") -> dict:
+    """
+    How people reviewed the agent's decisions: share reviewed and overridden,
+    reviewers, median time to review, decisions still unreviewed and signs
+    of rubber-stamping. Default period: the last 30 days. Read-only.
+
+    Args:
+        agent: The agent.
+        from_: Optional start, ISO-8601.
+        to:    Optional end, ISO-8601, exclusive.
+    """
+    params = {k: v for k, v in (("from", from_), ("to", to)) if v}
+    qs = f"?{urlencode(params)}" if params else ""
+    return await _api("GET", f"/compliance/agents/{quote(agent, safe='')}/oversight{qs}")
+
+
+@mcp.tool()
+async def agent_status(agent: str) -> dict:
+    """
+    Whether the agent is suspended, and if so by whom, when and why. An agent
+    should not act while suspended. Read-only.
+
+    Args:
+        agent: The agent.
+
+    Returns:
+        suspended (true or false), with reason, suspended_by and suspended_at when suspended.
+    """
+    return await _api("GET", f"/compliance/agents/{quote(agent, safe='')}/status")
+
+
+@mcp.tool()
+async def get_accuracy(agent: str, from_: str = "", to: str = "", group_by: str = "group") -> dict:
+    """
+    Each check's pass rate against the threshold declared for it, overall
+    and split by a field of the check results (data.group by default).
+    Default period: the last 30 days. Read-only.
+
+    Args:
+        agent:    The agent.
+        from_:    Optional start, ISO-8601.
+        to:       Optional end, ISO-8601, exclusive.
+        group_by: Field of the check data to split by (default "group").
+
+    Returns:
+        checks (pass rate, threshold, status: meets, below, too_few_results
+        or no_threshold) and below_threshold.
+    """
+    params = {k: v for k, v in (("from", from_), ("to", to), ("group_by", group_by)) if v}
+    return await _api("GET", f"/compliance/agents/{quote(agent, safe='')}/accuracy?{urlencode(params)}")
+
+
+@mcp.tool()
+async def get_changes(agent: str) -> dict:
+    """
+    The agent's change register: each registered version, what changed, how
+    it was tested and who approved it, plus every agent_version seen in its
+    events and whether it is registered. Read-only.
+
+    Args:
+        agent: The agent.
+    """
+    return await _api("GET", f"/compliance/agents/{quote(agent, safe='')}/changes")
+
+
+@mcp.tool()
+async def export_subject(subject_id: str) -> dict:
+    """
+    Everything recorded about one person (GDPR access and portability): the
+    events logged with metadata.subject_id, each with its checksum and chain
+    hash. Read-only.
+
+    Args:
+        subject_id: The person's identifier as the agent logged it (a customer number or pseudonym).
+    """
+    return await _api("GET", f"/compliance/subjects/{quote(subject_id, safe='')}/export")
+
+
+@mcp.tool()
 async def memory_diff(session_id: str) -> dict:
     """
     Summarise what happened in a session.
@@ -580,23 +805,28 @@ async def memory_diff(session_id: str) -> dict:
 
 
 @mcp.tool()
-async def forget(filter_key: str, filter_value: str) -> dict:
+async def forget(filter_key: str, filter_value: str, field: str = "data") -> dict:
     """
     Delete all events matching a filter (GDPR right to erasure).
 
-    Removes events from both the database and the vector index.
-    Commonly used to delete all data for a specific user on request.
+    Removes events from both the database and the vector index; each leaves
+    a content-free tombstone, so the chain still verifies. To erase one
+    person, use filter_key "subject_id" with field "metadata".
 
     Args:
-        filter_key:   Field in event data to match (e.g. "user_id", "email", "session_id")
-        filter_value: Value to match (e.g. "user_123", "alice@example.com")
+        filter_key:   Field to match (e.g. "user_id", "email", "subject_id")
+        filter_value: Value to match (e.g. "user_123", "cust-42")
+        field:        "data" (default) or "metadata"
 
     Returns:
         deleted_events count
     """
+    if field not in ("data", "metadata"):
+        return {"error": 'field must be "data" or "metadata"', "status": 400}
     return await _api("DELETE", "/memory/forget", {
         "filter_key": filter_key,
         "filter_value": filter_value,
+        "field": field,
     })
 
 

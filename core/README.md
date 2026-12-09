@@ -9,7 +9,7 @@ The FastAPI backend. Handles all event ingestion, causal chain queries, semantic
 - **Qdrant** (vector semantic search — collection `agent_events`, 1536-dim cosine)
 - **Redis 7** (embedding cache, 24 h TTL)
 
-## Routers (15 total; all at `/v1/` except `/metrics`)
+## Routers (16 total; all at `/v1/` except `/metrics`)
 
 Authoritative list: `main.py` (`app.include_router`). There is **no** `admin.py` or `stats.py` router in this OSS tree.
 
@@ -26,6 +26,7 @@ Authoritative list: `main.py` (`app.include_router`). There is **no** `admin.py`
 | `api/settings.py` | `/v1/settings` | Tenant settings, embedding config |
 | `api/account.py` | `/v1/account` | User profile, GDPR consent |
 | `api/compliance.py` | `/v1/compliance` | RFC 3161 trusted timestamps of chain heads (`/anchors`, `/anchors/{id}/token`) |
+| `api/controls.py` | `/v1/compliance` | One-agent controls: suspend switch, review coverage, change register, check thresholds, one person's export (docs/integrate/controls.md) |
 | `api/demo_requests.py` | `/v1/demo-requests` | Public demo request form (landing newsletter / book demo) |
 | `api/community.py` | `/v1/community` | Public community board |
 | `api/marketing_subscriptions.py` | `/v1/marketing-subscriptions` | Email signup |

@@ -339,6 +339,59 @@ async def _behavior_change(pool, tenant_id, agent_id, from_dt, to_dt) -> dict:
     return await compute_behavior_change(pool, tenant_id, agent_id, from_dt - span, from_dt, to_dt)
 
 
+# ── Controls (suspend switch, human review, thresholds, changes) ───────────
+
+
+async def _controls(pool, tenant_id, agent_id, from_dt, to_dt) -> dict:
+    """The one-agent controls for the window: is the agent suspended, how its
+    decisions were reviewed, its checks against their declared thresholds and
+    the versions registered (services/oversight.py, accuracy.py,
+    agent_changes.py)."""
+    # Imported here: accuracy imports this module for the check predicate.
+    from services import accuracy, agent_changes, oversight
+
+    review = await oversight.oversight_summary(pool, tenant_id, agent_id, from_dt, to_dt)
+    measured = await accuracy.accuracy(pool, tenant_id, agent_id, from_dt, to_dt)
+    changes = await pool.fetch(
+        """
+        SELECT version, summary, approved_by, created_at FROM agent_changes
+        WHERE tenant_id = $1::uuid AND agent_id = $2 AND created_at >= $3 AND created_at < $4
+        ORDER BY created_at
+        """,
+        tenant_id, agent_id, from_dt, to_dt,
+    )
+    versions = await agent_changes.version_usage(pool, tenant_id, agent_id)
+    return {
+        "suspension": review["status"],
+        "oversight": {
+            k: review[k]
+            for k in ("decision_events", "decisions", "reviewed", "reviewed_pct", "overridden",
+                      "overridden_pct", "rejected", "reviews", "approval_pct", "distinct_reviewers",
+                      "median_seconds_to_review", "automation_bias_signals")
+        },
+        "thresholds": [
+            {"check": c["check"], "total": c["total"], "pass_pct": c["pass_pct"],
+             "min_pass_pct": c["threshold"]["min_pass_pct"], "min_samples": c["threshold"]["min_samples"],
+             "status": c["status"]}
+            for c in measured["checks"] if c["threshold"]
+        ],
+        "changes": [
+            {"version": r["version"], "summary": r["summary"], "approved_by": r["approved_by"],
+             "registered_at": _iso_utc(r["created_at"])}
+            for r in changes
+        ],
+        "unregistered_versions": [v["version"] for v in versions if not v["registered"]],
+    }
+
+
+def _below_threshold(controls: dict | None) -> list[dict]:
+    return [t for t in (controls or {}).get("thresholds", []) if t["status"] == "below"]
+
+
+def _suspended(controls: dict | None) -> bool:
+    return bool((controls or {}).get("suspension", {}).get("suspended"))
+
+
 # ── Health + recommendations (deterministic, cite the metric) ──────────────
 
 
@@ -361,22 +414,88 @@ def _flagged(change: dict | None) -> list[dict]:
     return [c for c in change["checks"] if c["flagged"]]
 
 
-def derive_health(summary: dict, change: dict | None) -> str:
-    """Single health verdict for the window (tones match the dashboard)."""
+def derive_health(summary: dict, change: dict | None, controls: dict | None = None) -> str:
+    """Single health verdict for the window (tones match the dashboard).
+
+    A check below the pass rate declared for it is "error": the team set that
+    minimum itself. A suspended agent is at least "attention".
+    """
     if summary["total_events"] == 0:
-        return "idle"
+        return "attention" if _suspended(controls) else "idle"
     flagged = len(_flagged(change))
     checks = _checks(summary)
-    if summary["error_rate_pct"] > 10 or checks["failed_pct"] > CHECK_FAILED_ERROR_PCT:
+    if (summary["error_rate_pct"] > 10 or checks["failed_pct"] > CHECK_FAILED_ERROR_PCT
+            or _below_threshold(controls)):
         return "error"
     if flagged >= DRIFT_FLAGGED_CHECKS:
         return "drift"
-    if summary["error_rate_pct"] > 5 or flagged or checks["failed"]:
+    if summary["error_rate_pct"] > 5 or flagged or checks["failed"] or _suspended(controls):
         return "attention"
     return "healthy"
 
 
-def build_recommendations(summary: dict, change: dict | None, previous: dict) -> list[dict]:
+def _control_recommendations(controls: dict | None) -> list[dict]:
+    if not controls:
+        return []
+    recs: list[dict] = []
+    suspension = controls["suspension"]
+    if suspension.get("suspended"):
+        recs.append({
+            "severity": "warning",
+            "category": "oversight",
+            "title": "The agent is suspended",
+            "detail": f"Suspended by {suspension.get('suspended_by') or 'unknown'} at "
+                      f"{suspension.get('suspended_at')}: {suspension.get('reason')}. Agents that call "
+                      "guard() or is_suspended() stop acting until it is resumed.",
+        })
+    for t in _below_threshold(controls):
+        recs.append({
+            "severity": "critical",
+            "category": "quality",
+            "title": f"{t['check']} is below its declared threshold ({t['pass_pct']}% < {t['min_pass_pct']}%)",
+            "detail": f"{t['total']} results in this period. Find the failed results of this check and "
+                      "follow their parent to the answers, then fix the cause or suspend the agent.",
+        })
+    review = controls["oversight"]
+    unreviewed = review["decisions"] - review["reviewed"]
+    if review["decisions"] and unreviewed:
+        recs.append({
+            "severity": "info",
+            "category": "oversight",
+            "title": f"{unreviewed} of {review['decisions']} decisions have no recorded human review",
+            "detail": "Where a person checks the agent's decisions, record it with log_review(), with "
+                      "the decision as its parent, so oversight is shown per decision.",
+        })
+    for signal in review["automation_bias_signals"]:
+        recs.append({
+            "severity": "warning",
+            "category": "oversight",
+            "title": "Reviews may be rubber-stamping the agent",
+            "detail": signal["detail"],
+        })
+    for c in controls["changes"]:
+        approved = f", approved by {c['approved_by']}" if c["approved_by"] else ""
+        recs.append({
+            "severity": "info",
+            "category": "changes",
+            "title": f"Version {c['version']} registered{approved}",
+            "detail": f"{c['summary'].rstrip('.')}. Compare the periods before and after it in the "
+                      "behavior change below.",
+        })
+    if controls["unregistered_versions"]:
+        listed = ", ".join(controls["unregistered_versions"][:5])
+        recs.append({
+            "severity": "info",
+            "category": "changes",
+            "title": "Events carry versions that are not in the change register",
+            "detail": f"metadata.agent_version {listed}. Register each version with log_change() so "
+                      "what changed, and who approved it, is on record.",
+        })
+    return recs
+
+
+def build_recommendations(summary: dict, change: dict | None, previous: dict,
+                          controls: dict | None = None) -> list[dict]:
     """Rule-based, deterministic recommendations. Each cites the metric behind it."""
     recs: list[dict] = []
 
@@ -390,7 +509,7 @@ def build_recommendations(summary: dict, change: dict | None, previous: dict) ->
                 "with the SDK to build a report.",
             }
         )
-        return recs
+        return recs + _control_recommendations(controls)
 
     if summary["error_rate_pct"] > 10:
         recs.append(
@@ -412,6 +531,8 @@ def build_recommendations(summary: dict, change: dict | None, previous: dict) ->
                 "events in the breakdown below.",
             }
         )
+
+    recs.extend(_control_recommendations(controls))
 
     checks = _checks(summary)
     if checks["failed"]:
@@ -513,7 +634,7 @@ async def build_report(
     # concurrently (≈2 round-trips total rather than ~8 sequential ones).
     summary = await _summary(pool, tenant_id, agent_id, from_dt, to_dt)
 
-    prev_summary, timeseries, top_raw, distribution, sessions, change, actions = await asyncio.gather(
+    prev_summary, timeseries, top_raw, distribution, sessions, change, actions, controls = await asyncio.gather(
         _summary(pool, tenant_id, agent_id, prev_from, from_dt),
         _timeseries(pool, tenant_id, agent_id, from_dt, to_dt, granularity),
         _top_events(pool, tenant_id, agent_id, from_dt, to_dt),
@@ -521,6 +642,7 @@ async def build_report(
         _sessions(pool, tenant_id, agent_id, from_dt, to_dt),
         _behavior_change(pool, tenant_id, agent_id, from_dt, to_dt),
         action_breakdown(pool, tenant_id, agent_id, from_ts=from_dt, to_ts=to_dt),
+        _controls(pool, tenant_id, agent_id, from_dt, to_dt),
     )
 
     total = summary["total_events"]
@@ -533,7 +655,7 @@ async def build_report(
         "sessions": prev_summary["sessions"],
         "error_rate_pct": prev_summary["error_rate_pct"],
     }
-    summary["health"] = derive_health(summary, change)
+    summary["health"] = derive_health(summary, change, controls)
 
     return {
         "agent": agent_id,
@@ -557,5 +679,7 @@ async def build_report(
         "sessions": sessions,
         # Measured changes vs the previous period of the same length.
         "behavior_change": change,
-        "recommendations": build_recommendations(summary, change, summary["previous"]),
+        # Suspend switch, human review, declared thresholds and registered versions.
+        "controls": controls,
+        "recommendations": build_recommendations(summary, change, summary["previous"], controls),
     }

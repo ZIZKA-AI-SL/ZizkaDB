@@ -43,6 +43,13 @@ asyncio.run(main())
 | `db.context_for(agent, task)` | Relevant past events as a prompt block (keyword relevance without embeddings) | No |
 | `db.memory_diff(agent)` | Compare this session to previous sessions | Yes |
 | `db.baseline(agent)` | Behavioral baseline + drift signal | No |
+| `db.log_check(agent, check, passed, answer_id?)` | A check result on an answer; counted in `report()` health | No |
+| `db.log_review(agent, decision_id, decision, reviewer)` / `db.oversight(agent)` | A person's review of a decision (child event `review`); review coverage | No |
+| `db.guard(agent)` / `is_suspended` / `suspend` / `resume` / `status` | Suspend switch; `guard()` raises `AgentSuspendedError` | No |
+| `db.log_change(agent, version, summary, prompt?, approved_by?)` / `db.changes(agent)` | Change register (prompt hashed client-side) | No |
+| `db.set_threshold(agent, check, min_pass_pct)` / `db.accuracy(agent)` | Declared pass rates and measurement against them | No |
+| `db.export_subject(id)` / `db.erase_subject(id)` | One person's records by `metadata.subject_id` | No |
+| `ZizkaDB(redact=[...], redact_keys=[...])` | Mask data and metadata before sending (`zizkadb/redaction.py`, same rules as the server) | No |
 | `db.token_usage(agent, ...)` | Token usage report for date range | No |
 | `db.token_optimization(agent, ...)` | Token optimization recommendations | No |
 | `db.forget(key, value)` | GDPR delete — remove events matching a value | No |

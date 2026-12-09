@@ -316,6 +316,25 @@ lines = [line async for line in db.export_events("my-bot")]
 await other_db.import_events(lines)
 ```
 
+## Controls: review, stop, change, measure
+
+TypeScript: `logReview`, `guard`, `logChange`, `setThreshold`, `exportSubject`, `eraseSubject`, `new ZizkaDB({ redact })`.
+
+```python
+db = ZizkaDB(host="http://localhost:8000", redact=["email", "iban"])   # masked before sending
+
+await db.guard("my-bot")                                   # raises while the agent is suspended
+d = await db.log("my-bot", "decision", {"outcome": "decline"}, metadata={"subject_id": "cust-42"})
+await db.log_review("my-bot", d.event_id, "overridden", "anna@bank.eu", reason="income misread")
+
+await db.log_change("my-bot", "2.4", "Newer model", prompt=SYSTEM_PROMPT, approved_by="head of credit")
+await db.set_threshold("my-bot", "cites_source", 95)       # report health follows it
+
+export = await db.export_subject("cust-42")                # one person's records
+```
+
+Guide: [docs/integrate/controls.md](docs/integrate/controls.md)
+
 ## REST (any language)
 
 ```bash

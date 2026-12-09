@@ -14,6 +14,7 @@
 - [OpenClaw plugin](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/integrations/openclaw/README.md)
 - [MCP and Cursor](MCP-and-Cursor)
 - [REST API](REST-API)
+- [Controls](Controls)
 
 ### Operations
 - [Self-Hosting](Self-Hosting)

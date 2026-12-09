@@ -8,6 +8,17 @@ export interface ZizkaDBConfig {
    * Defaults to the ZIZKADB_AGENT_VERSION env var.
    */
   agentVersion?: string
+  /**
+   * Patterns masked in event data and metadata before they are sent:
+   * 'email', 'phone', 'card', 'iban', 'ipv4'. Defaults to ZIZKADB_REDACT
+   * (comma-separated).
+   */
+  redact?: Array<'email' | 'phone' | 'card' | 'iban' | 'ipv4'>
+  /**
+   * Field names whose values are masked at any depth (common secret names are
+   * always included once redaction is on). Defaults to ZIZKADB_REDACT_KEYS.
+   */
+  redactKeys?: string[]
 }
 
 export interface LogOptions {
@@ -189,6 +200,14 @@ export class AgentScopeError extends ZizkaDBError {
   }
 }
 
+/** The agent is suspended: thrown by `guard()` so the agent stops acting. */
+export class AgentSuspendedError extends ZizkaDBError {
+  constructor(message: string, public status: Record<string, unknown> = {}) {
+    super(message)
+    this.name = 'AgentSuspendedError'
+  }
+}
+
 export class RateLimitError extends ZizkaDBError {
   constructor(message: string) {
     super(message, 429)
@@ -228,4 +247,42 @@ export interface LogForkOptions {
   }[]
   /** Session ID to use for all events (defaults to the lineage context's session). */
   sessionId?: string
+}
+
+export type ReviewDecision = 'approved' | 'overridden' | 'rejected'
+
+export interface LogReviewOptions {
+  agent: string
+  /** event_id of the decision that was reviewed. */
+  decisionId: string
+  decision: ReviewDecision
+  /** The person who reviewed, as your own system names them. */
+  reviewer: string
+  reason?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+}
+
+export interface LogChangeOptions {
+  agent: string
+  version: string
+  summary: string
+  model?: string
+  /** The prompt text: only its SHA-256 is sent. */
+  prompt?: string
+  promptSha256?: string
+  tools?: string[]
+  config?: Record<string, unknown>
+  tested?: string
+  approvedBy?: string
+}
+
+export interface SetThresholdOptions {
+  agent: string
+  check: string
+  /** Minimum pass rate, 0 to 100. */
+  minPassPct: number
+  /** Results needed before the threshold is judged. Default 30. */
+  minSamples?: number
+  note?: string
 }

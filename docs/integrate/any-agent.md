@@ -94,6 +94,9 @@ Any failed check makes health at least `attention`; more than 10% failed makes
 it `error`. With no check results recorded, the report says that answer
 quality is not measured.
 
+To declare the pass rate a check must reach, record human reviews, suspend
+the agent or register its versions, see [controls.md](controls.md).
+
 ---
 
 ## Agents without Python code
