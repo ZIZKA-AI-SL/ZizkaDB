@@ -1,6 +1,6 @@
 # ZizkaDB Wiki
 
-**Prove what your AI agents did.** ZizkaDB is an audit trail database for AI agents in regulated industries: every decision linked to its cause, checksummed and hash-chained, so an auditor can check that no record was changed. It supports record-keeping under the EU AI Act (Article 12), DORA and GDPR. Editions (open source, Cloud, Enterprise) are compared in the [README](https://github.com/ZIZKA-AI-SL/ZizkaDB#open-source-cloud-and-enterprise).
+**Prove what your AI agents did.** ZizkaDB is an audit trail database for AI agents in regulated industries: every decision linked to its cause, checksummed and hash-chained, so an auditor can check that no record was changed. It supports record-keeping under the EU AI Act (Article 12), DORA and GDPR. This is the open-source edition: one agent, on your own servers ([README](https://github.com/ZIZKA-AI-SL/ZizkaDB#one-agent-and-more)).
 
 | Resource | Link |
 |----------|------|

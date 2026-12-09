@@ -10,9 +10,9 @@ A **tamper-evident record of every AI agent decision, linked to its cause**, for
 and the public sector in Europe. Your auditor can check that no record was changed.
 
 Open source on Postgres · EU AI Act, DORA and GDPR record-keeping · Python & TypeScript SDKs · MCP server<br/>
-Self-host, [ZizkaDB Cloud](https://db.zizka.ai) (Frankfurt) or [Enterprise](https://db.zizka.ai/enterprise) in your own VPC
+Runs on your own servers with one Docker command
 
-**[Quickstart](#quickstart-60-seconds)** · **[Editions](#open-source-cloud-and-enterprise)** · **[Regulations](#regulations-eu-ai-act-dora-and-gdpr)** · **[Connect](CONNECT.md)** · **[Docs](DEVELOPMENT.md)** · **[Trust](https://db.zizka.ai/trust)** · **[Discussions](https://github.com/ZIZKA-AI-SL/ZizkaDB/discussions)** · **[Contributing](CONTRIBUTING.md)**
+**[Quickstart](#quickstart-60-seconds)** · **[Connect](CONNECT.md)** · **[Controls](docs/integrate/controls.md)** · **[Regulations](#regulations-eu-ai-act-dora-and-gdpr)** · **[Docs](DEVELOPMENT.md)** · **[Discussions](https://github.com/ZIZKA-AI-SL/ZizkaDB/discussions)** · **[Contributing](CONTRIBUTING.md)**
 
 [![CI](https://github.com/ZIZKA-AI-SL/ZizkaDB/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZIZKA-AI-SL/ZizkaDB/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
@@ -37,17 +37,18 @@ When an AI agent approves a loan, flags a claim or answers a patient, someone wi
 | Which AI decision affected this customer? | Logs show what happened, not why | Every decision linked to its cause |
 | What did the agent know when it decided? | Anyone with database access can edit them unnoticed | SHA-256 checksum and per-agent hash chain on every event |
 | Can you prove the record was not changed? | Traces are sampled, rotated or expire | Replay any session as the agent saw it |
-| How long do you keep it, and where? | The data often sits outside the EU | Retention per agent; export with checksums for your auditor; your servers or Frankfurt |
+| How long do you keep it, and where? | The data often sits outside the EU | Retention per agent; export with checksums for your auditor; on your own servers |
 
-ZizkaDB is an **audit trail database for AI agents**. It is built for auditability, not observability: tracing tools show span trees of what happened, while ZizkaDB records **why** each decision happened and lets anyone **prove** the record is intact.
+ZizkaDB is a **compliance database for AI agents**: an audit trail with controls around it. It is built for auditability, not observability: tracing tools show span trees of what happened, while ZizkaDB records **why** each decision happened and lets anyone **prove** the record is intact.
 
 - **Every decision linked to its cause.** Each event carries a `parent_id`. `db.why(event_id)` walks back to the user message, tool result or context that led to it.
 - **Provable history.** Every event has a SHA-256 checksum and is hash-chained to the one before it, so `db.verify_chain(agent)` proves nothing was edited, removed or reordered. GDPR erasure leaves a content-free tombstone, so the chain still verifies.
 - **Replay and time travel.** `db.at(agent, timestamp)` rebuilds what the agent knew at any past moment, and any session can be replayed step by step.
 - **Who and which version.** The server records which credential wrote each event and, when set, the prompt or config version that ran, both sealed into the checksum.
 - **Behavior change, measured.** `db.behavior_change(agent, "7d")` compares the last 24 hours, 7, 30 or 90 days with the period before and lists what changed (error rate, event types, steps, tools, session length), each with the counts on both sides. Counts, not a score.
+- **Controls.** Record who reviewed each decision, stop a suspended agent with `db.guard()`, keep a change register, hold checks to thresholds set in advance, mask personal data before it is sent, and export or erase one person's records ([guide](docs/integrate/controls.md)).
 - **Memory for the next run.** `db.context_for(agent, task)` returns the relevant past as a prompt block. Keyword search works with no OpenAI key; hybrid search with embeddings, or embed locally.
-- **Your servers or ours.** Self-host on your own Postgres with one Docker command, use [ZizkaDB Cloud](https://db.zizka.ai) on AWS in Frankfurt, or run [Enterprise](https://db.zizka.ai/enterprise) single-tenant in your own VPC. See [what each edition includes](#open-source-cloud-and-enterprise).
+- **Your servers.** One Docker command on your own Postgres; the data never leaves your infrastructure.
 
 **In plain words:** ZizkaDB is a flight recorder for AI agents. It records every step an agent takes and which step led to it, and it can show that nobody changed the recording afterwards.
 
@@ -55,12 +56,11 @@ ZizkaDB is an **audit trail database for AI agents**. It is built for auditabili
 
 | You are… | Go to |
 | --- | --- |
-| A compliance, risk or audit lead | [Regulations](#regulations-eu-ai-act-dora-and-gdpr) · [Editions](#open-source-cloud-and-enterprise) · [Trust & compliance](https://db.zizka.ai/trust) |
-| New to ZizkaDB, or not technical | [ZizkaDB Cloud](https://db.zizka.ai): nothing to install |
 | A developer trying it on your laptop | [Quickstart](#quickstart-60-seconds): one command, about a minute |
 | Adding it to an agent you already have | [Connect your agent](#connect-your-agent) |
 | Running it for your team on a server | [Self-host on a server](#self-host-on-a-server) or [Deploy on Redu Cloud](#deploy-on-redu-cloud) |
-| Running it in your own VPC with a commercial licence | [ZizkaDB Enterprise](https://db.zizka.ai/enterprise) |
+| Adding human review, a suspend switch or thresholds | [Controls guide](docs/integrate/controls.md) |
+| Mapping it to the EU AI Act, DORA or GDPR | [Regulations](#regulations-eu-ai-act-dora-and-gdpr) |
 
 <p align="center">
   <a href="#quickstart-60-seconds"><img src="docs/assets/why-chain.svg" alt="Causal debugging for AI agents: db.why() traces a tool call back through the LLM response to the user message that caused it" width="900"/></a>
@@ -74,7 +74,7 @@ ZizkaDB is an **audit trail database for AI agents**. It is built for auditabili
 - [Connect your agent](#connect-your-agent)
 - [What it does](#what-it-does)
 - [Regulations: EU AI Act, DORA and GDPR](#regulations-eu-ai-act-dora-and-gdpr)
-- [Open source, Cloud and Enterprise](#open-source-cloud-and-enterprise)
+- [One agent, and more](#one-agent-and-more)
 - [How it works](#how-it-works)
 - [Use with your AI assistant (MCP)](#use-with-your-ai-assistant-mcp)
 - [ZizkaDB vs Langfuse, LangSmith and Mem0](#zizkadb-vs-langfuse-langsmith-and-mem0-causality-not-just-traces-or-recall)
@@ -147,9 +147,9 @@ The single container has two modes:
 
 The single container runs without Qdrant: search and `context_for()` use keyword search there (no setup, no OpenAI key). For vector search, use the full stack below with embeddings on.
 
-The self-hosted dashboard is just your dashboard: no signup, no email, no account. Accounts and plans exist only on [ZizkaDB Cloud](https://db.zizka.ai).
+The self-hosted dashboard is just your dashboard: no signup, no email, no account.
 
-Self-hosted is single-agent: the first agent name you log with becomes your agent, and a second name is rejected with a message naming it. The `support-bot` demo agent does not count. For several agents, use [ZizkaDB Cloud](https://db.zizka.ai) or [Enterprise](https://db.zizka.ai/enterprise) ([what each edition includes](#open-source-cloud-and-enterprise)).
+Self-hosted is single-agent: the first agent name you log with becomes your agent, and a second name is rejected with a message naming it. The `support-bot` demo agent does not count. See [One agent, and more](#one-agent-and-more).
 
 ### Self-host from a clone
 
@@ -310,7 +310,7 @@ From the terminal: `zizkadb why <event_id>`, or turn a bad session into a pytest
 
 ## What it does
 
-Use ZizkaDB to keep an **audit trail of AI agents** in production, explain any decision from cause to effect, and give agents memory across runs. Everything in this table is in the open-source edition.
+Use ZizkaDB to keep an **audit trail of AI agents** in production, explain any decision from cause to effect, put controls around them, and give agents memory across runs.
 
 | | Function | What you get |
 | --- | --- | --- |
@@ -325,7 +325,7 @@ Use ZizkaDB to keep an **audit trail of AI agents** in production, explain any d
 | | `metadata.written_by` | Which credential wrote each event (API key, dashboard user or dev key), set by the server and sealed into the checksum |
 | | `ZizkaDB(agent_version=...)` | The prompt or config version that ran, recorded on every event |
 | | `db.forget(key, value)` | GDPR erasure, including the search index, leaving a tombstone (no content; its chain link and checksum let someone with database access confirm an exact guessed event) |
-| | `db.export_events(agent)` / `db.import_events(...)` | Portable NDJSON copy; move between self-host and Cloud |
+| | `db.export_events(agent)` / `db.import_events(...)` | Portable NDJSON copy; move between instances |
 | **Control** | `db.log_review(agent, decision_id, "overridden", reviewer)` / `db.oversight(agent)` | A person's review of each decision, and the share reviewed and overridden |
 | | `db.guard(agent)` / `db.suspend(agent, reason)` / `db.resume(...)` | A stop button: the agent checks it before acting, and every suspension is in its chain |
 | | `db.log_change(agent, version, summary, approved_by=)` | Change register: what changed in each version, how it was tested, who approved it |
@@ -353,72 +353,28 @@ ZizkaDB produces the records these regulations ask for. It **supports** your obl
 | Regulation | What it asks | How ZizkaDB supports it |
 | --- | --- | --- |
 | **EU AI Act** (Regulation (EU) 2024/1689) | Art. 12: automatic logging of events over the system's lifetime | Every agent event recorded with its cause, checksummed and hash-chained |
-| | Art. 19 and 26(6): keep logs for at least six months | Retention per agent; on Cloud and Enterprise, a minimum retention that cannot be lowered |
+| | Art. 19 and 26(6): keep logs for at least six months | Retention per agent, set by you |
 | | Art. 9(8) and 15: accuracy measured against thresholds set in advance | `db.set_threshold()` declares the target in the agent's chain; `db.accuracy()` measures checks against it |
 | | Art. 14 and 26(5): human oversight, and the ability to stop the system | `db.log_review()` records who reviewed each decision; `db.guard()` stops a suspended agent |
 | | Art. 72: post-market monitoring | Measured behavior change between periods; `db.report()` with review coverage and thresholds |
 | | Annex IV: changes over the system's lifecycle | `db.log_change()` change register, with the version on every event |
 | **DORA** (Regulation (EU) 2022/2554) | Art. 17: detect, record and classify ICT-related incidents | Reconstruct an incident from the agent's own record, in order |
 | | Art. 9(4)(e): ICT changes recorded, tested and approved | `db.log_change()` with what was tested and who approved it |
-| | Keep ICT risk inside your control | Self-host inside your own ICT environment, or Enterprise in your VPC |
+| | Keep ICT risk inside your control | Self-host inside your own ICT environment |
 | **GDPR** (Regulation (EU) 2016/679) | Art. 15 and 22: explain an automated decision | The causal chain behind the decision, from `db.why()` |
 | | Art. 15 and 20: access and portability | `db.export_subject()`: every event about one person, with its checksum |
-| | Art. 17: right to erasure | `db.forget()` erases personal data and leaves a content-free tombstone, so the chain still verifies; on Cloud and Enterprise, a legal hold blocks erasure of data needed for legal claims (Art. 17(3)(e)) |
-| | Data minimisation and location | Personal data masked in the SDK before sending, secrets redacted before storage; your own servers, or Cloud on AWS in Frankfurt |
+| | Art. 17: right to erasure | `db.forget()` and `db.erase_subject()` erase personal data and leave a content-free tombstone, so the chain still verifies |
+| | Data minimisation and location | Personal data masked in the SDK before sending, secrets redacted before storage; your own servers |
 
-More detail for compliance teams, including sub-processors and data location: [db.zizka.ai/trust](https://db.zizka.ai/trust).
+A section-by-section implementation guide for legal and compliance teams: [db.zizka.ai/eu-ai-act](https://db.zizka.ai/eu-ai-act).
 
 ---
 
-## Open source, Cloud and Enterprise
+## One agent, and more
 
-ZizkaDB comes in three editions. They share the same engine: the same event model, causal links, checksums and hash chain.
+This repository is the open-source edition: free under AGPL-3.0 (the MCP server is MIT), on your own servers, with **one agent and one API key**. Everything in this README is included: recording, explaining, verifying, trusted timestamps, the controls and the dashboard.
 
-- **Open source** (this repository): free, AGPL-3.0, on your own servers. One agent with one API key.
-- **[ZizkaDB Cloud](https://db.zizka.ai)**: managed by us on AWS in Frankfurt (eu-central-1). Several agents, the controls run by named people across all of them, and the records and documents auditors and regulators ask for.
-- **[ZizkaDB Enterprise](https://db.zizka.ai/enterprise)**: single-tenant in your own VPC and region, with a commercial licence and a supported install.
-
-| | Open source | Cloud (Pro / Team) | Enterprise (VPC) |
-| --- | :---: | :---: | :---: |
-| **Record and explain** | | | |
-| Event logging with causal links, `why()`, `at()`, session replay | ✅ | ✅ | ✅ |
-| Keyword search; hybrid search with embeddings; `context_for()` memory | ✅ | ✅ | ✅ |
-| Behavior change between periods, as measured checks | ✅ | ✅ | ✅ |
-| Python & TypeScript SDKs, MCP server, REST API, framework integrations | ✅ | ✅ | ✅ |
-| **Integrity** | | | |
-| SHA-256 checksum and per-agent hash chain, `verify_chain()` | ✅ | ✅ | ✅ |
-| Credential and agent version sealed into each event | ✅ | ✅ | ✅ |
-| GDPR erasure with content-free tombstones | ✅ | ✅ | ✅ |
-| Retention, redaction before storage, NDJSON export and import | ✅ | ✅ | ✅ |
-| Hourly RFC 3161 trusted timestamps of each chain head ([guide](docs/integrate/trusted-timestamps.md)) | ✅ | ✅ | ✅ |
-| **Controls for an agent** ([guide](docs/integrate/controls.md)) | | | |
-| Human review records, review coverage and signs of rubber-stamping | ✅ | ✅ | ✅ |
-| Suspend switch the agent checks before acting | ✅ | ✅ | ✅ |
-| Change register of versions, tests and approvals | ✅ | ✅ | ✅ |
-| Accuracy thresholds declared in advance, pass rates by group | ✅ | ✅ | ✅ |
-| Redaction in the SDK before sending | ✅ | ✅ | ✅ |
-| One person's records: export and erasure | ✅ | ✅ | ✅ |
-| **Compliance controls across the organisation** | | | |
-| Reviews and suspensions by signed-in people, review policies (two reviewers and more) | — | ✅ | ✅ |
-| Alerts by email or signed webhook, and incidents with AI Act, DORA and GDPR reporting deadlines | — | ✅ | ✅ |
-| Access log: every read and export of the records, hash-chained | — | ✅ | ✅ |
-| People affected: restriction of processing, requests with their deadlines, decision explanations | — | ✅ | ✅ |
-| Documents for auditors and regulators: controls summary, post-market monitoring, Annex IV, FRIA, record of processing, incident report | — | ✅ | ✅ |
-| Evidence pack: a ZIP of an agent's events, chain links, erasure receipts and timestamps, with a `verify.py` your auditor runs offline | — | ✅ | ✅ |
-| Legal hold, per agent or account: blocks retention, erasure and deletion | — | ✅ | ✅ |
-| Minimum retention that can be raised but never lowered | — | ✅ | ✅ |
-| Auditor keys: read-only access to every agent | — | ✅ | ✅ |
-| **Scale and operation** | | | |
-| Agents (one API key each) | 1 | Pro 3 · Team 10 | 5 · 50 · unlimited |
-| Events per month | No cap | Pro 500,000 · Team 1,500,000 | By agreement |
-| Fleet view and ranking of every agent | — | — | ✅ |
-| Where your data lives | Your servers | AWS Frankfurt (eu-central-1), multi-tenant | Your VPC and region, single-tenant |
-| Licence | AGPL-3.0 (MCP server MIT) | Cloud terms | Commercial licence, no AGPL obligations |
-| Support | Community ([Discussions](https://github.com/ZIZKA-AI-SL/ZizkaDB/discussions)) | Email (Pro) · Priority (Team) | Install and integration workshop |
-| Price | Free | €29 / €69 per month | Annual licence |
-| | [Quickstart](#quickstart-60-seconds) | [Sign up](https://db.zizka.ai/signup/plan) | [Talk to us](https://db.zizka.ai/enterprise#contact) |
-
-Cloud and Enterprise limits are enforced by those services; this repository enforces one agent with one API key. The controls for an agent are in this repository; the organisation-wide compliance controls are not. Data moves between editions with `db.export_events()` and `db.import_events()`.
+For several agents, or controls run across an organisation, there is [ZizkaDB Cloud and Enterprise](https://db.zizka.ai). Data moves between them with `db.export_events()` and `db.import_events()`.
 
 ---
 
@@ -455,7 +411,7 @@ Ask Cursor or Claude *"why did support-bot call lookup_order?"* and get the chai
 }
 ```
 
-For ZizkaDB Cloud, use `ZIZKADB_API_KEY` instead. Setup for each client: [mcp/README.md](mcp/README.md). The MCP server is MIT-licensed; everything else is AGPL-3.0 ([NOTICE](NOTICE)).
+On a server install, add your `ZIZKADB_API_KEY` from **Settings**. Setup for each client: [mcp/README.md](mcp/README.md). The MCP server is MIT-licensed; everything else is AGPL-3.0 ([NOTICE](NOTICE)).
 
 ---
 
@@ -483,19 +439,13 @@ LLMOps and AI observability platforms such as Langfuse and LangSmith **observe**
 <summary><strong>FAQ</strong></summary>
 
 **What is ZizkaDB?**  
-An audit trail database for AI agents, for regulated industries in Europe. It records every agent action as an event linked to the event that caused it, so you can see why a decision was made (`why()`), what the agent knew at any past moment (`at()`), and prove the history wasn't changed (`verify_chain()`). It's the record of what the agent actually did, independent of the LLM.
+A compliance database for AI agents, for regulated industries in Europe. It records every agent action as an event linked to the event that caused it, so you can see why a decision was made (`why()`), what the agent knew at any past moment (`at()`), and prove the history wasn't changed (`verify_chain()`). Around that record it adds controls: human review records, a suspend switch, a change register and accuracy thresholds.
 
 **Is ZizkaDB free?**  
-Self-hosting is free and open source (AGPL-3.0; the MCP server is MIT): one agent with one API key, data on your own servers. [ZizkaDB Cloud](https://db.zizka.ai) is the paid managed service, with several agents and the compliance controls. [Enterprise](https://db.zizka.ai/enterprise) runs in your own VPC under a commercial licence. See [Open source, Cloud and Enterprise](#open-source-cloud-and-enterprise).
-
-**Which features are not in the open-source edition?**  
-Several agents per account, evidence packs, legal hold, minimum retention, auditor keys and the fleet view. They are part of ZizkaDB Cloud and Enterprise. Everything needed to record, explain and verify one agent's history is open source, including hourly RFC 3161 trusted timestamps.
-
-**Where is ZizkaDB Cloud hosted?**  
-On AWS in Frankfurt, Germany (eu-central-1). Events, vectors and backups stay in that region. The sub-processors are listed on [db.zizka.ai/trust](https://db.zizka.ai/trust). Self-hosted and Enterprise keep everything on your own infrastructure.
+Yes. It is open source (AGPL-3.0; the MCP server is MIT): one agent with one API key, data on your own servers. For more, see [One agent, and more](#one-agent-and-more).
 
 **Does ZizkaDB make us EU AI Act compliant?**  
-No tool does that on its own. ZizkaDB produces the automatic, tamper-evident records that Article 12 asks for and keeps them as long as you set (Articles 19 and 26 require at least six months). Your processes, risk management and human oversight are still yours.
+No tool does that on its own. ZizkaDB produces the automatic, tamper-evident records that Article 12 asks for, keeps them as long as you set (Articles 19 and 26 require at least six months), and gives you tools for human oversight. Your processes, risk management and decisions are still yours.
 
 **Do I need to clone this repo?**  
 No. The curl quickstart downloads config and Docker images only.
@@ -519,7 +469,7 @@ No. Observability and LLMOps tools such as Langfuse or LangSmith show you span t
 Yes, as the record-keeping part: every event is checksummed and hash-chained per agent, `verify_chain()` proves nothing was edited, removed or reordered, and GDPR erasure leaves a tombstone. It supports your obligations and is part of EU AI Act compliance work; it doesn't make a system compliant on its own.
 
 **How do I prove the logs weren't changed?**  
-`db.verify_chain(agent)` (or `GET /v1/events/chain`) rechecks every checksum and link and returns the chain head. Store the head somewhere else; checking again later from that head proves nothing before it was rewritten. To keep that copy out of reach of whoever controls the database, set `TSA_URL`: every hour ZizkaDB has an RFC 3161 Time-Stamping Authority sign each agent's newest link, and `scripts/verify_anchor.py` checks the stamps ([docs/integrate/trusted-timestamps.md](docs/integrate/trusted-timestamps.md)). To stamp by hand instead, see [docs/integrate/anchor-chain-head.md](docs/integrate/anchor-chain-head.md). ZizkaDB Cloud and Enterprise also put the stamps in the evidence pack.
+`db.verify_chain(agent)` (or `GET /v1/events/chain`) rechecks every checksum and link and returns the chain head. Store the head somewhere else; checking again later from that head proves nothing before it was rewritten. To keep that copy out of reach of whoever controls the database, set `TSA_URL`: every hour ZizkaDB has an RFC 3161 Time-Stamping Authority sign each agent's newest link, and `scripts/verify_anchor.py` checks the stamps ([docs/integrate/trusted-timestamps.md](docs/integrate/trusted-timestamps.md)). To stamp by hand instead, see [docs/integrate/anchor-chain-head.md](docs/integrate/anchor-chain-head.md).
 
 **My server's login page asks for an admin token. Where is it?**  
 A server install generates one on first start. Single container: `docker exec zizkadb sed -n 's/^GEN_SELFHOST_ADMIN_TOKEN=//p' /data/secrets.env`. Full stack: the `SELFHOST_ADMIN_TOKEN` you set in `infra/.env`. After signing in, create your API key in **Settings**.
@@ -612,5 +562,5 @@ Thanks to everyone who has helped build ZizkaDB. Want to join? Read [CONTRIBUTIN
 
 <p align="center">
   <sub>AGPL-3.0 · MCP server MIT · Disable telemetry: <code>export ZIZKADB_TELEMETRY=false</code><br/>
-  This repo is the open-source self-host stack. The operator console and VPC deploy live in a private repo (<a href="docs/REPO_SPLIT.md">why</a>).</sub>
+  This repo is the open-source edition (<a href="docs/REPO_SPLIT.md">how the repositories are split</a>).</sub>
 </p>
