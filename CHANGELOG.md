@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-09
+
+Released packages: `zizkadb-sdk` 0.9.1 (PyPI and npm), `zizkadb-mcp` 0.2.1 (PyPI and the MCP Registry), server images `v0.9.1`. No code changes from 0.9.0.
+
+### Changed
+
+- **Package metadata follows the compliance positioning.** The PyPI and npm descriptions, keywords and README introductions now describe ZizkaDB as the compliance database for AI agents in regulated industries: decisions recorded with their cause, human review, a suspend switch, a change register and accuracy thresholds that support EU AI Act, DORA and GDPR obligations. PyPI classifiers add the financial and insurance audience and the database, security and logging topics; the PyPI pages link the changelog and the compliance guide; the npm package links its issues and its folder in the repository. The MCP Registry description is updated to match.
+
 ## [0.9.0] - 2026-12-09
 
 Released packages: `zizkadb-sdk` 0.9.0 (PyPI and npm), `zizkadb-mcp` 0.2.0 (PyPI and the MCP Registry), server images `v0.9.0`. The LangChain, CrewAI, LangGraph, LiveKit and OpenClaw integrations are unchanged and work with SDK 0.9.0.

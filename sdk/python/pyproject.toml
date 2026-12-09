@@ -4,19 +4,28 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zizkadb-sdk"
-version = "0.9.0"
-description = "Audit trail database for AI agents: tamper-evident, checksum-backed decision logs, session replay and time-travel debugging to support EU AI Act Article 12 record-keeping."
+version = "0.9.1"
+description = "The compliance database for AI agents in regulated industries. Records every decision with its cause in a tamper-evident chain, with human review, a suspend switch, a change register and accuracy thresholds that support EU AI Act, DORA and GDPR obligations."
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.10"
 authors = [{ name = "Zizka AI", email = "founder@zizka.ai" }]
-keywords = ["ai-agents", "causal-lineage", "agent-audit", "self-hosted", "langchain", "crewai", "llm-debugging", "gdpr", "audit-trail", "tamper-evident", "eu-ai-act", "article-12", "session-replay", "time-travel-debugging", "behavior-change", "dora", "compliance"]
+keywords = ["ai-agents", "compliance", "eu-ai-act", "dora", "gdpr", "audit-trail", "audit-log", "record-keeping", "human-oversight", "ai-governance", "regulated-industries", "financial-services", "insurance", "tamper-evident", "hash-chain", "causal-lineage", "agent-audit", "self-hosted", "langchain", "crewai"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Topic :: Database",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Security",
+    "Topic :: System :: Logging",
 ]
 dependencies = ["httpx>=0.27.0"]
 
@@ -29,6 +38,8 @@ dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
 [project.urls]
 Homepage = "https://db.zizka.ai"
 Documentation = "https://db.zizka.ai/docs"
+Changelog = "https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/CHANGELOG.md"
+"Compliance guide" = "https://db.zizka.ai/eu-ai-act"
 Repository = "https://github.com/ZIZKA-AI-SL/ZizkaDB"
 Issues = "https://github.com/ZIZKA-AI-SL/ZizkaDB/issues"
 

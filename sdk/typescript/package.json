@@ -1,7 +1,7 @@
 {
   "name": "zizkadb-sdk",
-  "version": "0.9.0",
-  "description": "Audit trail database for AI agents: tamper-evident, checksum-backed decision logs, session replay and time-travel debugging to support EU AI Act Article 12 record-keeping.",
+  "version": "0.9.1",
+  "description": "The compliance database for AI agents in regulated industries. Records every decision with its cause in a tamper-evident chain, with human review, a suspend switch, a change register and accuracy thresholds that support EU AI Act, DORA and GDPR obligations.",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -28,30 +28,35 @@
   },
   "keywords": [
     "ai-agents",
+    "compliance",
+    "eu-ai-act",
+    "dora",
+    "gdpr",
+    "audit-trail",
+    "audit-log",
+    "record-keeping",
+    "human-oversight",
+    "ai-governance",
+    "regulated-industries",
+    "financial-services",
+    "insurance",
+    "tamper-evident",
+    "hash-chain",
     "causal-lineage",
     "agent-audit",
     "self-hosted",
     "langchain",
     "crewai",
-    "llm-debugging",
-    "gdpr",
     "zizkadb",
-    "audit-trail",
-    "tamper-evident",
-    "eu-ai-act",
-    "article-12",
-    "session-replay",
-    "time-travel-debugging",
-    "behavior-change",
-    "dora",
-    "compliance"
+    "typescript"
   ],
   "author": "Zizka AI",
   "license": "AGPL-3.0",
   "homepage": "https://db.zizka.ai",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ZIZKA-AI-SL/ZizkaDB.git"
+    "url": "git+https://github.com/ZIZKA-AI-SL/ZizkaDB.git",
+    "directory": "sdk/typescript"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -59,5 +64,8 @@
     "tsup": "^8.0.0",
     "typescript": "^5.4.0",
     "vitest": "^4.1.12"
+  },
+  "bugs": {
+    "url": "https://github.com/ZIZKA-AI-SL/ZizkaDB/issues"
   }
 }
