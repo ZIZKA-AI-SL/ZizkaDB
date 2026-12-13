@@ -411,7 +411,7 @@ Ask Cursor or Claude *"why did support-bot call lookup_order?"* and get the chai
 }
 ```
 
-On a server install, add your `ZIZKADB_API_KEY` from **Settings**. Setup for each client: [mcp/README.md](mcp/README.md). The MCP server is MIT-licensed; everything else is AGPL-3.0 ([NOTICE](NOTICE)).
+On a server install, add your `ZIZKADB_API_KEY` from **Settings**. On ZizkaDB Cloud you can skip the install and connect by URL: `https://db.zizka.ai/mcp`. Setup for each client: [mcp/README.md](mcp/README.md). The MCP server is MIT-licensed; everything else is AGPL-3.0 ([NOTICE](NOTICE)).
 
 ---
 

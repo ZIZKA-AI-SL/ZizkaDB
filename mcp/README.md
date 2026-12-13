@@ -8,6 +8,23 @@
 
 MCP server for [ZizkaDB](https://db.zizka.ai), the compliance database for AI agents in regulated industries. Gives any MCP-compatible AI agent persistent memory, keyword and semantic search, causal debugging, time travel, proof that its history is untouched (`verify_chain`), the agent's report (`get_report`), and its controls: check results and human reviews (`log_check`, `log_review`), review coverage (`get_oversight`), suspension status (`agent_status`), pass rates against declared thresholds (`get_accuracy`), the change register (`get_changes`) and one person's records (`export_subject`).
 
+## Hosted server (no install)
+
+ZizkaDB Cloud runs this server for you at **`https://db.zizka.ai/mcp`** (Streamable HTTP), with the same tools. Add the URL to any client that takes a server URL. Clients that support OAuth, such as Claude, sign you in; others send an API key:
+
+```json
+{
+  "mcpServers": {
+    "zizkadb": {
+      "url": "https://db.zizka.ai/mcp",
+      "headers": { "Authorization": "Bearer zizkadb_live_xxxx" }
+    }
+  }
+}
+```
+
+The hosted server keeps no session between calls: pass the `event_id` that `log_event` returns as `parent_id` on the next event to keep the causal chain. For a self-hosted ZizkaDB, use the package below.
+
 ## Setup (managed cloud)
 
 1. [Sign up](https://db.zizka.ai/signup) at db.zizka.ai  
