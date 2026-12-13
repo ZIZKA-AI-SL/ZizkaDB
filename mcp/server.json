@@ -9,7 +9,7 @@
     "subfolder": "mcp"
   },
   "websiteUrl": "https://db.zizka.ai",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "packages": [
     {
       "registryType": "pypi",
@@ -36,6 +36,20 @@
           "description": "Set to false to turn off the anonymous install ping.",
           "isRequired": false,
           "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://db.zizka.ai/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Optional: 'Bearer <ZizkaDB API key>'. Without it, the client signs in with OAuth.",
+          "isRequired": false,
+          "isSecret": true
         }
       ]
     }

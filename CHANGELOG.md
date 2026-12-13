@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Documentation
+
+- The MCP Registry entry (`mcp/server.json`, listing version 0.2.2) adds the hosted server at `https://db.zizka.ai/mcp` next to the `zizkadb-mcp` 0.2.1 package. The README and `mcp/README.md` show how to connect by URL.
+
 ## [0.9.1] - 2026-12-09
 
 Released packages: `zizkadb-sdk` 0.9.1 (PyPI and npm), `zizkadb-mcp` 0.2.1 (PyPI and the MCP Registry), server images `v0.9.1`. No code changes from 0.9.0.
