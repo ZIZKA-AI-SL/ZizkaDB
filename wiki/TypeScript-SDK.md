@@ -1,6 +1,6 @@
 # TypeScript SDK
 
-**Package:** `zizkadb-sdk` on npm (**0.9.1**)
+**Package:** `zizkadb-sdk` on npm (**1.0.0**)
 
 ```bash
 npm install zizkadb-sdk

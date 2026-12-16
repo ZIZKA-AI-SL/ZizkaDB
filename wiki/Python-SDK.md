@@ -1,6 +1,6 @@
 # Python SDK
 
-**Package:** `zizkadb-sdk` on PyPI (**0.9.1**)  
+**Package:** `zizkadb-sdk` on PyPI (**1.0.0**)  
 **Import:** `from zizkadb import ZizkaDB`
 
 ```bash

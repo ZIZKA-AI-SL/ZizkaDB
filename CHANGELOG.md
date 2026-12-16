@@ -6,9 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
+Released packages: `zizkadb-sdk` 1.0.0 (PyPI and npm), server images `v1.0.0`. `zizkadb-mcp` keeps its own version numbers (0.2.1, MCP Registry listing 0.2.2). No breaking changes from 0.9.1: upgrade by installing the new packages.
+
+**ZizkaDB 1.0 is stable.** From this release ZizkaDB follows semantic versioning. Within 1.x the REST API under `/v1`, the public SDK methods, the MCP tools and the record format stay compatible, and records written by any 1.x release verify with every later 1.x release. Breaking changes wait for 2.0 and come with a migration guide. See [Versioning and stability](README.md#versioning-and-stability).
+
 ### Documentation
 
 - The MCP Registry entry (`mcp/server.json`, listing version 0.2.2) adds the hosted server at `https://db.zizka.ai/mcp` next to the `zizkadb-mcp` 0.2.1 package. The README and `mcp/README.md` show how to connect by URL.
+- The README states the versioning and stability promise, and `SECURITY.md` names the supported release line.
 
 ## [0.9.1] - 2026-12-09
 
@@ -637,7 +644,11 @@ Production-hardening sprint merged to `main` (via stacked PRs #125–#139), incl
 
 See [GitHub releases](https://github.com/ZIZKA-AI-SL/ZizkaDB/releases) for tagged artifacts.
 
-[Unreleased]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.9.1...v1.0.0
+[0.9.1]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/V0.5.0...v0.6.0
 [0.2.8]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.2.7...v0.2.8

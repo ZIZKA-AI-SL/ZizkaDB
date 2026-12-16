@@ -1,6 +1,6 @@
 {
   "name": "zizkadb-sdk",
-  "version": "0.9.1",
+  "version": "1.0.0",
   "description": "The compliance database for AI agents in regulated industries. Records every decision with its cause in a tamper-evident chain, with human review, a suspend switch, a change register and accuracy thresholds that support EU AI Act, DORA and GDPR obligations.",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
