@@ -81,6 +81,7 @@ ZizkaDB is a **compliance database for AI agents**: an audit trail with controls
 - [Use with your AI assistant (MCP)](#use-with-your-ai-assistant-mcp)
 - [ZizkaDB vs Langfuse, LangSmith and Mem0](#zizkadb-vs-langfuse-langsmith-and-mem0-causality-not-just-traces-or-recall)
 - [FAQ and docs](#more)
+- [Versioning and stability](#versioning-and-stability)
 - [Downloads](#downloads)
 - [Contributors](#contributors)
 
@@ -498,6 +499,17 @@ The stack isn't running. Start it with the curl command above or `bash scripts/s
 | AI-assisted development | [AGENTS.md](AGENTS.md) |
 
 </details>
+
+## Versioning and stability
+
+ZizkaDB follows [semantic versioning](https://semver.org/) from 1.0.0. Within 1.x, these stay compatible:
+
+- the REST API under `/v1`
+- the public methods of the Python and TypeScript SDKs
+- the MCP tools and their arguments
+- the record format and the hash chain, so records written by any 1.x release verify with every later 1.x release
+
+Minor releases add features, patch releases fix bugs. Anything that breaks one of the above waits for 2.0 and comes with a migration guide in the [changelog](CHANGELOG.md). Fields and methods to be removed are marked deprecated in a 1.x release first.
 
 ## Downloads
 

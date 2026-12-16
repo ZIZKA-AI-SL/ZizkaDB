@@ -7,10 +7,10 @@ ZizkaDB is an operational database for AI agents. It stores event history, API k
 | Version | Security fixes |
 |---------|----------------|
 | `main` branch | Yes |
-| Latest minor release line (currently **0.5.x**) | Yes, as patch releases |
+| Latest minor release line (currently **1.0.x**) | Yes, as patch releases |
 | Older release lines | No |
 
-**Scope and duration.** Each minor release line (0.5.x, 0.6.x, ...) receives bug and security fixes until the next minor release ships. On that day the previous line **stops receiving security updates**; upgrade to the latest minor release. This applies to every published artifact: the API and dashboard images, the single-container image, `zizkadb-sdk` (PyPI and npm), `zizkadb-mcp` and the integration packages.
+**Scope and duration.** Each minor release line (1.0.x, 1.1.x, ...) receives bug and security fixes until the next minor release ships. On that day the previous line **stops receiving security updates**; upgrade to the latest minor release. This applies to every published artifact: the API and dashboard images, the single-container image, `zizkadb-sdk` (PyPI and npm), `zizkadb-mcp` and the integration packages.
 
 ZizkaDB Cloud (**db.zizka.ai**) is a separate managed product that is not built from this repository. Report issues in it to the same address below.
 
