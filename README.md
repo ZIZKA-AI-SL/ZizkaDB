@@ -16,6 +16,8 @@ Runs on your own servers with one Docker command
 
 **[Quickstart](#quickstart-60-seconds)** · **[Connect](CONNECT.md)** · **[Controls](docs/integrate/controls.md)** · **[Regulations](#regulations-eu-ai-act-dora-and-gdpr)** · **[Docs](DEVELOPMENT.md)** · **[Discussions](https://github.com/ZIZKA-AI-SL/ZizkaDB/discussions)** · **[Contributing](CONTRIBUTING.md)**
 
+<a href="https://db.zizka.ai/compliance-guide"><img src="https://img.shields.io/badge/Compliance%20guide-EU%20AI%20Act%20%C2%B7%20DORA%20%C2%B7%20GDPR-4f46e5?style=for-the-badge&labelColor=1f1b52&logo=bookstack&logoColor=white" alt="Compliance guide: EU AI Act, DORA and GDPR for AI agents" height="44"/></a>
+
 [![CI](https://github.com/ZIZKA-AI-SL/ZizkaDB/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZIZKA-AI-SL/ZizkaDB/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![OpenSSF Baseline](https://www.bestpractices.dev/projects/16048/baseline)](https://www.bestpractices.dev/projects/16048)
