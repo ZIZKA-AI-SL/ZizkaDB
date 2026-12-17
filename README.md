@@ -14,6 +14,8 @@ and the public sector in Europe. Your auditor can check that no record was chang
 Open source on Postgres · EU AI Act, DORA and GDPR record-keeping · Python & TypeScript SDKs · MCP server<br/>
 Runs on your own servers with one Docker command
 
+**New: ZizkaDB 1.0 is stable.** SDKs 1.0.0 on PyPI and npm, and a compatibility promise for the whole 1.x line · [Release notes](https://github.com/ZIZKA-AI-SL/ZizkaDB/releases/tag/v1.0.0) · [Versioning](#versioning-and-stability)
+
 **[Quickstart](#quickstart-60-seconds)** · **[Connect](CONNECT.md)** · **[Controls](docs/integrate/controls.md)** · **[Regulations](#regulations-eu-ai-act-dora-and-gdpr)** · **[Docs](DEVELOPMENT.md)** · **[Discussions](https://github.com/ZIZKA-AI-SL/ZizkaDB/discussions)** · **[Contributing](CONTRIBUTING.md)**
 
 <a href="https://db.zizka.ai/compliance-guide"><img src="https://img.shields.io/badge/Compliance%20guide-EU%20AI%20Act%20%C2%B7%20DORA%20%C2%B7%20GDPR-4f46e5?style=for-the-badge&labelColor=1f1b52&logo=bookstack&logoColor=white" alt="Compliance guide: EU AI Act, DORA and GDPR for AI agents" height="44"/></a>
