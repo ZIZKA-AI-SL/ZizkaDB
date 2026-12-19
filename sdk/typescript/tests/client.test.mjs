@@ -327,3 +327,37 @@ describe('detectEnv (telemetry environment)', () => {
     expect(['machine', 'container']).toContain(detectEnv())
   })
 })
+
+describe('network failures', () => {
+  const calls = {
+    get: (db) => db.isSuspended('bot'),
+    post: (db) => db.log({ agent: 'bot', event: 'x', data: {} }),
+    put: (db) => db.setThreshold({ agent: 'bot', check: 'check', minPassPct: 95 }),
+    delete: (db) => db.forget({ filterKey: 'user_id', filterValue: 'u' }),
+    exportEvents: async (db) => {
+      for await (const _ of db.exportEvents('bot')) void _
+    },
+  }
+
+  it.each(Object.keys(calls))('%s throws ZizkaDBError when the server is down', async (name) => {
+    const cause = new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') })
+    globalThis.fetch = async () => {
+      throw cause
+    }
+    const db = new ZizkaDB({ host: 'http://localhost:8000' })
+    const err = await calls[name](db).catch((e) => e)
+    expect(err).toBeInstanceOf(ZizkaDBError)
+    expect(err.message).toContain('http://localhost:8000')
+    expect(err.message).toContain('ECONNREFUSED')
+    expect(err.cause).toBe(cause)
+  })
+
+  it('says when a request timed out', async () => {
+    globalThis.fetch = (_url, { signal }) =>
+      new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+    const db = new ZizkaDB({ host: 'http://localhost:8000', timeout: 5 })
+    const err = await calls.get(db).catch((e) => e)
+    expect(err).toBeInstanceOf(ZizkaDBError)
+    expect(err.message).toContain('timed out')
+  })
+})
