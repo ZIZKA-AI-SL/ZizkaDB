@@ -92,3 +92,15 @@ def test_card_is_labelled_card_in_any_order(monkeypatch, order):
     monkeypatch.setenv("REDACT_PATTERNS", order)
     text = "card 4111 1111 1111 1111, call +44 20 7946 0958"
     assert redact(text)[0] == "card [REDACTED:card], call [REDACTED:phone]"
+
+
+def test_uuids_are_not_phone_or_card_numbers(monkeypatch):
+    """Event, run and tool-call ids must survive, whatever digits they contain."""
+    monkeypatch.setenv("REDACT_PATTERNS", "phone,card")
+    rng = random.Random(2)
+    for _ in range(5_000):
+        digits = "".join(rng.choice("0123456789ab") for _ in range(32))
+        uid = f"{digits[:8]}-{digits[8:12]}-{digits[12:16]}-{digits[16:20]}-{digits[20:]}"
+        assert redact(uid)[0] == uid
+    mixed = "run 01234567-0123-7123-8123-012345678901, call +44 20 7946 0958"
+    assert redact(mixed)[0] == "run 01234567-0123-7123-8123-012345678901, call [REDACTED:phone]"

@@ -37,3 +37,10 @@ it.each([[['phone', 'card']], [['card', 'phone']]])('labels a card as card: %s',
     'card [REDACTED:card], call [REDACTED:phone]',
   )
 })
+
+it('UUIDs are not phone or card numbers', () => {
+  const text = 'run 01234567-0123-7123-8123-012345678901, call +44 20 7946 0958'
+  expect(redact(text, ['phone', 'card'])).toBe(
+    'run 01234567-0123-7123-8123-012345678901, call [REDACTED:phone]',
+  )
+})

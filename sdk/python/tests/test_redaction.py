@@ -38,3 +38,14 @@ def test_email_pattern_is_fast_on_long_text(text):
 def test_card_is_labelled_card_in_any_order(order):
     text = "card 4111 1111 1111 1111, call +44 20 7946 0958"
     assert _redact(text, order.split(",")) == "card [REDACTED:card], call [REDACTED:phone]"
+
+
+def test_uuids_are_not_phone_or_card_numbers():
+    """Event, run and tool-call ids must survive, whatever digits they contain."""
+    rng = random.Random(2)
+    for _ in range(5_000):
+        digits = "".join(rng.choice("0123456789ab") for _ in range(32))
+        uid = f"{digits[:8]}-{digits[8:12]}-{digits[12:16]}-{digits[16:20]}-{digits[20:]}"
+        assert _redact(uid, ["phone", "card"]) == uid
+    mixed = "run 01234567-0123-7123-8123-012345678901, call +44 20 7946 0958"
+    assert _redact(mixed, ["phone", "card"]) == "run 01234567-0123-7123-8123-012345678901, call [REDACTED:phone]"

@@ -20,6 +20,7 @@ Released packages: `zizkadb-sdk` 1.0.1 (PyPI and npm), server images `v1.0.1`. F
 - **One Python client works from several event loops.** LangChain and CrewAI run some callbacks in another thread's event loop, where logging failed with "bound to a different event loop".
 - **`zizkadb why <event_id>` prints the chain** instead of `CausalChain(length=1)`.
 - **Network failures raise `ZizkaDBError`** in both SDKs: server down, dropped connection, timeout. The original error is the cause (`__cause__` in Python, `cause` in TypeScript). Code that caught `httpx` errors or `TypeError` from SDK calls should catch `ZizkaDBError`.
+- **Phone and card redaction leave UUIDs alone.** Digit groups inside event, run and tool-call ids were replaced with `[REDACTED:phone]`.
 - **Card numbers are labelled `[REDACTED:card]`** when `phone` is listed before `card`.
 - **`scripts/setup-local.sh` works next to a running Postgres or Redis.** It picks free ports for the data services and saves them as `POSTGRES_PORT`, `REDIS_PORT`, `QDRANT_PORT` and `QDRANT_GRPC_PORT`.
 - **Suggestions says "not configured" on a fresh clone** instead of failing with a 401: the sample AI keys in `.env.example` are gone, and older copies of them count as unset.

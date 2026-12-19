@@ -19,8 +19,10 @@ const PATTERNS: Record<RedactPattern, RegExp> = {
   // Requiring it made long text without "@" take quadratic time; a match
   // without it is left alone (see redactString).
   email: /[A-Za-z0-9._%+-]+(@[A-Za-z0-9.-]+\.[A-Za-z]{2,})?/g,
-  phone: /(?<![\w+])\+?\d[\d\s().-]{7,}\d(?!\w)/g,
-  card: /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g,
+  // Ids often contain long digit groups. Phone and card match a whole UUID first
+  // (group 1), which is then left alone.
+  phone: /(\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b)|(?<![\w+])\+?\d[\d\s().-]{7,}\d(?!\w)/g,
+  card: /(\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b)|(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g,
   iban: /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}\b/g,
   ipv4: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g,
 }
@@ -77,6 +79,7 @@ export class Redactor {
     for (const kind of this.patterns) {
       out = out.replace(PATTERNS[kind], (match, group) => {
         if (kind === 'email' && !group) return match
+        if ((kind === 'phone' || kind === 'card') && group) return match
         if (kind === 'card' && !luhnOk(match.replace(/\D/g, ''))) return match
         counter.n += 1
         return `[REDACTED:${kind}]`
