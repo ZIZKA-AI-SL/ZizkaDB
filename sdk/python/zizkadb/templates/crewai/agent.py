@@ -3,11 +3,14 @@
 import asyncio
 import os
 
+from dotenv import load_dotenv
 from crewai import Agent, Crew, Task
 from langchain_openai import ChatOpenAI
 
 from zizkadb import ZizkaDB
 from zizkadb.integrations.crewai import ZizkaDBCrewLogger
+
+load_dotenv()  # .env next to this file
 
 AGENT = os.getenv("ZIZKADB_AGENT", "crewai-researcher")
 API_KEY = os.getenv("ZIZKADB_API_KEY")

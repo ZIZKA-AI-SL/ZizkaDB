@@ -43,7 +43,7 @@ def cmd_init(args: argparse.Namespace) -> None:
     print()
     print("Next:")
     print(f"  cd {dest.name}")
-    print("  cp .env.example .env   # add ZIZKADB_API_KEY or ZIZKADB_HOST")
+    print("  cp .env.example .env   # add your keys (local ZizkaDB needs none)")
     print("  pip install -r requirements.txt")
     if args.template == "mcp-cursor":
         print("  # Copy mcp.json → ~/.cursor/mcp.json and reload Cursor")

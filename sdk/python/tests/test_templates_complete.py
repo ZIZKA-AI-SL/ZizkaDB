@@ -38,3 +38,14 @@ def test_template_is_complete(template, tmp_path, capsys):
         if module in __import__("sys").stdlib_module_names:
             continue
         assert PACKAGES.get(module, module.replace("_", "-")) in requirements, module
+
+
+@pytest.mark.parametrize("template", cli.TEMPLATES)
+def test_env_file_is_read_and_has_no_fake_key(template):
+    """The printed steps say to put the key in .env, so the agent must load it."""
+    src = cli.TEMPLATES_DIR / template
+    assert not re.search(r"^\w+_KEY=\S*(xxxx|\.\.\.)", (src / ".env.example").read_text(), re.M)
+    if (src / "agent.py").is_file():
+        code = (src / "agent.py").read_text()
+        assert "load_dotenv()" in code
+        assert code.index("load_dotenv()") < code.index("os.getenv(")

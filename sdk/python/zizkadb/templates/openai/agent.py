@@ -3,8 +3,11 @@
 import asyncio
 import os
 
+from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from zizkadb import ZizkaDB
+
+load_dotenv()  # .env next to this file
 
 AGENT = os.getenv("ZIZKADB_AGENT", "gpt-4o-agent")
 API_KEY = os.getenv("ZIZKADB_API_KEY")

@@ -25,6 +25,7 @@ SCRIPTS = {
 }
 # Third-party packages the templates import; stubbed so the test needs none.
 STUBBED = [
+    "dotenv",
     "openai",
     "anthropic",
     "crewai",

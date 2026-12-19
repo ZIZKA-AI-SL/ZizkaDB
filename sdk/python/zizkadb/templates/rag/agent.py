@@ -3,7 +3,10 @@
 import asyncio
 import os
 
+from dotenv import load_dotenv
 from zizkadb import ZizkaDB
+
+load_dotenv()  # .env next to this file
 
 AGENT = os.getenv("ZIZKADB_AGENT", "rag-agent")
 API_KEY = os.getenv("ZIZKADB_API_KEY")

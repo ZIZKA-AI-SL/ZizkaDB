@@ -24,7 +24,7 @@ Released packages: `zizkadb-sdk` 1.0.1 (PyPI and npm), server images `v1.0.1`. F
 - **Card numbers are labelled `[REDACTED:card]`** when `phone` is listed before `card`.
 - **`scripts/setup-local.sh` works next to a running Postgres or Redis.** It picks free ports for the data services and saves them as `POSTGRES_PORT`, `REDIS_PORT`, `QDRANT_PORT` and `QDRANT_GRPC_PORT`.
 - **Suggestions says "not configured" on a fresh clone** instead of failing with a 401: the sample AI keys in `.env.example` are gone, and older copies of them count as unset.
-- **`zizkadb init` templates are complete:** `openai` lists its dependency, `livekit` includes a runnable agent, and every template has the `.env.example` its instructions mention.
+- **`zizkadb init` templates are complete:** `openai` lists its dependency, `livekit` includes a runnable agent, and every template has the `.env.example` its instructions mention. The agents now load `.env`, which they ignored before, and the samples no longer contain a fake key.
 
 ## [1.0.0] - 2026-12-16
 

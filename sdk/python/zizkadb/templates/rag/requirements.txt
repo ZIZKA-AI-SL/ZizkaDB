@@ -1,1 +1,2 @@
 zizkadb-sdk>=0.3.0
+python-dotenv>=1.0
