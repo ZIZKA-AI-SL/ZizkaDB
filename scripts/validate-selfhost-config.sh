@@ -188,7 +188,7 @@ check_port() {
 
 check_port "API" "http://localhost:8000/health"
 check_port "Deep health" "http://localhost:8000/health/deep"
-check_port "Qdrant" "http://localhost:6333/"
+check_port "Qdrant" "http://localhost:${QDRANT_PORT:-6333}/"
 check_port "Dashboard" "http://127.0.0.1:3001/login"
 
 # Python SDK

@@ -138,9 +138,15 @@ def decrypt_api_key(encrypted: str) -> str:
         raise ValueError("Stored API key could not be decrypted")
 
 
+def platform_openai_key() -> str | None:
+    key = (os.getenv("OPENAI_API_KEY") or "").strip()
+    # "sk-..." is the sample value older .env.example files shipped with.
+    return None if key in ("", "sk-...") else key
+
+
 def _resolve_api_key(use_platform: bool, encrypted: str | None) -> str | None:
     if use_platform:
-        return os.getenv("OPENAI_API_KEY") or None
+        return platform_openai_key()
     if not encrypted:
         return None
     return decrypt_api_key(encrypted)
@@ -172,7 +178,7 @@ async def get_tenant_embedding_config(tenant_id: str) -> TenantEmbeddingConfig:
             provider=DEFAULT_PROVIDER,
             model=DEFAULT_MODEL,
             use_platform_key=True,
-            api_key=os.getenv("OPENAI_API_KEY"),
+            api_key=platform_openai_key(),
         )
 
     provider = row["embedding_provider"] or DEFAULT_PROVIDER
@@ -236,6 +242,6 @@ def embedding_config_for_response(config: TenantEmbeddingConfig) -> dict:
         "model": config.model,
         "use_platform_key": config.use_platform_key,
         "has_custom_api_key": not config.use_platform_key,
-        "platform_key_available": bool(os.getenv("OPENAI_API_KEY")),
+        "platform_key_available": bool(platform_openai_key()),
         "ready": bool(config.api_key) or config.provider == LOCAL_PROVIDER,
     }

@@ -17,7 +17,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zizkadb}
       POSTGRES_DB: ${POSTGRES_DB:-zizkadb}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
@@ -31,8 +31,8 @@ services:
     image: qdrant/qdrant:v1.13.5
     container_name: zizkadb_qdrant
     ports:
-      - "127.0.0.1:6333:6333"
-      - "127.0.0.1:6334:6334"
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+      - "127.0.0.1:${QDRANT_GRPC_PORT:-6334}:6334"
     volumes:
       - qdrant_data:/qdrant/storage
     environment:
@@ -42,7 +42,7 @@ services:
     image: redis:7-alpine
     container_name: zizkadb_redis
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
@@ -75,6 +75,15 @@ services:
       SELFHOST_ADMIN_TOKEN: ${SELFHOST_ADMIN_TOKEN:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
       DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:3001}
+      # Names without a value are read from the .env next to this file and stay unset in the container when they are not there.
+      REDACT_KEYS:
+      REDACT_PATTERNS:
+      EVENT_RETENTION_DAYS:
+      RETENTION_INTERVAL_SECONDS:
+      METRICS_TOKEN:
+      MAX_EVENT_BYTES:
+      MAX_REQUEST_BYTES:
+      CONTEXT_RECENCY_HALF_LIFE_DAYS:
     depends_on:
       postgres:
         condition: service_healthy
