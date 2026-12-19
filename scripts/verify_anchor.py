@@ -15,7 +15,7 @@ It checks three things for the newest anchor (or ``--anchor <id>``):
    intact, and the events after the stamped link follow from it.
 
 If all three pass, every event up to the stamped sequence number existed,
-unchanged, at the TSA's time. See docs/trusted-timestamps.md.
+unchanged, at the TSA's time. See docs/integrate/trusted-timestamps.md.
 """
 
 from __future__ import annotations
