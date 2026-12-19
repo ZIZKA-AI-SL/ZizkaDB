@@ -20,4 +20,6 @@ async with ZizkaDB(host="http://localhost:8000") as db:
         graph.add_node("retrieve", wrap_node(mw, "retrieve", retrieve))
 ```
 
+Without `db.track()`, give the middleware a `session_id` (or put `session_id` in the graph state): nodes are then linked within that session. With neither, each node starts its own chain.
+
 See `examples/golden-path/langgraph-rag-bot/` for the full RAG support-bot reference.

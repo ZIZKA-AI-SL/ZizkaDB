@@ -5,17 +5,28 @@ from __future__ import annotations
 from typing import Any, Callable, Awaitable
 
 from zizkadb import ZizkaDB
+from zizkadb.context import get_lineage_state
 
 STATE_LAST_EVENT_KEY = "zizkadb_last_event_id"
+_MAX_SESSIONS = 2_000  # remembered at once by one middleware
 
 
 class ZizkaDBLangGraphMiddleware:
-    """Attach to a LangGraph state dict key for cross-node lineage."""
+    """
+    Links each node's events to the node before it.
+
+    The parent comes from, in order: the ``zizkadb_last_event_id`` state key, an
+    active ``db.track()``, or the last node that finished in the same session.
+    LangGraph gives every node its own copy of the state without undeclared keys,
+    so the key alone does not survive between nodes. Runs without a session id
+    are not linked: events of different runs could get mixed.
+    """
 
     def __init__(self, db: ZizkaDB, agent: str, session_id: str | None = None) -> None:
         self.db = db
         self.agent = agent
         self.session_id = session_id
+        self._last_done: dict[str, str] = {}
 
     async def log_node(
         self,
@@ -26,7 +37,10 @@ class ZizkaDBLangGraphMiddleware:
         output_summary: dict[str, Any] | None = None,
         phase: str = "enter",
     ) -> None:
+        session_id = self.session_id or state.get("session_id")
         parent_id = state.get(STATE_LAST_EVENT_KEY)
+        if not parent_id and session_id and get_lineage_state() is None:
+            parent_id = self._last_done.get(session_id)
         event = "graph_node" if phase == "enter" else "graph_node_done"
         data: dict[str, Any] = {"node": node_name, "phase": phase}
         if input_summary:
@@ -38,9 +52,15 @@ class ZizkaDBLangGraphMiddleware:
             event=event,
             data=data,
             parent_id=parent_id,
-            session_id=self.session_id or state.get("session_id"),
+            session_id=session_id,
         )
         state[STATE_LAST_EVENT_KEY] = result.event_id
+        # Only finished nodes count, so parallel nodes fork from the same parent.
+        if phase != "enter" and session_id:
+            self._last_done.pop(session_id, None)
+            self._last_done[session_id] = result.event_id
+            if len(self._last_done) > _MAX_SESSIONS:
+                del self._last_done[next(iter(self._last_done))]
 
 
 def wrap_node(
