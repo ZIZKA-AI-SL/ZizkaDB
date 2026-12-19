@@ -15,7 +15,10 @@
 export type RedactPattern = 'email' | 'phone' | 'card' | 'iban' | 'ipv4'
 
 const PATTERNS: Record<RedactPattern, RegExp> = {
-  email: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+  // The "@" part is optional so each run of address characters is read once.
+  // Requiring it made long text without "@" take quadratic time; a match
+  // without it is left alone (see redactString).
+  email: /[A-Za-z0-9._%+-]+(@[A-Za-z0-9.-]+\.[A-Za-z]{2,})?/g,
   phone: /(?<![\w+])\+?\d[\d\s().-]{7,}\d(?!\w)/g,
   card: /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g,
   iban: /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}\b/g,
@@ -45,6 +48,14 @@ function luhnOk(digits: string): boolean {
   return total % 10 === 0
 }
 
+/** A card number also looks like a phone number, so check for cards first. */
+function cardBeforePhone(patterns: RedactPattern[]): RedactPattern[] {
+  if (!patterns.includes('card') || !patterns.includes('phone')) return patterns
+  const rest = patterns.filter((p) => p !== 'card')
+  const at = rest.indexOf('phone')
+  return [...rest.slice(0, at), 'card', ...rest.slice(at)]
+}
+
 export class Redactor {
   readonly enabled: boolean
   private readonly patterns: RedactPattern[]
@@ -55,7 +66,7 @@ export class Redactor {
     if (unknown.length) {
       throw new Error(`Unknown redact pattern(s): ${unknown.join(', ')}. Use: ${Object.keys(PATTERNS).join(', ')}`)
     }
-    this.patterns = patterns.map((p) => p.toLowerCase() as RedactPattern)
+    this.patterns = cardBeforePhone(patterns.map((p) => p.toLowerCase() as RedactPattern))
     const extra = keys.map((k) => k.trim().toLowerCase()).filter(Boolean)
     this.enabled = this.patterns.length > 0 || extra.length > 0
     this.keys = new Set(this.enabled ? [...SECRET_KEYS, ...extra] : [])
@@ -64,7 +75,8 @@ export class Redactor {
   private redactString(value: string, counter: { n: number }): string {
     let out = value
     for (const kind of this.patterns) {
-      out = out.replace(PATTERNS[kind], (match) => {
+      out = out.replace(PATTERNS[kind], (match, group) => {
+        if (kind === 'email' && !group) return match
         if (kind === 'card' && !luhnOk(match.replace(/\D/g, ''))) return match
         counter.n += 1
         return `[REDACTED:${kind}]`
