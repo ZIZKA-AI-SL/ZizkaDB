@@ -1,6 +1,6 @@
 # zizkadb-crewai
 
-**PyPI:** [zizkadb-crewai 0.1.5](https://pypi.org/project/zizkadb-crewai/0.1.5/) · requires `zizkadb-sdk>=0.5.0`
+**PyPI:** [zizkadb-crewai 0.1.6](https://pypi.org/project/zizkadb-crewai/0.1.6/) · requires `zizkadb-sdk>=1.0.1`
 
 Self-hosted, open-source **audit trail and causal debugging** for [CrewAI](https://crewai.com).
 
@@ -60,6 +60,23 @@ async with ZizkaDB(host="http://localhost:8000") as db:
 ```
 crew_kickoff → crew_task (Researcher) → crew_task (Writer) → crew_output
 ```
+
+### Automatic logging
+
+`ZizkaDBCrewAIListener` records each run without any `log_*` calls: kickoff, every task with
+its output, the final result, and failures (`crew_error`). It uses CrewAI's event bus.
+
+```python
+from zizkadb_crewai import ZizkaDBCrewAIListener
+
+async with ZizkaDB(host="http://localhost:8000") as db:
+    listener = ZizkaDBCrewAIListener(db, agent="research-crew")
+    await crew.kickoff_async()
+    listener.flush()  # wait until everything is stored, before db closes
+```
+
+The bus is shared by the whole process, so create one listener and run crews one after another.
+For crews that run at the same time, use one `ZizkaDBCrewLogger` per crew.
 
 ## Runnable example
 
