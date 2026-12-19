@@ -1,0 +1,8 @@
+{"test": "sequential single writes", "n": 2000, "p50_ms": 2.71, "p95_ms": 4.27, "p99_ms": 5.82}
+{"test": "concurrent writers on one agent chain", "writers": 20, "events": 2000, "seconds": 1.9, "events_per_s": 1054.1}
+{"test": "full chain verification", "events": 4003, "median_s": 0.038, "events_per_s": 105400, "batch_fill_events_per_s": 0}
+{"test": "full chain verification", "events": 10000, "median_s": 0.104, "events_per_s": 95858, "batch_fill_events_per_s": 0}
+{"test": "full chain verification", "events": 50000, "median_s": 0.645, "events_per_s": 77579, "batch_fill_events_per_s": 0}
+{"test": "full chain verification", "events": 100000, "median_s": 1.261, "events_per_s": 79331, "batch_fill_events_per_s": 0}
+{"test": "incremental verification from an anchor", "total_events": 101000, "new_events": 1000, "median_s": 0.028}
+{"test": "erase one person (GDPR Art. 17)", "chain_events": 101000, "erased": 990, "erase_s": 1.625, "verify_after_s": 1.243, "intact_after": true, "tombstones": 990, "receipts": 1}
