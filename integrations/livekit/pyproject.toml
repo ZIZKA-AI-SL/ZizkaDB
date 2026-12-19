@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zizkadb-livekit"
-version = "0.2.3"
+version = "0.2.4"
 description = "LiveKit Agents observer for ZizkaDB — one session per call, transcript from LiveKit (no audio stored)"
 readme = "README.md"
 license = "AGPL-3.0-or-later"

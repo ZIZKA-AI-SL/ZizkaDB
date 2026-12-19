@@ -45,6 +45,8 @@ from ._report import (
     chat_items,
     event_allowed,
     event_key,
+    executed_tool_items,
+    item_keys,
     item_role,
     item_text,
     normalize_report,
@@ -376,6 +378,14 @@ class ZizkaDBLiveKitObserver:
             if key in self._seen_event_keys:
                 return
             self._seen_event_keys.add(key)
+        tool_items = executed_tool_items(payload)
+        if tool_items:
+            for item in tool_items:
+                row = self._chat_item_row(item)
+                if row is not None:
+                    row["metadata"]["realtime"] = True
+                    self.enqueue(**row)
+            return
         self.enqueue(
             event=zizka_event,
             data=summarize_event_data(zizka_event, payload, level=self.level),
@@ -661,8 +671,13 @@ class ZizkaDBLiveKitObserver:
         return results
 
     async def _log_chat_item(self, item: dict[str, Any]) -> LogResult | None:
-        item_id = item.get("id")
-        if item_id and item_id in self._seen_item_ids:
+        row = self._chat_item_row(item)
+        return None if row is None else await self._log(parent_id=_CHAIN, **row)
+
+    def _chat_item_row(self, item: dict[str, Any]) -> dict[str, Any] | None:
+        """Event to log for a chat item; None when skipped or already logged."""
+        keys = item_keys(item)
+        if keys & self._seen_item_ids:
             return None
         event_type = zizka_event_for_item(item)
         if event_type is None or not event_allowed(event_type, self.level):
@@ -673,15 +688,10 @@ class ZizkaDBLiveKitObserver:
         ).strip():
             return None
         metadata: dict[str, Any] = {"source": "livekit"}
-        if item_id:
-            metadata["livekit_item_id"] = item_id
-            self._seen_item_ids.add(item_id)
-        return await self._log(
-            event=event_type,
-            data=data,
-            parent_id=_CHAIN,
-            metadata=metadata,
-        )
+        if item.get("id"):
+            metadata["livekit_item_id"] = item["id"]
+        self._seen_item_ids |= keys
+        return {"event": event_type, "data": data, "metadata": metadata}
 
     async def _log_backend_event(self, ev: dict[str, Any]) -> LogResult | None:
         event_type = zizka_event_for_report_event(ev)
@@ -692,6 +702,10 @@ class ZizkaDBLiveKitObserver:
             if key in self._seen_event_keys:
                 return None
             self._seen_event_keys.add(key)
+        tool_items = executed_tool_items(ev)
+        if tool_items:
+            logged = [await self._log_chat_item(item) for item in tool_items]
+            return next((r for r in reversed(logged) if r is not None), None)
         return await self._log(
             event=event_type,
             data=summarize_event_data(event_type, ev, level=self.level),

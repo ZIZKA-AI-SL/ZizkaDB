@@ -146,3 +146,39 @@ class TestIngestReport:
         observer = ZizkaDBLiveKitObserver(db, agent="voice", session_id="call_r1")
         await observer.ingest_session_report(ctx)
         ctx.make_session_report.assert_called_once()
+
+
+class TestToolCallsAreRecordedOnce:
+    """One executed tool arrives as a live event and as two items in the report."""
+
+    CALL = {"id": "item-1", "type": "function_call", "call_id": "c1", "name": "lookup_order",
+            "arguments": '{"id": 1}', "created_at": 1.2}
+    OUTPUT = {"id": "item-2", "type": "function_call_output", "call_id": "c1", "name": "lookup_order",
+              "output": "delayed", "is_error": False, "created_at": 1.4}
+    EVENT = {"type": "function_tools_executed", "created_at": 1.5,
+             "function_calls": [CALL], "function_call_outputs": [OUTPUT]}
+
+    def _report(self, output_id: str = "item-2") -> dict:
+        items = [self.CALL, {**self.OUTPUT, "id": output_id}]
+        return {"room": "r", "chat_history": {"items": items}, "events": [self.EVENT]}
+
+    @staticmethod
+    def _tools(db) -> list[tuple[str, dict]]:
+        logged = [(c.kwargs["event"], c.kwargs["data"]) for c in db.log.call_args_list]
+        return [(event, data) for event, data in logged if event.startswith("tool_")]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("live", [True, False])
+    @pytest.mark.parametrize("output_id", ["item-2", "another-id"])  # matched by call_id too
+    async def test_call_then_result_with_output(self, live, output_id):
+        db = _make_db([f"e{i}" for i in range(20)])
+        observer = ZizkaDBLiveKitObserver(db, agent="voice", session_id="call_x")
+        if live:
+            observer._make_event_handler("function_tools_executed")(dict(self.EVENT))
+        await observer.ingest_report(self._report(output_id))
+
+        tools = self._tools(db)
+        assert [event for event, _ in tools] == ["tool_call", "tool_result"]
+        assert all(data["tool"] == "lookup_order" and data["call_id"] == "c1" for _, data in tools)
+        assert tools[1][1]["output"] == "delayed"
+        await observer.aclose()
