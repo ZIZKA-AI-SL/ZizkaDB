@@ -374,3 +374,55 @@ class TestToolNameOnFollowUps:
         data = handler.db.log.call_args.kwargs["data"]
         assert data["output"] == "out"
         assert "tool" not in data
+
+
+# ── What current LangChain really passes ───────────────────────────────────
+
+class TestCurrentLangChainShapes:
+    """LangChain 1.x passes ``serialized=None`` and any input or output type."""
+
+    @pytest.mark.asyncio
+    async def test_start_handlers_accept_no_serialized(self):
+        handler = _make_handler()
+        run = {"run_id": uuid4(), "name": "Runner"}
+        await handler.on_chain_start(None, "plain text", **run)
+        assert handler.db.log.call_args.kwargs["data"]["chain"] == "Runner"
+        await handler.on_chat_model_start(None, [[]], **run)
+        assert handler.db.log.call_args.kwargs["data"]["model"] == "Runner"
+        await handler.on_retriever_start(None, "q", **run)
+        assert handler.db.log.call_args.kwargs["data"]["retriever"] == "Runner"
+        await handler.on_chain_start(None, {}, run_id=uuid4())
+        assert handler.db.log.call_args.kwargs["data"]["chain"] == "chain"
+        await handler.on_chain_start({"id": []}, {}, run_id=uuid4())
+        assert handler.db.log.call_args.kwargs["data"]["chain"] == "chain"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("value", [["a"], "text", None, object()])
+    async def test_inputs_and_outputs_need_not_be_dicts(self, value):
+        handler = _make_handler()
+        await handler.on_chain_start({"name": "C"}, value, run_id=uuid4())
+        assert handler.db.log.call_args.kwargs["data"]["input_keys"] == []
+        await handler.on_chain_end(value, run_id=uuid4())
+        assert handler.db.log.call_args.kwargs["data"]["output_keys"] == []
+
+    @pytest.mark.asyncio
+    async def test_prompt_model_parser_chain_has_one_root(self, caplog):
+        from langchain_core.language_models import FakeListChatModel
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+
+        logged = []
+
+        async def log(**kwargs):
+            logged.append(kwargs)
+            return MagicMock(event_id=f"evt-{len(logged)}")
+
+        db = MagicMock()
+        db.log = log
+        chain = ChatPromptTemplate.from_template("hi {x}") | FakeListChatModel(responses=["yo"]) | StrOutputParser()
+        out = await chain.ainvoke({"x": "bob"}, config={"callbacks": [_make_handler(db=db)]})
+
+        assert out == "yo"
+        assert "Error in" not in caplog.text
+        assert [e["event"] for e in logged if e["parent_id"] is None] == ["chain_start"]
+        assert {"llm_start", "llm_end", "chain_end"} <= {e["event"] for e in logged}

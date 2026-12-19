@@ -14,6 +14,21 @@ from zizkadb.models import LogResult
 _RUN_PARENT_MAX = 2_000  # prevent unbounded growth across long sessions
 
 
+def _name(serialized: dict[str, Any] | None, kwargs: dict[str, Any], default: str) -> str:
+    """Component name. Current LangChain sends ``serialized=None`` and ``name=...``."""
+    serialized = serialized or {}
+    return (
+        serialized.get("name")
+        or kwargs.get("name")
+        or (serialized.get("id") or [default])[-1]
+    )
+
+
+def _keys(value: Any) -> list[str]:
+    """Keys of a chain's input or output, which can be any type, not only a dict."""
+    return [str(k) for k in value] if isinstance(value, dict) else []
+
+
 class ZizkaDBCallbackHandler(AsyncCallbackHandler):
     """
     Log LangChain LLM and tool steps to ZizkaDB with parent_id lineage.
@@ -41,7 +56,7 @@ class ZizkaDBCallbackHandler(AsyncCallbackHandler):
 
     async def on_chat_model_start(
         self,
-        serialized: dict[str, Any],
+        serialized: dict[str, Any] | None,
         messages: list[list[Any]],
         *,
         run_id: UUID,
@@ -56,7 +71,7 @@ class ZizkaDBCallbackHandler(AsyncCallbackHandler):
                 flat.append({"role": role, "content": str(content)[:2000]})
         result = await self._log(
             event="llm_start",
-            data={"messages": flat, "model": serialized.get("name", "chat")},
+            data={"messages": flat, "model": _name(serialized, kwargs, "chat")},
             run_id=run_id,
             parent_run_id=parent_run_id,
         )
@@ -108,17 +123,16 @@ class ZizkaDBCallbackHandler(AsyncCallbackHandler):
 
     async def on_chain_start(
         self,
-        serialized: dict[str, Any],
-        inputs: dict[str, Any],
+        serialized: dict[str, Any] | None,
+        inputs: Any,
         *,
         run_id: UUID,
         parent_run_id: UUID | None = None,
         **kwargs: Any,
     ) -> None:
-        chain_name = serialized.get("name") or serialized.get("id", ["chain"])[-1]
         result = await self._log(
             event="chain_start",
-            data={"chain": chain_name, "input_keys": list(inputs.keys())},
+            data={"chain": _name(serialized, kwargs, "chain"), "input_keys": _keys(inputs)},
             run_id=run_id,
             parent_run_id=parent_run_id,
         )
@@ -127,7 +141,7 @@ class ZizkaDBCallbackHandler(AsyncCallbackHandler):
 
     async def on_chain_end(
         self,
-        outputs: dict[str, Any],
+        outputs: Any,
         *,
         run_id: UUID,
         parent_run_id: UUID | None = None,
@@ -135,7 +149,7 @@ class ZizkaDBCallbackHandler(AsyncCallbackHandler):
     ) -> None:
         result = await self._log(
             event="chain_end",
-            data={"output_keys": list(outputs.keys())},
+            data={"output_keys": _keys(outputs)},
             run_id=run_id,
             parent_run_id=parent_run_id,
         )
@@ -163,7 +177,7 @@ class ZizkaDBCallbackHandler(AsyncCallbackHandler):
 
     async def on_retriever_start(
         self,
-        serialized: dict[str, Any],
+        serialized: dict[str, Any] | None,
         query: str,
         *,
         run_id: UUID,
@@ -174,7 +188,7 @@ class ZizkaDBCallbackHandler(AsyncCallbackHandler):
             event="retrieval",
             data={
                 "query": query[:2000],
-                "retriever": serialized.get("name", "retriever"),
+                "retriever": _name(serialized, kwargs, "retriever"),
             },
             run_id=run_id,
             parent_run_id=parent_run_id,
@@ -215,14 +229,14 @@ class ZizkaDBCallbackHandler(AsyncCallbackHandler):
 
     async def on_tool_start(
         self,
-        serialized: dict[str, Any],
+        serialized: dict[str, Any] | None,
         input_str: str,
         *,
         run_id: UUID,
         parent_run_id: UUID | None = None,
         **kwargs: Any,
     ) -> None:
-        tool = (serialized or {}).get("name") or kwargs.get("name") or "tool"
+        tool = _name(serialized, kwargs, "tool")
         if len(self._run_tools) >= _RUN_PARENT_MAX:
             self._run_tools.clear()
         self._run_tools[run_id] = tool
