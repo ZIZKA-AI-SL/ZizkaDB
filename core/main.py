@@ -30,6 +30,7 @@ from api.compliance import router as compliance_router
 from api.controls import router as controls_router
 from middleware.body_limit import BodyLimitMiddleware
 from middleware.request_id import RequestIdMiddleware
+from middleware.url_check import UrlCheckMiddleware
 from services.runtime_env import env_name, is_dev_mode
 
 logging.basicConfig(level=logging.INFO)
@@ -253,6 +254,7 @@ _cors_allowed_origins = [
     if origin.strip()
 ]
 
+app.add_middleware(UrlCheckMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_allowed_origins or ["*"],

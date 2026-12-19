@@ -23,6 +23,7 @@ Released packages: `zizkadb-sdk` 1.0.1 (PyPI and npm), server images `v1.0.1`. F
 - **Network failures raise `ZizkaDBError`** in both SDKs: server down, dropped connection, timeout. The original error is the cause (`__cause__` in Python, `cause` in TypeScript). Code that caught `httpx` errors or `TypeError` from SDK calls should catch `ZizkaDBError`.
 - **Phone and card redaction leave UUIDs alone.** Digit groups inside event, run and tool-call ids were replaced with `[REDACTED:phone]`.
 - **Card numbers are labelled `[REDACTED:card]`** when `phone` is listed before `card`.
+- **A NUL character (`%00`) in a URL is a 400** instead of a 500 or, on `GET /v1/events/export`, a dropped connection.
 - **`scripts/setup-local.sh` works next to a running Postgres or Redis.** It picks free ports for the data services and saves them as `POSTGRES_PORT`, `REDIS_PORT`, `QDRANT_PORT` and `QDRANT_GRPC_PORT`.
 - **Suggestions says "not configured" on a fresh clone** instead of failing with a 401: the sample AI keys in `.env.example` are gone, and older copies of them count as unset.
 - **`zizkadb init` templates are complete:** `openai` lists its dependency, `livekit` includes a runnable agent, and every template has the `.env.example` its instructions mention. The agents now load `.env`, which they ignored before, and the samples no longer contain a fake key.
@@ -665,7 +666,8 @@ Production-hardening sprint merged to `main` (via stacked PRs #125–#139), incl
 
 See [GitHub releases](https://github.com/ZIZKA-AI-SL/ZizkaDB/releases) for tagged artifacts.
 
-[Unreleased]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.9.1...v1.0.0
 [0.9.1]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.8.0...v0.9.0
