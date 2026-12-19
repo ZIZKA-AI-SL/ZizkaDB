@@ -11,9 +11,9 @@ Standalone adapter packages: **`zizkadb-langchain`**, **`zizkadb-crewai`**, **`z
 | Package | Directory | Class | PyPI (current) |
 |---|---|---|---|
 | `zizkadb-langchain` | `integrations/langchain/` | `ZizkaDBCallbackHandler` | `0.1.5` |
-| `zizkadb-crewai` | `integrations/crewai/` | `ZizkaDBCrewLogger` | `0.1.5` |
-| `zizkadb-livekit` | `integrations/livekit/` | `ZizkaDBLiveKitObserver` | `0.2.3` |
-| `zizkadb-langgraph` | `integrations/langgraph/` | `ZizkaDBLangGraphMiddleware` | `0.1.2` |
+| `zizkadb-crewai` | `integrations/crewai/` | `ZizkaDBCrewLogger`, `ZizkaDBCrewAIListener` | `0.1.6` |
+| `zizkadb-livekit` | `integrations/livekit/` | `ZizkaDBLiveKitObserver` | `0.2.4` |
+| `zizkadb-langgraph` | `integrations/langgraph/` | `ZizkaDBLangGraphMiddleware` | `0.1.3` |
 | `zizkadb-openclaw` (npm) / `@zizka-ai/zizkadb` (ClawHub) | `integrations/openclaw/` | OpenClaw plugin `zizkadb` | `0.1.2` |
 
 Install for users:
