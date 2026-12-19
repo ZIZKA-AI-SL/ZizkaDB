@@ -6,6 +6,25 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-20
+
+Released packages: `zizkadb-sdk` 1.0.1 (PyPI and npm), server images `v1.0.1`. Fixes found while testing the 1.0.0 release ([#486](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/486)).
+
+**Before upgrading a `infra/docker-compose.yml` install:** settings in `infra/.env` that were silently ignored now take effect. If `EVENT_RETENTION_DAYS` is set there, events older than that **are deleted** within the hour, as documented. Remove the line first if you want to keep them.
+
+### Fixed
+
+- **Documented settings reach the containers.** `infra/docker-compose.yml` did not pass on `REDACT_KEYS`, `REDACT_PATTERNS`, `EVENT_RETENTION_DAYS`, `RETENTION_INTERVAL_SECONDS`, `METRICS_TOKEN`, `MAX_EVENT_BYTES`, `MAX_REQUEST_BYTES`, `CONTEXT_RECENCY_HALF_LIFE_DAYS`, `EMBEDDINGS_PROVIDER`, `LOCAL_EMBEDDINGS_*`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_VERSION`, `EMAIL_SMTP_TIMEOUT` or `OTP_RATE_LIMIT_STORAGE`, so personal data that `REDACT_PATTERNS` should have removed was stored. Events already stored are not changed. The single-container image was not affected.
+- **Email redaction no longer stalls on long text.** The `email` pattern took quadratic time on text without spaces (about 6 seconds for 100 KB) in the server and in both SDKs. It now takes linear time and matches exactly the same addresses.
+- **LangChain 1.x runs form one causal chain.** Agents and `prompt | llm | parser` chains raised callback errors and split into unconnected events.
+- **One Python client works from several event loops.** LangChain and CrewAI run some callbacks in another thread's event loop, where logging failed with "bound to a different event loop".
+- **`zizkadb why <event_id>` prints the chain** instead of `CausalChain(length=1)`.
+- **Network failures raise `ZizkaDBError`** in both SDKs: server down, dropped connection, timeout. The original error is the cause (`__cause__` in Python, `cause` in TypeScript). Code that caught `httpx` errors or `TypeError` from SDK calls should catch `ZizkaDBError`.
+- **Card numbers are labelled `[REDACTED:card]`** when `phone` is listed before `card`.
+- **`scripts/setup-local.sh` works next to a running Postgres or Redis.** It picks free ports for the data services and saves them as `POSTGRES_PORT`, `REDIS_PORT`, `QDRANT_PORT` and `QDRANT_GRPC_PORT`.
+- **Suggestions says "not configured" on a fresh clone** instead of failing with a 401: the sample AI keys in `.env.example` are gone, and older copies of them count as unset.
+- **`zizkadb init` templates are complete:** `openai` lists its dependency, `livekit` includes a runnable agent, and every template has the `.env.example` its instructions mention.
+
 ## [1.0.0] - 2026-12-16
 
 Released packages: `zizkadb-sdk` 1.0.0 (PyPI and npm), server images `v1.0.0`. `zizkadb-mcp` keeps its own version numbers (0.2.1, MCP Registry listing 0.2.2). No breaking changes from 0.9.1: upgrade by installing the new packages.
