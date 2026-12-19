@@ -19,6 +19,7 @@ Released packages: `zizkadb-sdk` 1.0.1 (PyPI and npm), server images `v1.0.1`. F
 - **LangChain 1.x runs form one causal chain.** Agents and `prompt | llm | parser` chains raised callback errors and split into unconnected events.
 - **One Python client works from several event loops.** LangChain and CrewAI run some callbacks in another thread's event loop, where logging failed with "bound to a different event loop".
 - **`zizkadb why <event_id>` prints the chain** instead of `CausalChain(length=1)`.
+- **The CrewAI template and example run on current CrewAI**, which no longer accepts LangChain's `ChatOpenAI`. They use CrewAI's own `LLM` class.
 - **Network failures raise `ZizkaDBError`** in both SDKs: server down, dropped connection, timeout. The original error is the cause (`__cause__` in Python, `cause` in TypeScript). Code that caught `httpx` errors or `TypeError` from SDK calls should catch `ZizkaDBError`.
 - **Phone and card redaction leave UUIDs alone.** Digit groups inside event, run and tool-call ids were replaced with `[REDACTED:phone]`.
 - **Card numbers are labelled `[REDACTED:card]`** when `phone` is listed before `card`.

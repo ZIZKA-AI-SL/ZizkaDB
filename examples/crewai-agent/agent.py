@@ -12,8 +12,7 @@ not a flat log.
 import asyncio
 import os
 
-from crewai import Agent, Crew, Task
-from langchain_openai import ChatOpenAI
+from crewai import LLM, Agent, Crew, Task
 
 from zizkadb import ZizkaDB
 from zizkadb_crewai import ZizkaDBCrewLogger
@@ -26,7 +25,7 @@ GOAL = "Explain why AI agents need causal event logging."
 
 def build_crew() -> Crew:
     """A minimal Researcher → Writer crew (2 agents, 2 tasks)."""
-    llm = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"))
+    llm = LLM(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"))
 
     researcher = Agent(
         role="Researcher",
