@@ -1,0 +1,13 @@
+{"attack": "edit content", "anchored": false, "trials": 200, "detected": 200, "problems": {"checksum_mismatch": 200}, "flagged_in_summary": {}, "verify_ms_median": 30.4}
+{"attack": "edit content, recompute checksum", "anchored": false, "trials": 200, "detected": 200, "problems": {"chain_break": 200}, "flagged_in_summary": {}, "verify_ms_median": 57.0}
+{"attack": "edit content, recompute checksum and own link", "anchored": false, "trials": 200, "detected": 200, "problems": {"chain_break": 200}, "flagged_in_summary": {}, "verify_ms_median": 24.2}
+{"attack": "delete an event in the middle", "anchored": false, "trials": 200, "detected": 200, "problems": {"chain_break": 200}, "flagged_in_summary": {}, "verify_ms_median": 25.7}
+{"attack": "swap two adjacent events", "anchored": false, "trials": 200, "detected": 200, "problems": {"checksum_mismatch": 400, "chain_break": 600}, "flagged_in_summary": {}, "verify_ms_median": 26.7}
+{"attack": "delete an event, forge a tombstone", "anchored": false, "trials": 200, "detected": 0, "problems": {}, "flagged_in_summary": {"unsealed_tombstones": 200}, "verify_ms_median": 29.0}
+{"attack": "delete the newest event, head left", "anchored": false, "trials": 200, "detected": 200, "problems": {"head_mismatch": 200}, "flagged_in_summary": {}, "verify_ms_median": 39.5}
+{"attack": "delete the newest event, roll back head", "anchored": false, "trials": 200, "detected": 0, "problems": {}, "flagged_in_summary": {}, "verify_ms_median": 34.5}
+{"attack": "delete the newest event, roll back head (anchored)", "anchored": true, "trials": 200, "detected": 200, "problems": {"anchor_mismatch": 200}, "flagged_in_summary": {}, "verify_ms_median": 4.7}
+{"attack": "append a fabricated event with valid links", "anchored": false, "trials": 200, "detected": 0, "problems": {}, "flagged_in_summary": {}, "verify_ms_median": 48.6}
+{"attack": "delete an event, recompute later links and head", "anchored": false, "trials": 200, "detected": 0, "problems": {}, "flagged_in_summary": {}, "verify_ms_median": 27.7}
+{"attack": "delete an event, recompute later links and head (anchored)", "anchored": true, "trials": 200, "detected": 200, "problems": {"anchor_mismatch": 200}, "flagged_in_summary": {}, "verify_ms_median": 3.7}
+{"attack": "lawful erasure through the API (control)", "trials": 200, "reported_intact": 200}
