@@ -1,1 +1,2 @@
 zizkadb-sdk>=0.3.0
+openai>=1.40.0

@@ -45,3 +45,30 @@ async def test_run_support_order_delay_demo(monkeypatch):
     assert event_id == "e3"
     assert mock_db.log.call_count == 3
     mock_db.why.assert_awaited_once_with("e3")
+
+
+def test_why_prints_the_chain(monkeypatch, capsys):
+    from datetime import datetime, timezone
+
+    from zizkadb.models import CausalChain, Event
+
+    def event(i: int, name: str, parent: str | None) -> Event:
+        return Event(
+            event_id=f"e{i}", agent="bot", event=name, data={"step": i},
+            timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc), sequence_no=i,
+            parent_id=parent, session_id=None,
+        )
+
+    db = AsyncMock()
+    db.why = AsyncMock(
+        return_value=CausalChain("e2", 2, [event(1, "user_message", None), event(2, "tool_call", "e1")])
+    )
+    db.__aenter__ = AsyncMock(return_value=db)
+    db.__aexit__ = AsyncMock(return_value=None)
+    monkeypatch.setattr(cli, "_client_from_env", lambda: db)
+
+    cli.cmd_why(argparse.Namespace(event_id="e2", depth=50))
+
+    out = capsys.readouterr().out
+    assert "user_message" in out and "tool_call" in out
+    assert "CausalChain(" not in out

@@ -48,7 +48,7 @@ def cmd_init(args: argparse.Namespace) -> None:
     if args.template == "mcp-cursor":
         print("  # Copy mcp.json → ~/.cursor/mcp.json and reload Cursor")
     else:
-        print("  python agent.py")
+        print("  python agent.py" + (" dev" if args.template == "livekit" else ""))
         print("  # Stack not running? curl -fsSL …/quickstart-remote.sh | bash")
         print("  # Then: zizkadb demo")
 
@@ -83,7 +83,7 @@ def _print_json(data: object) -> None:
 def cmd_why(args: argparse.Namespace) -> None:
     async def run() -> None:
         async with _client_from_env() as db:
-            _print_json(await db.why(args.event_id, depth=args.depth))
+            (await db.why(args.event_id, depth=args.depth)).print()
 
     asyncio.run(run())
 

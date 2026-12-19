@@ -1,8 +1,14 @@
 # LiveKit voice agent template
 
-See [examples/livekit-agent](../../../examples/livekit-agent/) and [CONNECT.md](../../../../CONNECT.md#livekit-agents-voice).
+A voice agent whose calls are recorded in ZizkaDB: transcript, tool calls and results.
 
 ```bash
-pip install zizkadb-livekit livekit-agents
-# Attach ZizkaDBLiveKitObserver before session.start()
+cp .env.example .env    # LiveKit project and OpenAI key
+pip install -r requirements.txt
+python agent.py dev
 ```
+
+Talk to it from the [LiveKit playground](https://agents-playground.livekit.io), then open
+http://localhost:3001/dashboard/activity?agent=support-voice and choose **Sessions**.
+
+A version with its own browser page: [examples/livekit-agent](https://github.com/ZIZKA-AI-SL/ZizkaDB/tree/main/examples/livekit-agent).
