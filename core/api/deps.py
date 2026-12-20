@@ -1,8 +1,9 @@
 import os
 from fastapi import Depends, Security
-from services.exceptions import forbidden, unauthorized
+from services.exceptions import forbidden, not_found, unauthorized
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from services.auth import verify_api_key, decode_access_token
+from services.entitlements import is_self_hosted_deployment
 from services.runtime_env import is_dev_mode
 
 bearer = HTTPBearer()
@@ -94,6 +95,16 @@ async def assert_agent_allowed(tenant: dict, agent_id: str) -> None:
     tenant["agent_id"] = bound
     if bound != agent_id:
         _raise_agent_mismatch()
+
+
+async def website_only() -> None:
+    """Router dependency for the public website's forms (community board, demo
+    requests, newsletter). They take anonymous writes and uploads, and a
+    self-hosted instance has no website: there they do not exist. Local
+    development keeps them, so the website can be worked on.
+    """
+    if is_self_hosted_deployment() and not is_dev_mode():
+        raise not_found("Not found")
 
 
 def dev_keys_enabled() -> bool:

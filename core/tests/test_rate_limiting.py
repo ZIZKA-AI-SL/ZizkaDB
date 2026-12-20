@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 from main import app
-from api.auth import otp_limiter, verify_otp_limiter, _otp_storage, _OTP_RATE_MAX, _OTP_RATE_WINDOW_SEC, _VERIFY_OTP_RATE_MAX
+from api.auth import otp_ip_limiter, otp_limiter, verify_otp_limiter, _otp_storage, _OTP_RATE_MAX, _OTP_RATE_WINDOW_SEC, _VERIFY_OTP_RATE_MAX
 from api.agents import (
     suggestions_rate_limiter,
     suggestions_rate_fallback,
@@ -48,6 +48,7 @@ class TestOTPRateLimiting:
         # Unit tests use in-memory storage (no live Redis).
         otp_limiter.storage = InMemoryStorage()
         asyncio.run(otp_limiter.storage.clear())
+        otp_ip_limiter.storage = InMemoryStorage()
 
     @patch("api.auth.email_exists", new_callable=AsyncMock)
     @patch("api.auth.request_otp", new_callable=AsyncMock)
@@ -251,6 +252,7 @@ class TestOtpRateLimitFailClosed:
     def setup_method(self):
         otp_limiter.storage = InMemoryStorage()
         asyncio.run(otp_limiter.storage.clear())
+        otp_ip_limiter.storage = InMemoryStorage()
 
     @patch("api.auth.email_exists", new_callable=AsyncMock)
     @patch("api.auth.request_otp", new_callable=AsyncMock)

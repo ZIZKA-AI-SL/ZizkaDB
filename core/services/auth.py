@@ -69,7 +69,8 @@ async def verify_api_key(raw_key: str) -> dict | None:
     row = await pool.fetchrow(
         """
         SELECT ak.tenant_id, ak.key_id, ak.agent_id, ak.revoked, ak.scope, ak.key_prefix,
-               (ak.expires_at IS NOT NULL AND ak.expires_at <= NOW()) AS expired
+               (ak.expires_at IS NOT NULL AND ak.expires_at <= NOW()) AS expired,
+               (ak.last_used IS NULL OR ak.last_used < NOW() - INTERVAL '1 minute') AS stale
         FROM api_keys ak
         WHERE ak.key_hash = $1
         """,
@@ -79,11 +80,13 @@ async def verify_api_key(raw_key: str) -> dict | None:
     if not row or row["revoked"] or row["expired"]:
         return None
 
-    # Update last_used async (fire and forget)
-    await pool.execute(
-        "UPDATE api_keys SET last_used = NOW() WHERE key_hash = $1",
-        key_hash,
-    )
+    # Once a minute is enough for "last used". Writing it on every request made
+    # all requests of one key queue on the same row lock.
+    if row["stale"]:
+        await pool.execute(
+            "UPDATE api_keys SET last_used = NOW() WHERE key_hash = $1",
+            key_hash,
+        )
 
     return {
         "tenant_id": str(row["tenant_id"]),
