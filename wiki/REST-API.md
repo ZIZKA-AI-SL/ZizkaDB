@@ -82,7 +82,7 @@ Event counts per time bucket and event type for the agent's event timeline; ever
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/v1/auth/request-otp` | Send OTP — body `{email, intent:"login"|"signup"}`. Login returns **404** if email unknown; signup returns **409** if already registered. |
+| POST | `/v1/auth/request-otp` | Send OTP — body `{email, intent:"login"|"signup"}`. Login returns **404** if email unknown; signup returns **409** if already registered, and **403** on a self-hosted instance. At most 10 codes per email and 30 per client in 15 minutes (**429**). |
 | POST | `/v1/auth/verify-otp` | Get JWT — body `{email, otp, intent:"login"|"signup", gdpr_consent?, marketing_consent?}`. Login only works for existing users; signup requires `gdpr_consent:true` for new accounts. |
 | POST | `/v1/auth/api-keys` | Tenant-wide key (dashboard JWT only) |
 | GET | `/v1/auth/api-keys` | List all keys |

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +12,7 @@ import os
 
 from db.connection import init_db, close_db, get_pool, check_postgres, check_redis, check_qdrant
 from api.auth import _ensure_dev_tenant
+from api.deps import website_only
 from api.events import router as events_router
 from api.sessions import router as sessions_router
 from api.agents import router as agents_router
@@ -278,9 +279,9 @@ app.include_router(settings_router,  prefix="/v1/settings",  tags=["settings"])
 app.include_router(account_router,   prefix="/v1/account",   tags=["account"])
 app.include_router(compliance_router, prefix="/v1/compliance", tags=["compliance"])
 app.include_router(controls_router,  prefix="/v1/compliance", tags=["controls"])
-app.include_router(demo_requests_router, prefix="/v1/demo-requests", tags=["demo"])
-app.include_router(community_router, prefix="/v1/community", tags=["community"])
-app.include_router(marketing_subscriptions_router, prefix="/v1/marketing-subscriptions", tags=["marketing"])
+app.include_router(demo_requests_router, prefix="/v1/demo-requests", tags=["demo"], dependencies=[Depends(website_only)])
+app.include_router(community_router, prefix="/v1/community", tags=["community"], dependencies=[Depends(website_only)])
+app.include_router(marketing_subscriptions_router, prefix="/v1/marketing-subscriptions", tags=["marketing"], dependencies=[Depends(website_only)])
 app.include_router(metrics_router)
 
 

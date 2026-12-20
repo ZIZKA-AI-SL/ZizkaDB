@@ -43,6 +43,10 @@ log = logging.getLogger(__name__)
 # Per-email OTP request limits (shared via Redis in production — see _otp_storage)
 _OTP_RATE_WINDOW_SEC = 15 * 60   # 15 minutes
 _OTP_RATE_MAX = 10               # max requests per email per window
+# Codes one client may request across all addresses per window. Without it one
+# sender could mail codes to any number of people, or probe which emails have
+# an account. High enough for an office behind one address.
+_OTP_IP_RATE_MAX = 30
 _VERIFY_OTP_RATE_MAX = 20        # max verify attempts per email/IP per window
 
 
@@ -76,6 +80,14 @@ otp_limiter = RateLimiter(
     storage=_otp_storage(),
     strategy=SlidingWindowStrategy(),
     detail="Too many code requests. Wait 15 minutes and try again."
+)
+
+otp_ip_limiter = RateLimiter(
+    limit=_OTP_IP_RATE_MAX,
+    window_sec=_OTP_RATE_WINDOW_SEC,
+    storage=_otp_storage(),
+    strategy=SlidingWindowStrategy(),
+    detail="Too many code requests. Wait 15 minutes and try again.",
 )
 
 verify_otp_limiter = RateLimiter(
@@ -112,10 +124,18 @@ class CreateAPIKeyBody(BaseModel):
     expires_in_days: int | None = Field(default=None, ge=1, le=3650)
 
 
+def _refuse_selfhost_signup(intent: str) -> None:
+    """A self-hosted instance belongs to its owner: strangers cannot sign up."""
+    if intent == "signup" and is_self_hosted_deployment() and not is_dev_mode():
+        raise forbidden("This ZizkaDB instance does not accept sign-ups.")
+
+
 @router.post("/request-otp")
-async def request_otp_route(body: RequestOTPBody):
+async def request_otp_route(body: RequestOTPBody, request: Request):
+    _refuse_selfhost_signup(body.intent)
     email = body.email.lower().strip()
     try:
+        await otp_ip_limiter.check(f"request-ip:{client_ip(request)}")
         await otp_limiter.check(email)
     except HTTPException:
         raise
@@ -146,6 +166,7 @@ async def request_otp_route(body: RequestOTPBody):
 
 @router.post("/verify-otp")
 async def verify_otp_route(body: VerifyOTPBody, response: Response, request: Request):
+    _refuse_selfhost_signup(body.intent)
     email = body.email.lower().strip()
     ip = client_ip(request)
     try:
