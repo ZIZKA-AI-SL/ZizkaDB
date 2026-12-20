@@ -348,6 +348,34 @@ def summarize_item_data(
     return data
 
 
+def executed_tool_items(ev: dict[str, Any]) -> list[dict[str, Any]]:
+    """The calls and outputs inside a ``function_tools_executed`` event.
+
+    They are the same items the session report lists in its chat history, so
+    logging them as items, once, avoids a second ``tool_result`` without output.
+    """
+    if (ev.get("type") or ev.get("event")) != "function_tools_executed":
+        return []
+    calls, outputs = ev.get("function_calls"), ev.get("function_call_outputs")
+    if not isinstance(calls, list) or not isinstance(outputs, list):
+        return []
+    items = []
+    for call, output in zip(calls, outputs):
+        if isinstance(call, dict):
+            items.append({"type": "function_call", **call})
+        if isinstance(output, dict):
+            items.append({"type": "function_call_output", **output})
+    return items
+
+
+def item_keys(item: dict[str, Any]) -> set[str]:
+    """Dedupe keys for a chat item: its id and, for tools, its call_id."""
+    keys = {str(item["id"])} if item.get("id") else set()
+    if item.get("call_id"):
+        keys.add(f"{item.get('type')}:{item['call_id']}")
+    return keys
+
+
 def event_key(ev: dict[str, Any]) -> tuple[str, float] | None:
     """Dedupe key for a pipeline event seen both live and in the report."""
     et = ev.get("type") or ev.get("event")

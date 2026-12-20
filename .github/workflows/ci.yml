@@ -35,7 +35,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r core/requirements.txt -r core/requirements-dev.txt
-          pip install -e sdk/python -e integrations/langchain -e integrations/crewai -e mcp
+          pip install -e sdk/python -e integrations/langchain -e integrations/crewai -e integrations/langgraph -e mcp
 
       - name: Ruff lint
         run: ruff check core sdk/python mcp integrations
@@ -48,6 +48,9 @@ jobs:
 
       - name: Python SDK tests
         run: pytest sdk/python/tests/ -v
+
+      - name: LangGraph integration tests
+        run: pytest integrations/langgraph/tests/ -v
 
       - name: MCP tests
         run: pytest mcp/tests/ -v
