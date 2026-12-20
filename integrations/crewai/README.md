@@ -1,6 +1,6 @@
 # zizkadb-crewai
 
-**PyPI:** [zizkadb-crewai 0.1.6](https://pypi.org/project/zizkadb-crewai/0.1.6/) · requires `zizkadb-sdk>=1.0.1`
+**PyPI:** [zizkadb-crewai 0.1.5](https://pypi.org/project/zizkadb-crewai/0.1.5/) · requires `zizkadb-sdk>=0.5.0`
 
 Self-hosted, open-source **audit trail and causal debugging** for [CrewAI](https://crewai.com).
 
@@ -62,6 +62,8 @@ crew_kickoff → crew_task (Researcher) → crew_task (Writer) → crew_output
 ```
 
 ### Automatic logging
+
+> Needs `zizkadb-crewai` 0.1.6 and `zizkadb-sdk` 1.0.1, which are not on PyPI yet.
 
 `ZizkaDBCrewAIListener` records each run without any `log_*` calls: kickoff, every task with
 its output, the final result, and failures (`crew_error`). It uses CrewAI's event bus.
