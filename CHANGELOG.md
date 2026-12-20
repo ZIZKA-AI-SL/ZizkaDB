@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- **Self-hosted instances no longer expose the website's public forms.** The community board, image upload, demo requests and newsletter sign-up took anonymous writes on every install. They now return 404 on self-hosted, except in local development.
+- **Strangers cannot sign up on a self-hosted instance.** With email configured, `POST /v1/auth/request-otp` accepted sign-ups from anyone. New accounts were separate from the owner's data.
+- **Sign-in codes are limited per client** (30 in 15 minutes), as well as per email address.
+- **Data nested more than 200 levels deep is a 400** instead of a 500.
+
+### Changed
+
+- An API key's "last used" time is updated at most once a minute, so requests with the same key no longer wait for each other.
+
 ### Integrations
 
 Released packages: `zizkadb-crewai` 0.1.6 (needs `zizkadb-sdk` 1.0.1), `zizkadb-langgraph` 0.1.3, `zizkadb-livekit` 0.2.4 ([#488](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/488)).

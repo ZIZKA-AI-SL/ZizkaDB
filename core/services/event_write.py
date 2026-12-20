@@ -36,6 +36,10 @@ IDEMPOTENCY_KEY_MAX_LENGTH = 255
 MAX_EVENT_BYTES = int(os.getenv("MAX_EVENT_BYTES", str(256 * 1024)))
 
 
+# Levels of dicts and lists inside an event's data or metadata.
+MAX_NESTING = 200
+
+
 def _pgvector_literal(embedding: list[float]) -> str:
     """asyncpg has no built-in codec for pgvector's `vector` type, so a raw
     list param fails with 'expected str, got list'. pgvector accepts its
@@ -43,13 +47,17 @@ def _pgvector_literal(embedding: list[float]) -> str:
     return "[" + ",".join(repr(x) for x in embedding) + "]"
 
 
-def check_storable(value: Any, where: str) -> None:
+def check_storable(value: Any, where: str, depth: int = 0) -> None:
     """Reject values Postgres cannot store, before any row is touched.
 
     ``json.dumps`` happily emits ``NaN``/``Infinity`` and ``\\u0000``, but
     ``jsonb`` and ``text`` columns refuse them, which used to surface as a 500
-    *after* the agent counter had already been bumped.
+    *after* the agent counter had already been bumped. Nesting is capped too:
+    Python gives up with a RecursionError somewhere below 1000 levels.
     """
+    if depth > MAX_NESTING:
+        # ``where`` names the whole path by now; only its start is useful.
+        raise bad_request(f"{where.split('.')[0].split('[')[0]} is nested more than {MAX_NESTING} levels deep")
     if isinstance(value, str):
         if "\x00" in value:
             raise bad_request(f"{where} must not contain NUL (\\u0000) characters")
@@ -63,10 +71,10 @@ def check_storable(value: Any, where: str) -> None:
     elif isinstance(value, dict):
         for k, v in value.items():
             check_storable(k, f"{where} key")
-            check_storable(v, f"{where}.{k}")
+            check_storable(v, f"{where}.{k}", depth + 1)
     elif isinstance(value, (list, tuple)):
         for i, v in enumerate(value):
-            check_storable(v, f"{where}[{i}]")
+            check_storable(v, f"{where}[{i}]", depth + 1)
 
 
 # Backwards-compatible alias for the former private name.
