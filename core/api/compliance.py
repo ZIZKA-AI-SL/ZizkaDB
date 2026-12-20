@@ -2,7 +2,7 @@
 
 With ``TSA_URL`` set, services/anchoring.py stamps every agent's newest chain
 link hourly. These routes return the anchors and the TSA's signed tokens so
-anyone can check them with ``openssl ts -verify`` (docs/trusted-timestamps.md).
+anyone can check them with ``openssl ts -verify`` (docs/integrate/trusted-timestamps.md).
 """
 
 from __future__ import annotations

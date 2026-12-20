@@ -24,6 +24,7 @@ Usage:
     state = await db.at(agent="my-bot", timestamp=datetime(2026, 5, 1))
 """
 
+import asyncio
 import hashlib
 import json
 import os
@@ -46,6 +47,13 @@ from .context import LineageContext, resolve_log_lineage, record_log_result
 
 CLOUD_HOST = "https://db.zizka.ai"
 DEFAULT_DEV_API_KEY = "zizkadb_dev_local"
+
+
+def _running_loop() -> asyncio.AbstractEventLoop | None:
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:  # not asyncio (trio)
+        return None
 
 
 def _is_local_host(host: str) -> bool:
@@ -200,6 +208,7 @@ class ZizkaDB:
         self._base_url = host.rstrip("/") if host else CLOUD_HOST
         self._timeout = timeout
         self._client: httpx.AsyncClient | None = None
+        self._client_loop: asyncio.AbstractEventLoop | None = None
         self._telemetry_mode = "self-hosted" if host else "cloud"
         _telemetry_ping(mode=self._telemetry_mode, sdk="python")
 
@@ -214,6 +223,7 @@ class ZizkaDB:
     # ─────────────────────────────────────────
 
     async def __aenter__(self):
+        self._client_loop = _running_loop()
         self._client = httpx.AsyncClient(
             base_url=self._base_url,
             headers=self._headers(),
@@ -561,8 +571,10 @@ class ZizkaDB:
                 async for line in resp.aiter_lines():
                     if line.strip():
                         yield json.loads(line)
+        except httpx.TransportError as e:
+            raise self._network_error(e) from e
         finally:
-            if not self._client:
+            if client is not self._client:
                 await client.aclose()
 
     async def import_events(
@@ -1218,7 +1230,10 @@ class ZizkaDB:
         return headers
 
     async def _get_client(self) -> httpx.AsyncClient:
-        if self._client:
+        # Pooled connections belong to the event loop that opened them. LangChain
+        # and CrewAI run some callbacks in another thread's loop: those calls get
+        # a client of their own, which the caller closes.
+        if self._client and self._client_loop in (None, _running_loop()):
             return self._client
         return httpx.AsyncClient(
             base_url=self._base_url,
@@ -1241,16 +1256,24 @@ class ZizkaDB:
         """
         client = await self._get_client()
         try:
-            try:
-                resp = await client.request(method, path, json=json, params=params)
-            except httpx.ConnectError as e:
-                raise ZizkaDBError(
-                    f"Could not connect to ZizkaDB at {self._base_url}: {e}"
-                ) from e
+            resp = await client.request(method, path, json=json, params=params)
             return self._handle(resp)
+        except httpx.TransportError as e:
+            raise self._network_error(e) from e
         finally:
-            if not self._client:
+            if client is not self._client:
                 await client.aclose()
+
+    def _network_error(self, e: httpx.TransportError) -> ZizkaDBError:
+        """The server did not answer: refused, dropped or timed out."""
+        if isinstance(e, httpx.TimeoutException):
+            return ZizkaDBError(
+                f"Request to ZizkaDB at {self._base_url} timed out ({type(e).__name__})"
+            )
+        reason = str(e) or type(e).__name__
+        if isinstance(e, httpx.ConnectError):
+            return ZizkaDBError(f"Could not connect to ZizkaDB at {self._base_url}: {reason}")
+        return ZizkaDBError(f"Connection to ZizkaDB at {self._base_url} failed: {reason}")
 
     async def _post(self, path: str, body: dict) -> dict:
         return await self._request("POST", path, json=body)

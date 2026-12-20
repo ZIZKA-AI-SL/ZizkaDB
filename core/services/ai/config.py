@@ -28,8 +28,9 @@ MAX_RETRIES = 3  # for 429 / 5xx / network
 
 def anthropic_api_key() -> str | None:
     """Read at call time (not import) so tests and runtime env changes apply."""
-    key = os.getenv("ANTHROPIC_API_KEY")
-    return key.strip() if key else None
+    key = (os.getenv("ANTHROPIC_API_KEY") or "").strip()
+    # "sk-ant-..." is the sample value older .env.example files shipped with.
+    return None if key in ("", "sk-ant-...") else key
 
 
 def anthropic_model() -> str:

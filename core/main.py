@@ -30,13 +30,14 @@ from api.compliance import router as compliance_router
 from api.controls import router as controls_router
 from middleware.body_limit import BodyLimitMiddleware
 from middleware.request_id import RequestIdMiddleware
+from middleware.url_check import UrlCheckMiddleware
 from services.runtime_env import env_name, is_dev_mode
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Display/API release line — keep in sync with zizkadb-sdk (see scripts/check-doc-drift.sh).
-API_VERSION = "1.0.0"
+API_VERSION = "1.0.1"
 
 
 def warn_if_production_cors_wildcard(cors_allowed_origins: list[str]) -> None:
@@ -253,6 +254,7 @@ _cors_allowed_origins = [
     if origin.strip()
 ]
 
+app.add_middleware(UrlCheckMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_allowed_origins or ["*"],

@@ -47,7 +47,7 @@ Templates: `basic`, `openai`, `langchain`, `crewai`, `mcp-cursor`.
 | `zizkadb-crewai` | `pip install zizkadb-crewai` | CrewAI crew logger |
 | `zizkadb-livekit` | `pip install zizkadb-livekit` | LiveKit voice → Sessions + Events |
 
-See [integrations/](../integrations/) and [docs/integrations/livekit.md](../docs/integrations/livekit.md).
+See [integrations/](https://github.com/ZIZKA-AI-SL/ZizkaDB/tree/main/integrations) and the [LiveKit guide](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/integrations/livekit.md).
 
 ## Quickstart
 

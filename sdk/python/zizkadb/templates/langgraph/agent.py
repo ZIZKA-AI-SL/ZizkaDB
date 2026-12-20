@@ -3,8 +3,11 @@
 import asyncio
 import os
 
+from dotenv import load_dotenv
 from zizkadb import ZizkaDB
 from zizkadb_langgraph import ZizkaDBLangGraphMiddleware, wrap_node
+
+load_dotenv()  # .env next to this file
 
 AGENT = os.getenv("ZIZKADB_AGENT", "graph-agent")
 API_KEY = os.getenv("ZIZKADB_API_KEY")

@@ -274,6 +274,12 @@ function sanitizeUrl(raw: string): { url: string; target: string } {
   }
 }
 
+/** Node puts the useful part ("connect ECONNREFUSED ...") in the error's cause. */
+function networkReason(error: unknown): string {
+  const { message, cause } = error as { message?: string; cause?: { message?: string; code?: string } }
+  return cause?.message || cause?.code || message || String(error)
+}
+
 /** One measured check of {@link ZizkaDB.behaviorChange}. */
 export interface BehaviorCheck {
   group: 'error_rate' | 'tool_error_rate' | 'event_type' | 'tool' | 'transition' | 'session_events' | 'session_duration'
@@ -551,7 +557,7 @@ export class ZizkaDB {
    */
   async *exportEvents(agent: string): AsyncGenerator<Record<string, unknown>> {
     const url = `${this.baseUrl}/v1/events/export?${new URLSearchParams({ agent })}`
-    const res = await fetch(url, { method: 'GET', headers: this.headers })
+    const res = await this.fetch(url, { method: 'GET', headers: this.headers })
     if (!res.ok || !res.body) {
       await this.handle(res)
       return
@@ -1231,21 +1237,39 @@ export class ZizkaDB {
   // HTTP HELPERS
   // ─────────────────────────────────────────
 
-  private async post(path: string, body: unknown): Promise<unknown> {
+  /** fetch() that reports an unreachable server as a ZizkaDBError. */
+  private async fetch(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(url, init)
+    } catch (cause) {
+      const error = new ZizkaDBError(
+        init.signal?.aborted
+          ? `Request to ZizkaDB at ${this.baseUrl} timed out after ${this.timeout} ms`
+          : `Could not connect to ZizkaDB at ${this.baseUrl}: ${networkReason(cause)}`,
+      )
+      ;(error as { cause?: unknown }).cause = cause
+      throw error
+    }
+  }
+
+  private async send(method: string, url: string, body?: unknown): Promise<unknown> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeout)
-
     try {
-      const res = await fetch(`${this.baseUrl}${path}`, {
-        method: 'POST',
+      const res = await this.fetch(url, {
+        method,
         headers: this.headers,
-        body: JSON.stringify(body),
         signal: controller.signal,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       })
       return this.handle(res)
     } finally {
       clearTimeout(timer)
     }
+  }
+
+  private async post(path: string, body: unknown): Promise<unknown> {
+    return this.send('POST', `${this.baseUrl}${path}`, body)
   }
 
   private async get(
@@ -1257,52 +1281,15 @@ export class ZizkaDB {
       for (const item of Array.isArray(v) ? v : [v]) search.append(k, item)
     }
     const qs = search.toString()
-    const url = qs ? `${this.baseUrl}${path}?${qs}` : `${this.baseUrl}${path}`
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), this.timeout)
-
-    try {
-      const res = await fetch(url, {
-        method: 'GET',
-        headers: this.headers,
-        signal: controller.signal,
-      })
-      return this.handle(res)
-    } finally {
-      clearTimeout(timer)
-    }
+    return this.send('GET', qs ? `${this.baseUrl}${path}?${qs}` : `${this.baseUrl}${path}`)
   }
 
   private async put(path: string, body: unknown): Promise<unknown> {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), this.timeout)
-    try {
-      const res = await fetch(`${this.baseUrl}${path}`, {
-        method: 'PUT',
-        headers: this.headers,
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-      return this.handle(res)
-    } finally {
-      clearTimeout(timer)
-    }
+    return this.send('PUT', `${this.baseUrl}${path}`, body)
   }
 
   private async delete(path: string, body: unknown): Promise<unknown> {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), this.timeout)
-    try {
-      const res = await fetch(`${this.baseUrl}${path}`, {
-        method: 'DELETE',
-        headers: this.headers,
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-      return this.handle(res)
-    } finally {
-      clearTimeout(timer)
-    }
+    return this.send('DELETE', `${this.baseUrl}${path}`, body)
   }
 
   private async authErrorMessage(res: Response): Promise<string> {

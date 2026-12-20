@@ -63,6 +63,37 @@ if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?ENV[[:space:]]*=' infra/.env 2>
   echo "✓ Set ENV=development in infra/.env (local machine)"
 fi
 
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# Ports our own running containers publish are fine: compose recreates them.
+OWN_PORTS="$(docker ps --filter 'name=^zizkadb_' --format '{{.Ports}}')"
+taken_by_other() { port_busy "$1" && ! grep -qE ":([0-9]+-)?$1(-[0-9]+)?->" <<< "$OWN_PORTS"; }
+
+for port in 8000 3001; do
+  if taken_by_other "$port"; then
+    echo "ERROR: Port $port is already in use, and ZizkaDB needs it (API 8000, dashboard 3001)." >&2
+    echo "  See what uses it:            lsof -nP -iTCP:$port -sTCP:LISTEN" >&2
+    echo "  ZizkaDB quickstart running?  docker stop zizkadb" >&2
+    exit 1
+  fi
+done
+
+# A Postgres or Redis already running on this machine is common. Only the
+# host-side port changes; the containers still reach each other as before.
+for entry in POSTGRES_PORT:5432 REDIS_PORT:6379 QDRANT_PORT:6333 QDRANT_GRPC_PORT:6334; do
+  name="${entry%%:*}"
+  port="${!name:-}"  # a value in the shell wins over infra/.env, as in compose
+  [ -n "$port" ] || port="$(grep -E "^$name=" infra/.env | tail -1 | cut -d= -f2- || true)"
+  port="${port:-${entry##*:}}"
+  taken_by_other "$port" || continue
+  free=$((port + 10000))
+  while port_busy "$free"; do free=$((free + 1)); done
+  sed -i.bak "/^$name=/d" infra/.env && rm -f infra/.env.bak
+  printf '%s=%s\n' "$name" "$free" >> infra/.env
+  export "$name=$free"
+  echo "✓ Port $port is already in use; using $free instead ($name in infra/.env)"
+done
+
 COMPOSE=( -f infra/docker-compose.yml -f infra/docker-compose.dashboard.yml )
 IMAGE_TAG="${ZIZKADB_IMAGE_TAG:-latest}"
 USE_PREBUILT="${ZIZKADB_USE_PREBUILT_IMAGES:-auto}"

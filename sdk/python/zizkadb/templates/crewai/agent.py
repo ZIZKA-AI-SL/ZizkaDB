@@ -3,11 +3,13 @@
 import asyncio
 import os
 
-from crewai import Agent, Crew, Task
-from langchain_openai import ChatOpenAI
+from dotenv import load_dotenv
+from crewai import LLM, Agent, Crew, Task
 
 from zizkadb import ZizkaDB
 from zizkadb.integrations.crewai import ZizkaDBCrewLogger
+
+load_dotenv()  # .env next to this file
 
 AGENT = os.getenv("ZIZKADB_AGENT", "crewai-researcher")
 API_KEY = os.getenv("ZIZKADB_API_KEY")
@@ -26,7 +28,7 @@ async def main() -> None:
             role="Researcher",
             goal="Explain technical concepts clearly",
             backstory="You write concise engineering summaries.",
-            llm=ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini")),
+            llm=LLM(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini")),
             verbose=True,
         )
         task = Task(

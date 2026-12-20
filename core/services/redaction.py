@@ -24,10 +24,17 @@ DEFAULT_SECRET_KEYS = frozenset({
     "private_key", "secret_key", "session_token", "cookie", "set-cookie",
 })
 
+# Ids often contain long digit groups. Phone and card match a whole UUID first
+# (group 1), which is then left alone.
+_UUID = r"(\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b)|"
+
 _PATTERNS: dict[str, re.Pattern] = {
-    "email": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
-    "phone": re.compile(r"(?<![\w+])\+?\d[\d\s().-]{7,}\d(?!\w)"),
-    "card": re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"),
+    # The "@" part is optional so each run of address characters is read once.
+    # Requiring it made long text without "@" take quadratic time; a match
+    # without it is left alone (see _redact_string).
+    "email": re.compile(r"[A-Za-z0-9._%+-]+(@[A-Za-z0-9.-]+\.[A-Za-z]{2,})?"),
+    "phone": re.compile(_UUID + r"(?<![\w+])\+?\d[\d\s().-]{7,}\d(?!\w)"),
+    "card": re.compile(_UUID + r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"),
     "iban": re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}\b"),
     "ipv4": re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b"),
 }
@@ -45,6 +52,15 @@ def _luhn_ok(digits: str) -> bool:
     return total % 10 == 0
 
 
+def _card_before_phone(patterns: list[str]) -> list[str]:
+    """A card number also looks like a phone number, so check for cards first."""
+    if "card" in patterns and "phone" in patterns:
+        rest = [p for p in patterns if p != "card"]
+        at = rest.index("phone")
+        return [*rest[:at], "card", *rest[at:]]
+    return patterns
+
+
 def _settings() -> tuple[frozenset[str], list[str]]:
     raw_keys = (os.getenv("REDACT_KEYS") or "").strip()
     if raw_keys.lower() == "off":
@@ -57,12 +73,16 @@ def _settings() -> tuple[frozenset[str], list[str]]:
         for p in (os.getenv("REDACT_PATTERNS") or "").split(",")
         if p.strip().lower() in _PATTERNS
     ]
-    return keys, patterns
+    return keys, _card_before_phone(patterns)
 
 
 def _redact_string(value: str, patterns: list[str], counter: list[int]) -> str:
     for kind in patterns:
         def repl(m: re.Match, kind=kind) -> str:
+            if kind == "email" and not m.group(1):
+                return m.group(0)
+            if kind in ("phone", "card") and m.group(1):
+                return m.group(0)
             if kind == "card" and not _luhn_ok(re.sub(r"\D", "", m.group(0))):
                 return m.group(0)
             counter[0] += 1

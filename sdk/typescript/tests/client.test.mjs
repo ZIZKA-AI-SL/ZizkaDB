@@ -280,7 +280,8 @@ it('constructs and logs with a process shim that has no env (bundler polyfills)'
   const realFetch = globalThis.fetch
   globalThis.fetch = async () => jsonResponse({ event_id: 'e', timestamp: 't', sequence_no: 1, checksum: 'c' })
   try {
-    globalThis.process = {}
+    // Only env is missing: the test runner itself still needs the rest while we await.
+    globalThis.process = Object.create(realProcess, { env: { value: undefined } })
     const db = new ZizkaDB({ apiKey: 'zizkadb_live_x', host: 'http://localhost:8000' })
     // log() reads ZIZKADB_QUIET / LOG_HINTS / STRICT: none may throw without env.
     await expect(db.log({ agent: 'a', event: 'user_message', data: {} })).resolves.toBeTruthy()
@@ -325,5 +326,39 @@ describe('detectEnv (telemetry environment)', () => {
     expect(detectEnv()).not.toBe('ci')
     delete process.env.CI
     expect(['machine', 'container']).toContain(detectEnv())
+  })
+})
+
+describe('network failures', () => {
+  const calls = {
+    get: (db) => db.isSuspended('bot'),
+    post: (db) => db.log({ agent: 'bot', event: 'x', data: {} }),
+    put: (db) => db.setThreshold({ agent: 'bot', check: 'check', minPassPct: 95 }),
+    delete: (db) => db.forget({ filterKey: 'user_id', filterValue: 'u' }),
+    exportEvents: async (db) => {
+      for await (const _ of db.exportEvents('bot')) void _
+    },
+  }
+
+  it.each(Object.keys(calls))('%s throws ZizkaDBError when the server is down', async (name) => {
+    const cause = new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') })
+    globalThis.fetch = async () => {
+      throw cause
+    }
+    const db = new ZizkaDB({ host: 'http://localhost:8000' })
+    const err = await calls[name](db).catch((e) => e)
+    expect(err).toBeInstanceOf(ZizkaDBError)
+    expect(err.message).toContain('http://localhost:8000')
+    expect(err.message).toContain('ECONNREFUSED')
+    expect(err.cause).toBe(cause)
+  })
+
+  it('says when a request timed out', async () => {
+    globalThis.fetch = (_url, { signal }) =>
+      new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+    const db = new ZizkaDB({ host: 'http://localhost:8000', timeout: 5 })
+    const err = await calls.get(db).catch((e) => e)
+    expect(err).toBeInstanceOf(ZizkaDBError)
+    expect(err.message).toContain('timed out')
   })
 })
