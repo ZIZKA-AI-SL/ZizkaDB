@@ -8,15 +8,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Integrations
 
-Released packages: `zizkadb-crewai` 0.1.6 (needs `zizkadb-sdk` 1.0.1), `zizkadb-langgraph` 0.1.3, `zizkadb-livekit` 0.2.4 ([#488](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/488)).
+Not published yet: `zizkadb-crewai` 0.1.6 (needs `zizkadb-sdk` 1.0.1), `zizkadb-langgraph` 0.1.3, `zizkadb-livekit` 0.2.4 ([#488](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/488)).
 
 - **CrewAI:** `ZizkaDBCrewAIListener` works with current CrewAI. It records kickoff, tasks with their output, the result and failures as one ordered chain. `listener.flush()` waits until everything is stored.
 - **LangGraph:** nodes form one chain within a session without `db.track()`, and parallel nodes fork from the same parent.
 - **LiveKit:** each tool call and its result are recorded once, in order, with the output. Before, the result appeared twice: live without the output, and again from the session report.
 
-## [1.0.1] - 2026-12-20
+## [1.0.1] - withdrawn
 
-Released packages: `zizkadb-sdk` 1.0.1 (PyPI and npm), server images `v1.0.1`. Fixes found while testing the 1.0.0 release ([#486](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/486)).
+**Withdrawn:** the packages were not published and `latest` stays on 1.0.0. These fixes are on `main` and ship in a later release. Fixes found while testing the 1.0.0 release ([#486](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/486)).
 
 **Before upgrading a `infra/docker-compose.yml` install:** settings in `infra/.env` that were silently ignored now take effect. If `EVENT_RETENTION_DAYS` is set there, events older than that **are deleted** within the hour, as documented. Remove the line first if you want to keep them.
 
