@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Downstream causal trace (`impact()`) in both SDKs, the CLI and MCP:** wraps the existing `GET /v1/events/{event_id}/impact` endpoint ([#264](https://github.com/ZIZKA-AI-SL/ZizkaDB/pull/264), refs [#75](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/75)).
+  - **Python SDK:** `db.impact(event_id, depth=10)` returns an `ImpactTree` of `ImpactNode` items with `.print()`, `truncated` and `depth_truncated`; `zizkadb impact <event_id> [--depth N]` prints it from the CLI.
+  - **TypeScript SDK:** `db.impact(eventId, depth = 10)` returns an `ImpactTree` of `ImpactNode` items with `.print()`, `truncated` and `depthTruncated`.
+  - **MCP server:** `impact(event_id, depth=10)` returns the anchor and its descendants with their depth and truncation flags.
+
 ### Security
 
 - **Self-hosted instances no longer expose the website's public forms.** The community board, image upload, demo requests and newsletter sign-up took anonymous writes on every install. They now return 404 on self-hosted, except in local development.

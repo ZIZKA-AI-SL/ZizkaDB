@@ -136,6 +136,7 @@ Self-hosted ZizkaDB is single-agent: log everything under one agent name and use
 |---|---|
 | `log(..., idempotency_key=, supersedes=, importance=)` | Safe retries; replace an outdated fact; weight it in memory |
 | `log_batch(events)` | Up to 500 events in one request |
+| `impact(event_id, depth=10)` | Downstream causal tree — what an event caused (CLI: `zizkadb impact <event_id>`) |
 | `search(query, mode=)` | Keyword out of the box, hybrid with embeddings |
 | `context_for(agent, task)` | Relevant past as a prompt block (no OpenAI key needed) |
 | `verify_chain(agent, after_seq=, anchor=)` | Prove no event was edited, removed or reordered |

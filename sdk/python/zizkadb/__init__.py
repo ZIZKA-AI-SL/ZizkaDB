@@ -1,6 +1,7 @@
 from .client import ZizkaDB
 from .context import LineageContext
 from .instrumentation import Instrumentation, instrument
+from .models import ImpactNode, ImpactTree
 from .exceptions import (
     ZizkaDBError, AuthError, NotFoundError, RateLimitError, AgentScopeError, AgentSuspendedError,
 )
@@ -15,6 +16,8 @@ except Exception:
 __all__ = [
     "ZizkaDB",
     "LineageContext",
+    "ImpactNode",
+    "ImpactTree",
     "instrument",
     "Instrumentation",
     "ZizkaDBError",

@@ -37,7 +37,7 @@ from urllib.parse import quote
 if TYPE_CHECKING:
     from .session_scope import SessionScope
 
-from .models import Event, LogResult, CausalChain, AgentState, AgentInfo
+from .models import Event, LogResult, CausalChain, ImpactNode, ImpactTree, AgentState, AgentInfo
 from .exceptions import (
     ZizkaDBError, AuthError, NotFoundError, RateLimitError, AgentScopeError, AgentSuspendedError,
 )
@@ -655,6 +655,41 @@ class ZizkaDB:
             orphan=response.get("orphan", False),
             depth_truncated=response.get("depth_truncated", False),
             scoped_agent_limited=response.get("scoped_agent_limited", False),
+        )
+
+    # ─────────────────────────────────────────
+    # IMPACT — downstream causal trace for an event
+    # ─────────────────────────────────────────
+
+    async def impact(self, event_id: str, depth: int = 10) -> ImpactTree:
+        """
+        Get the downstream impact tree for an event.
+        Walks parent_id links forward to show what this event caused.
+
+        Args:
+            event_id: The anchor event to trace forward from
+            depth:    How many levels down to trace (0-50, default 10)
+
+        Returns:
+            ImpactTree — call .print() to display as a tree
+
+        Example:
+            user = await db.log(...)
+            tree = await db.impact(user.event_id)
+            tree.print()
+        """
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise ValueError("event_id must be a non-empty string")
+        response = await self._get(
+            f"/v1/events/{quote(event_id, safe='')}/impact",
+            {"depth": depth},
+        )
+        return ImpactTree(
+            event_id=response["event_id"],
+            node_count=response["node_count"],
+            nodes=[ImpactNode.from_dict(n) for n in response["nodes"]],
+            truncated=response.get("truncated", False),
+            depth_truncated=response.get("depth_truncated", False),
         )
 
     # ─────────────────────────────────────────

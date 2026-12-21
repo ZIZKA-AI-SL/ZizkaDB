@@ -64,6 +64,7 @@ Dev key `zizkadb_dev_local` is auto-injected on localhost (matches `DEV_API_KEY`
 | `verify_chain` | Check the agent's hash chain: no event edited, removed or reordered |
 | `get_context` | Memory for system prompt |
 | `why` | Causal chain |
+| `impact` | Downstream impact tree (what an event caused) |
 | `query_events` | List/filter recent events |
 | `time_travel` | State at timestamp |
 | `get_baseline` | Older drift score: recent sessions vs history |
