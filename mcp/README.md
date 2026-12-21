@@ -6,7 +6,7 @@
 
 [![ZIZKA-AI-SL/ZizkaDB MCP server](https://glama.ai/mcp/servers/ZIZKA-AI-SL/ZizkaDB/badges/score.svg)](https://glama.ai/mcp/servers/ZIZKA-AI-SL/ZizkaDB)
 
-MCP server for [ZizkaDB](https://db.zizka.ai), the compliance database for AI agents in regulated industries. Gives any MCP-compatible AI agent persistent memory, keyword and semantic search, causal debugging, time travel, proof that its history is untouched (`verify_chain`), the agent's report (`get_report`), and its controls: check results and human reviews (`log_check`, `log_review`), review coverage (`get_oversight`), suspension status (`agent_status`), pass rates against declared thresholds (`get_accuracy`), the change register (`get_changes`) and one person's records (`export_subject`).
+MCP server for [ZizkaDB](https://db.zizka.ai), the compliance database for AI agents in regulated industries. Gives any MCP-compatible AI agent persistent memory, keyword and semantic search, causal debugging (`why`, `impact`), time travel, proof that its history is untouched (`verify_chain`), the agent's report (`get_report`), and its controls: check results and human reviews (`log_check`, `log_review`), review coverage (`get_oversight`), suspension status (`agent_status`), pass rates against declared thresholds (`get_accuracy`), the change register (`get_changes`) and one person's records (`export_subject`).
 
 ## Hosted server (no install)
 
