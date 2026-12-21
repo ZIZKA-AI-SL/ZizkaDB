@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://www.producthunt.com/products/zizka-ai?embed=true&utm_source=embed&utm_medium=post_embed"><img src="https://img.shields.io/badge/Live%20on%20Product%20Hunt-ZizkaDB-FF6154?style=for-the-badge&logo=producthunt&logoColor=white" alt="ZizkaDB is live on Product Hunt" height="36"/></a>
+<a href="https://www.producthunt.com/products/zizka-ai?embed=true&amp;utm_source=badge-top-post-badge&amp;utm_medium=badge&amp;utm_campaign=badge-zizkadb-2" target="_blank" rel="noopener noreferrer"><img alt="ZizkaDB - Open-source compliance database for AI agents | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/top-post-badge.svg?post_id=1347844&amp;theme=light&amp;period=daily&amp;t=1797845505454"></a>
 
 <a href="https://db.zizka.ai"><img src="docs/assets/zizkadb-logo.png" alt="ZizkaDB, the audit trail for AI agents in regulated industries" width="160"/></a>
 
