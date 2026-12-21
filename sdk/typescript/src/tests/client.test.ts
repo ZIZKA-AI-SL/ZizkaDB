@@ -229,6 +229,155 @@ describe('why()', () => {
 })
 
 // ─────────────────────────────────────────
+// impact()
+// ─────────────────────────────────────────
+
+describe('impact()', () => {
+  it('returns an ImpactTree with parsed nodes and default depth', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      statusText: '200',
+      json: () => Promise.resolve({
+        event_id: 'evt-001',
+        node_count: 3,
+        truncated: false,
+        depth_truncated: true,
+        nodes: [
+          {
+            event_id: 'evt-001',
+            agent: 'my-bot',
+            timestamp: '2026-12-20T10:00:00Z',
+            event: 'user_message',
+            data: { text: 'hi' },
+            parent_id: null,
+            session_id: 'sess-1',
+            sequence_no: 1,
+            depth: 0,
+          },
+          {
+            event_id: 'evt-002',
+            agent: 'my-bot',
+            timestamp: '2026-12-20T10:01:00Z',
+            event: 'tool_call',
+            data: { tool: 'search' },
+            parent_id: 'evt-001',
+            session_id: 'sess-1',
+            sequence_no: 2,
+            depth: 1,
+          },
+          {
+            event_id: 'evt-003',
+            agent: 'my-bot',
+            timestamp: '2026-12-20T10:02:00Z',
+            event: 'llm_end',
+            data: { ok: true },
+            parent_id: 'evt-002',
+            session_id: 'sess-1',
+            sequence_no: 3,
+            depth: 2,
+          },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    const tree = await db.impact('evt-001')
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/v1/events/evt-001/impact?depth=10')
+    expect(tree.eventId).toBe('evt-001')
+    expect(tree.nodeCount).toBe(3)
+    expect(tree.truncated).toBe(false)
+    expect(tree.depthTruncated).toBe(true)
+    expect(tree.nodes).toHaveLength(3)
+    expect(tree.nodes[0].timestamp).toBeInstanceOf(Date)
+    expect(tree.nodes.map((n) => n.depth)).toEqual([0, 1, 2])
+    expect(tree.nodes[1].parentId).toBe('evt-001')
+    expect(typeof tree.print).toBe('function')
+  })
+
+  it('encodes eventId once and passes custom depth', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      statusText: '200',
+      json: () => Promise.resolve({
+        event_id: 'a/b?c#d%e f',
+        node_count: 0,
+        truncated: false,
+        depth_truncated: false,
+        nodes: [],
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    await db.impact('a/b?c#d%e f', 25)
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain(
+      '/v1/events/a%2Fb%3Fc%23d%25e%20f/impact?depth=25',
+    )
+  })
+
+  it('throws ZizkaDBError on empty or whitespace eventId without fetching', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    await expect(db.impact('')).rejects.toThrow(ZizkaDBError)
+    await expect(db.impact('   ')).rejects.toThrow(ZizkaDBError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('maps 404 to NotFoundError and 403 to AgentScopeError', async () => {
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    mockFetch(404, { detail: 'Event not found' })
+    await expect(db.impact('missing')).rejects.toThrow(NotFoundError)
+
+    mockFetch(403, { detail: 'Agent mismatch' })
+    await expect(db.impact('other-agent')).rejects.toThrow(AgentScopeError)
+  })
+
+  it('print() renders empty tree, branching tree, and truncation warnings', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+
+    mockFetch(200, { event_id: 'e0', node_count: 0, truncated: false, depth_truncated: false, nodes: [] })
+    ;(await db.impact('e0')).print()
+    expect(logSpy).toHaveBeenCalledWith('(empty impact tree)')
+
+    logSpy.mockClear()
+    mockFetch(200, {
+      event_id: 'r',
+      node_count: 4,
+      truncated: true,
+      depth_truncated: true,
+      nodes: [
+        { event_id: 'r', agent: 'b', timestamp: '2026-12-20T10:00:00Z', event: 'user_message', data: {}, parent_id: null, session_id: null, sequence_no: 1, depth: 0 },
+        { event_id: 'a', agent: 'b', timestamp: '2026-12-20T10:00:01Z', event: 'tool_call', data: { n: 1 }, parent_id: 'r', session_id: null, sequence_no: 2, depth: 1 },
+        { event_id: 'b', agent: 'b', timestamp: '2026-12-20T10:00:02Z', event: 'tool_call', data: { n: 2 }, parent_id: 'r', session_id: null, sequence_no: 3, depth: 1 },
+        { event_id: 'a1', agent: 'b', timestamp: '2026-12-20T10:00:03Z', event: 'llm_end', data: {}, parent_id: 'a', session_id: null, sequence_no: 4, depth: 2 },
+      ],
+    })
+    ;(await db.impact('r')).print()
+
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    expect(warnSpy.mock.calls[0][0]).toContain('node limit reached')
+    expect(warnSpy.mock.calls[0][0]).toContain('depth limit reached')
+    const lines = logSpy.mock.calls.map((c) => String(c[0]))
+    expect(lines[0]).toMatch(/^user_message:/)
+    expect(lines[1]).toMatch(/^├── tool_call:/)
+    expect(lines[2]).toMatch(/^│   └── llm_end:/)
+    expect(lines[3]).toMatch(/^└── tool_call:/)
+
+    logSpy.mockRestore()
+    warnSpy.mockRestore()
+  })
+})
+
+// ─────────────────────────────────────────
 // query()
 // ─────────────────────────────────────────
 

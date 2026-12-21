@@ -72,3 +72,45 @@ def test_why_prints_the_chain(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "user_message" in out and "tool_call" in out
     assert "CausalChain(" not in out
+
+
+def test_cli_impact_registers_subcommand():
+    with patch("sys.argv", ["zizkadb", "impact", "evt-1", "--depth", "15"]), patch.object(
+        cli, "cmd_impact"
+    ) as mock_cmd:
+        cli.main()
+    mock_cmd.assert_called_once()
+    args = mock_cmd.call_args.args[0]
+    assert args.command == "impact"
+    assert args.event_id == "evt-1"
+    assert args.depth == 15
+
+
+def test_impact_prints_the_tree(monkeypatch, capsys):
+    from datetime import datetime, timezone
+
+    from zizkadb.models import ImpactNode, ImpactTree
+
+    def node(i: int, name: str, parent: str | None, depth: int) -> ImpactNode:
+        return ImpactNode(
+            event_id=f"e{i}", agent="bot", event=name, data={"step": i},
+            timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc), sequence_no=i,
+            parent_id=parent, session_id=None, depth=depth,
+        )
+
+    db = AsyncMock()
+    db.impact = AsyncMock(
+        return_value=ImpactTree(
+            "e1", 2, [node(1, "user_message", None, 0), node(2, "tool_call", "e1", 1)]
+        )
+    )
+    db.__aenter__ = AsyncMock(return_value=db)
+    db.__aexit__ = AsyncMock(return_value=None)
+    monkeypatch.setattr(cli, "_client_from_env", lambda: db)
+
+    cli.cmd_impact(argparse.Namespace(event_id="e1", depth=15))
+
+    db.impact.assert_awaited_once_with("e1", depth=15)
+    out = capsys.readouterr().out
+    assert "user_message" in out and "tool_call" in out
+    assert "ImpactTree(" not in out
