@@ -1,7 +1,5 @@
 <div align="center">
 
-<a href="https://www.producthunt.com/products/zizka-ai?embed=true&amp;utm_source=badge-top-post-badge&amp;utm_medium=badge&amp;utm_campaign=badge-zizkadb-2" target="_blank" rel="noopener noreferrer"><img alt="ZizkaDB - Open-source compliance database for AI agents | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/top-post-badge.svg?post_id=1347844&amp;theme=light&amp;period=daily&amp;t=1797845505454"></a>
-
 <a href="https://db.zizka.ai"><img src="docs/assets/zizkadb-logo.png" alt="ZizkaDB, the audit trail for AI agents in regulated industries" width="160"/></a>
 
 # ZizkaDB
@@ -32,7 +30,7 @@ Runs on your own servers with one Docker command
 
 <a href="#downloads"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FZIZKA-AI-SL%2FZizkaDB%2Fbadges%2Fdownloads.json&style=for-the-badge" height="36" alt="Total downloads, all packages (see the per-package breakdown)" /></a>
 
-<a href="https://postyourstartup.co/startup/zizkadb-1?ref=award" target="_blank"><img src="https://postyourstartup.co/api/badge/zizkadb-1/award?theme=light&week=32" alt="#1 Product of the Week on PostYourStartup" width="212" height="55" /></a>
+<a href="https://www.producthunt.com/products/zizka-ai?embed=true&amp;utm_source=badge-top-post-badge&amp;utm_medium=badge&amp;utm_campaign=badge-zizkadb-2" target="_blank" rel="noopener noreferrer"><img alt="ZizkaDB - Open-source compliance database for AI agents | Product Hunt" width="300" height="65" src="https://api.producthunt.com/widgets/embed-image/v1/top-post-badge.svg?post_id=1347844&amp;theme=light&amp;period=daily&amp;t=1797845505454"></a>
 
 </div>
 
@@ -87,6 +85,7 @@ ZizkaDB is a **compliance database for AI agents**: an audit trail with controls
 - [FAQ and docs](#more)
 - [Versioning and stability](#versioning-and-stability)
 - [Downloads](#downloads)
+- [Recognition](#recognition)
 - [Contributors](#contributors)
 
 ---
@@ -530,6 +529,10 @@ All-time downloads of every ZizkaDB package, refreshed daily. The total badge at
 | `zizkadb-openclaw` (OpenClaw plugin) | npm | [![zizkadb-openclaw npm](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FZIZKA-AI-SL%2FZizkaDB%2Fbadges%2Fdownloads-npm-zizkadb-openclaw.json)](https://npm-stat.com/charts.html?package=zizkadb-openclaw) | [npm-stat.com](https://npm-stat.com/charts.html?package=zizkadb-openclaw) · [npmjs.com](https://www.npmjs.com/package/zizkadb-openclaw) |
 
 ---
+
+## Recognition
+
+<a href="https://postyourstartup.co/startup/zizkadb-1?ref=award" target="_blank"><img src="https://postyourstartup.co/api/badge/zizkadb-1/award?theme=light&week=32" alt="#1 Product of the Week on PostYourStartup" width="212" height="55" /></a>
 
 ## Contributors
 
