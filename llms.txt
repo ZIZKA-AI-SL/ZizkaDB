@@ -3,7 +3,7 @@
 > ZizkaDB is an open-source database built for AI agents. It records every agent action as an event linked to the event that caused it, so you can see why an agent made a decision (`why`), what it knew at any past moment (`at`), and prove the history was not changed (per-agent hash chain). It is the source of truth for what an agent actually did, independent of the LLM. AGPL-3.0 (the MCP server is MIT). Runs on Postgres with Docker.
 
 Key facts:
-- Install: `pip install zizkadb-sdk` (Python) or `npm install zizkadb-sdk` (TypeScript), version 0.5. Import: `from zizkadb import ZizkaDB`.
+- Install: `pip install zizkadb-sdk` (Python) or `npm install zizkadb-sdk` (TypeScript), version 1.0. Import: `from zizkadb import ZizkaDB`.
 - Run locally: `curl -fsSL https://raw.githubusercontent.com/ZIZKA-AI-SL/ZizkaDB/main/scripts/quickstart-remote.sh | bash` starts one container (Postgres, API, dashboard) and logs a demo agent run. API on http://localhost:8000, dashboard on http://localhost:3001. The full stack (`infra/docker-compose.yml`) adds Redis and Qdrant.
 - Core calls: `log()` records an event (`parent_id` links cause and effect), `why(event_id)` walks the causal chain, `at(agent, timestamp)` replays past state, `search()` finds past events (keyword, semantic or hybrid), `context_for(agent, task)` returns ranked memory for the next prompt, `verify_chain(agent)` checks the hash chain.
 - Integrity: checksum per event, per-agent hash chain, tombstones for deletions, secret redaction before storage.
@@ -33,6 +33,7 @@ Key facts:
 - [Architecture](https://github.com/ZIZKA-AI-SL/ZizkaDB/wiki/Architecture)
 - [Architecture decisions (ADRs)](https://github.com/ZIZKA-AI-SL/ZizkaDB/tree/main/docs/adr): causal lineage, Postgres + Qdrant, audit chain
 - [Technical reference](https://db.zizka.ai/trust): data model, integrity, security, limits
+- [Paper: Tamper-Evident Causal Records for LLM Agents](https://doi.org/10.5281/zenodo.25532384): record model, GDPR erasure that keeps the chain verifiable, mapping to EU AI Act Art. 12, 19, 26(6), DORA RTS 2024/1774 and GDPR Art. 5, 17, threat model and 2,400 attack trials (Talpur, 2026, Zenodo)
 - [Telemetry and how to turn it off](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/docs/telemetry.md)
 - [Security policy](https://github.com/ZIZKA-AI-SL/ZizkaDB/blob/main/SECURITY.md)
 
