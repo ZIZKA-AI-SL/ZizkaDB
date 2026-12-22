@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use ZizkaDB in research or a publication, please cite it as below."
-title: "ZizkaDB: an open-source database for AI agents"
+title: "ZizkaDB: an open-source compliance database for AI agents"
 abstract: >-
   ZizkaDB records every AI agent action as an event linked to the event that
   caused it. It explains decisions (why), replays what an agent knew at any
@@ -13,15 +13,30 @@ authors:
 repository-code: "https://github.com/ZIZKA-AI-SL/ZizkaDB"
 url: "https://db.zizka.ai"
 license: AGPL-3.0-or-later
-version: "0.5.0"
+version: "1.0.0"
 keywords:
   - ai-agents
   - agent-memory
   - audit-log
   - causal-tracing
-  - observability
+  - audit-trail
+  - gdpr
+  - dora
   - database
   - postgres
   - mcp
   - llm
   - eu-ai-act
+preferred-citation:
+  type: article
+  title: "Tamper-Evident Causal Records for LLM Agents: Reconciling Audit Logging with the Right to Erasure"
+  authors:
+    - family-names: "Talpur"
+      given-names: "Mir Arshad Ali"
+      affiliation: "ZIZKA AI S.L."
+  year: 2026
+  month: 12
+  publisher:
+    name: "Zenodo"
+  doi: "10.5281/zenodo.25532384"
+  url: "https://doi.org/10.5281/zenodo.25532384"

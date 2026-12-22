@@ -85,6 +85,7 @@ ZizkaDB is a **compliance database for AI agents**: an audit trail with controls
 - [FAQ and docs](#more)
 - [Versioning and stability](#versioning-and-stability)
 - [Downloads](#downloads)
+- [Cite](#cite)
 - [Recognition](#recognition)
 - [Contributors](#contributors)
 
@@ -374,6 +375,8 @@ ZizkaDB produces the records these regulations ask for. It **supports** your obl
 
 A section-by-section implementation guide for legal and compliance teams: [db.zizka.ai/eu-ai-act](https://db.zizka.ai/eu-ai-act).
 
+How erasure and tamper evidence fit together, with a provision-by-provision mapping and 2,400 attack trials: the paper [Tamper-Evident Causal Records for LLM Agents: Reconciling Audit Logging with the Right to Erasure](https://doi.org/10.5281/zenodo.25532384) (Zenodo, 2026). See [Cite](#cite).
+
 ---
 
 ## One agent, and more
@@ -529,6 +532,26 @@ All-time downloads of every ZizkaDB package, refreshed daily. The total badge at
 | `zizkadb-openclaw` (OpenClaw plugin) | npm | [![zizkadb-openclaw npm](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FZIZKA-AI-SL%2FZizkaDB%2Fbadges%2Fdownloads-npm-zizkadb-openclaw.json)](https://npm-stat.com/charts.html?package=zizkadb-openclaw) | [npm-stat.com](https://npm-stat.com/charts.html?package=zizkadb-openclaw) · [npmjs.com](https://www.npmjs.com/package/zizkadb-openclaw) |
 
 ---
+
+## Cite
+
+If you use ZizkaDB or its record model in research, please cite the paper:
+
+> Talpur, M. A. A. (2026). *Tamper-Evident Causal Records for LLM Agents: Reconciling Audit Logging with the Right to Erasure* (Version 1.0). Zenodo. [https://doi.org/10.5281/zenodo.25532384](https://doi.org/10.5281/zenodo.25532384)
+
+```bibtex
+@misc{talpur2026tamper,
+  author    = {Talpur, Mir Arshad Ali},
+  title     = {Tamper-Evident Causal Records for {LLM} Agents: Reconciling Audit Logging with the Right to Erasure},
+  year      = {2026},
+  publisher = {Zenodo},
+  version   = {1.0},
+  doi       = {10.5281/zenodo.25532384},
+  url       = {https://doi.org/10.5281/zenodo.25532384}
+}
+```
+
+GitHub's **Cite this repository** button (from [CITATION.cff](CITATION.cff)) gives the same reference. The experiment scripts and raw results are in [scripts/paper](scripts/paper) and on the Zenodo record.
 
 ## Recognition
 
