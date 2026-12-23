@@ -142,24 +142,18 @@ async def test_delete_managed_account_purges_data(monkeypatch):
             "tenant_id": _TENANT_ID,
         }
     )
-    qdrant = AsyncMock()
-    qdrant.delete = AsyncMock()
-
     monkeypatch.setattr("services.account.get_pool", lambda: pool)
-    monkeypatch.setattr("services.account.get_qdrant", lambda: qdrant)
 
     await delete_managed_account(user_id=_USER_ID, tenant_id=_TENANT_ID)
 
-    qdrant.delete.assert_awaited_once()
     sql = [c.args[0] for c in conn.execute.await_args_list]
     assert len(sql) == 6
     # Lock order: tenant advisory lock, agents rows, key rows, then the deletes.
     assert "pg_advisory_xact_lock" in sql[0]
     assert "FROM agents" in sql[1] and "FOR UPDATE" in sql[1]
     assert "FROM api_keys" in sql[2] and "FOR UPDATE" in sql[2]
+    # Deleting the tenant cascades to its events and the embeddings in them.
     assert "DELETE FROM tenants" in sql[5]
-    # Vectors are purged after the transaction, once the data is gone.
-    assert qdrant.delete.await_count == 1
 
 
 @pytest.mark.asyncio

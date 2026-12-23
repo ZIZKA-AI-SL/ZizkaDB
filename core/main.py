@@ -10,7 +10,7 @@ import contextlib
 import logging
 import os
 
-from db.connection import init_db, close_db, get_pool, check_postgres, check_redis, check_qdrant
+from db.connection import init_db, close_db, get_pool, check_postgres, check_redis, check_vector_search
 from api.auth import _ensure_dev_tenant
 from api.deps import website_only
 from api.events import router as events_router
@@ -293,14 +293,15 @@ async def health():
 @app.get("/health/deep")
 async def health_deep():
     """Per-subsystem health. 503 when a required subsystem is down, so
-    orchestrators that gate on status code see the failure. Qdrant is only
-    required when embeddings are enabled."""
+    orchestrators that gate on status code see the failure. Vector search
+    (pgvector in the same Postgres) is only required when embeddings are
+    enabled."""
     from services.entitlements import embeddings_enabled
 
     checks = {
         "postgres": {**await check_postgres(), "required": True},
         "redis": {**await check_redis(), "required": True},
-        "qdrant": {**await check_qdrant(), "required": embeddings_enabled()},
+        "vector_search": {**await check_vector_search(), "required": embeddings_enabled()},
     }
     healthy = all(c.get("ok") for c in checks.values() if c["required"])
     body = {"status": "ok" if healthy else "degraded", "checks": checks}

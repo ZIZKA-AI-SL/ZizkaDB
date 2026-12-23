@@ -9,8 +9,8 @@
 # - POSTGRES_PASSWORD (and the matching DATABASE_URL) only when Docker is
 #   available and no ZizkaDB database volume exists yet: Postgres keeps the
 #   password it was created with, so changing it later would lock the API out.
-# - REDIS_PASSWORD and QDRANT_API_KEY when empty. Neither is stored in the data,
-#   so adding them to an existing install is fine.
+# - REDIS_PASSWORD when empty. It is not stored in the data, so adding it to an
+#   existing install is fine.
 # - JWT_SECRET and JWT_REFRESH_SECRET while they are empty or hold a published
 #   sample that the API refuses in production (core/main.py _DEFAULT_JWT_SECRETS).
 set -euo pipefail
@@ -65,7 +65,6 @@ if [ -z "$pg_pw" ] || [ "$pg_pw" = "zizkadb" ]; then
 fi
 
 [ -n "$(current REDIS_PASSWORD)" ] || set_value REDIS_PASSWORD "$(rand_hex 24)"
-[ -n "$(current QDRANT_API_KEY)" ] || set_value QDRANT_API_KEY "$(rand_hex 24)"
 
 for key in JWT_SECRET JWT_REFRESH_SECRET; do
   case "$(current "$key")" in

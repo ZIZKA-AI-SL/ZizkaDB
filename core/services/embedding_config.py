@@ -12,7 +12,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from db.connection import get_pool
 from services.runtime_env import is_dev_mode
 
-# All v1 models use 1536 dims (matches Postgres vector(1536) + Qdrant collection).
+# All v1 models use 1536 dims (matches events.embedding vector(1536)).
 EMBEDDING_MODELS: dict[str, list[dict]] = {
     "openai": [
         {

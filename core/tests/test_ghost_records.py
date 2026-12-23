@@ -1,17 +1,15 @@
 """Mock-based round trip for 'ghost records': an event written through
 POST /v1/events is found by POST /v1/search, and DELETE /v1/memory/forget
-removes its row and its vector, so nothing is left in the search index.
+removes its row and with it its embedding, so nothing is left to search.
 
-Postgres and Qdrant are one in-memory store and OpenAI is a fixed embedding.
-The tests assert on the fake index itself: search reads every hit back from
-Postgres, so a leftover vector never shows up in results and checking the
-search response alone would not catch one. The forget path's locks, retries
-and ordering are covered call by call in test_forget_and_health.py.
+Postgres is an in-memory store (embeddings are a column of the event row, as
+in events.embedding) and OpenAI is a fixed embedding. The vector query reads
+the same store, so a forgotten event cannot come back from search. The forget
+path's locks are covered call by call in test_forget_and_health.py.
 """
 
 import datetime
 import json
-import types
 import uuid
 from unittest.mock import AsyncMock
 
@@ -30,11 +28,13 @@ _AUTH = {"Authorization": "Bearer zizkadb_dev_local"}
 
 
 class _InMemoryStore:
-    """Events as simulated Postgres rows and Qdrant points, keyed by event id."""
+    """Events as simulated Postgres rows, keyed by event id."""
 
     def __init__(self):
         self.postgres: dict[str, dict] = {}
-        self.qdrant: dict[str, dict] = {}
+
+    def embedded(self) -> set[str]:
+        return {eid for eid, r in self.postgres.items() if r["embedding"] is not None}
 
 
 def _make_row(event_id, tenant_id, agent_id, event_type, data):
@@ -48,7 +48,7 @@ def _make_row(event_id, tenant_id, agent_id, event_type, data):
         "session_id": None,
         "sequence_no": 1,
         "timestamp": datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc),
-        "embedding": _FIXED_EMBEDDING,
+        "embedding": None,
     }
 
 
@@ -79,7 +79,6 @@ def store():
 def _patch_all(monkeypatch, store):
     """Wire the fakes into the write, search and forget paths.
 
-    Returns the fake Qdrant client, so a test can make its delete fail.
     """
     embed = AsyncMock(return_value=_FIXED_EMBEDDING)
     monkeypatch.setattr("api.search.generate_embedding", embed)
@@ -131,6 +130,11 @@ def _patch_all(monkeypatch, store):
         return []
 
     async def execute(query, *args):
+        q = " ".join(query.split())
+        if "SET embedding" in q:
+            row = store.postgres.get(str(args[1]))
+            if row is not None:
+                row["embedding"] = args[0]
         # Advisory locks and agent row locks: nothing to simulate.
         return "OK"
 
@@ -169,43 +173,23 @@ def _patch_all(monkeypatch, store):
     for target in ("services.event_write", "api.search", "api.memory"):
         monkeypatch.setattr(f"{target}.get_pool", lambda: pool)
 
-    async def upsert(**kwargs):
-        for pt in kwargs.get("points", []):
-            store.qdrant[str(pt.id)] = {"id": str(pt.id), "payload": pt.payload}
+    async def nearest(_pool, tenant_id, embedding, *, agent, limit):
+        hits = [
+            (str(r["event_id"]), 0.99)
+            for r in store.postgres.values()
+            if r["embedding"] is not None
+            and str(r["tenant_id"]) == str(tenant_id)
+            and (agent is None or r["agent_id"] == agent)
+        ]
+        return hits[:limit]
 
-    async def search(**kwargs):
-        filt = kwargs.get("query_filter")
-        hits = []
-        for pt in store.qdrant.values():
-            if filt and any(pt["payload"].get(c.key) != c.match.value for c in filt.must):
-                continue
-            hits.append(types.SimpleNamespace(id=pt["id"], score=0.99))
-        return hits
-
-    async def delete(**kwargs):
-        selector = kwargs["points_selector"]
-        if not hasattr(selector, "points"):
-            raise NotImplementedError(f"fake Qdrant: unsupported selector {selector!r}")
-        for pid in selector.points:
-            store.qdrant.pop(str(pid), None)
-
-    qdrant = AsyncMock()
-    qdrant.upsert = AsyncMock(side_effect=upsert)
-    qdrant.search = AsyncMock(side_effect=search)
-    qdrant.delete = AsyncMock(side_effect=delete)
-    for target in ("services.event_write", "api.search", "api.memory"):
-        monkeypatch.setattr(f"{target}.get_qdrant", lambda: qdrant)
+    monkeypatch.setattr("api.search.nearest_events", nearest)
 
     # Embeddings on, indexed synchronously, so the write lands in the fake
     # index before the request returns.
     monkeypatch.setenv("EMBED_SYNC", "true")
     for target in ("services.event_write", "api.search", "api.memory"):
         monkeypatch.setattr(f"{target}.embeddings_enabled", lambda: True)
-    # No real back-off between forget's Qdrant attempts.
-    monkeypatch.setattr(
-        "api.memory.asyncio", types.SimpleNamespace(sleep=AsyncMock())
-    )
-    return qdrant
 
 
 def _create_event(agent, event, data):
@@ -232,13 +216,13 @@ def _forget(key, value):
     )
 
 
-def test_forget_removes_row_and_vector(monkeypatch, store):
+def test_forget_removes_row_and_its_embedding(monkeypatch, store):
     _patch_all(monkeypatch, store)
     event_id = _create_event("ghost-test-agent", "tool_call", {"tool": "search", "query": "weather"})
     keep_id = _create_event("ghost-test-agent", "tool_call", {"tool": "browse", "query": "weather"})
 
-    # The write indexed both events under their own ids, and search finds them.
-    assert set(store.qdrant) == {event_id, keep_id}
+    # The write stored both embeddings in their rows, and search finds them.
+    assert store.embedded() == {event_id, keep_id}
     assert set(_search("weather", agent="ghost-test-agent")) == {event_id, keep_id}
 
     resp = _forget("tool", "search")
@@ -247,41 +231,22 @@ def test_forget_removes_row_and_vector(monkeypatch, store):
     assert body["vector_cleanup"] is True
     assert body["deleted_events"] == 1
 
-    # No ghost: the row and the vector are both gone; the other event stays.
+    # No ghost: the row is gone and its embedding with it; the other stays.
     assert event_id not in store.postgres
-    assert event_id not in store.qdrant
-    assert keep_id in store.postgres and keep_id in store.qdrant
+    assert store.embedded() == {keep_id}
     assert _search("weather") == [keep_id]
 
 
-def test_forget_keeps_row_and_vector_when_index_is_down(monkeypatch, store):
-    """With embeddings on, an unreachable index refuses the forget (503)
-    before any row is deleted, so a retry can still find the vector."""
-    qdrant = _patch_all(monkeypatch, store)
-    event_id = _create_event("agent-fail", "message", {"user_id": "user_fail", "text": "oops"})
-    qdrant.delete = AsyncMock(side_effect=RuntimeError("Qdrant unavailable"))
-
-    resp = _forget("user_id", "user_fail")
-
-    assert resp.status_code == 503, resp.text
-    assert qdrant.delete.await_count == 3
-    assert event_id in store.postgres
-    assert event_id in store.qdrant
-
-
-def test_forget_with_embeddings_off_reports_cleanup_false(monkeypatch, store):
-    """Embeddings off: the rows go even when Qdrant is unreachable, and the
-    response says the index was not cleaned."""
-    qdrant = _patch_all(monkeypatch, store)
+def test_forget_with_embeddings_off_still_removes_everything(monkeypatch, store):
+    """Embeddings off: nothing else to clean, the response says so."""
+    _patch_all(monkeypatch, store)
     event_id = _create_event("agent-off", "message", {"user_id": "user_off", "text": "hi"})
     monkeypatch.setattr("api.memory.embeddings_enabled", lambda: False)
-    qdrant.delete = AsyncMock(side_effect=RuntimeError("Qdrant unavailable"))
 
     resp = _forget("user_id", "user_off")
 
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["vector_cleanup"] is False
-    assert "unreachable" in body["message"]
+    assert body["vector_cleanup"] is True
     assert body["deleted_events"] == 1
     assert event_id not in store.postgres

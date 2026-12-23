@@ -80,7 +80,7 @@ done
 
 # A Postgres or Redis already running on this machine is common. Only the
 # host-side port changes; the containers still reach each other as before.
-for entry in POSTGRES_PORT:5432 REDIS_PORT:6379 QDRANT_PORT:6333 QDRANT_GRPC_PORT:6334; do
+for entry in POSTGRES_PORT:5432 REDIS_PORT:6379; do
   name="${entry%%:*}"
   port="${!name:-}"  # a value in the shell wins over infra/.env, as in compose
   [ -n "$port" ] || port="$(grep -E "^$name=" infra/.env | tail -1 | cut -d= -f2- || true)"
@@ -126,7 +126,7 @@ if [ ${#BUILD_FLAG[@]} -gt 0 ]; then
   docker pull node:20-alpine >/dev/null 2>&1 || true
 fi
 
-echo "→ Starting API + Postgres + Qdrant + Redis + Dashboard..."
+echo "→ Starting API + Postgres + Redis + Dashboard..."
 # ${arr[@]+...}: an empty array is "unbound" under set -u on macOS bash 3.2.
 # --force-recreate/--remove-orphans: the quickstart (~/.zizkadb) and a clone
 # share the compose project "infra"; recreating avoids containers left pointing

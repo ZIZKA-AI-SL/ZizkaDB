@@ -1,11 +1,11 @@
 """Regression tests for the embedding worker / GDPR forget race (#234).
 
-The worker used to select pending events, generate embeddings (slow), and
-then upsert to Qdrant unconditionally — so an event deleted by GDPR
-forget() in the meantime got its vector recreated as an orphan. The fix
-coordinates both paths on the per-event advisory lock: the worker
-re-checks existence inside the lock before upserting, and forget() holds
-the same locks while it deletes vectors and rows.
+The worker selects pending events, generates embeddings (slow), then stores
+each embedding in its event row. An event deleted by GDPR forget() in the
+meantime must not be written to (when vectors lived in a separate store, it
+came back there as an orphan). Both paths use the per-event advisory lock:
+the worker re-checks existence inside the lock before writing, and forget()
+holds the same locks while it deletes rows.
 
 Infrastructure-free: an in-memory fake pool/conn stands in for asyncpg,
 following the fake-conn convention of test_entitlements.py.
@@ -101,17 +101,6 @@ class _FakePool:
         return "OK"
 
 
-class _FakeQdrant:
-    def __init__(self, pool):
-        self._pool = pool
-        self.upserted = []
-
-    async def upsert(self, collection_name, points):
-        for point in points:
-            self.upserted.append(point.id)
-            self._pool.log.append(("upsert", point.id))
-
-
 def _row(index_status="pending"):
     return {
         "event_id": uuid.uuid4(),
@@ -125,8 +114,7 @@ def _row(index_status="pending"):
 
 def _setup(monkeypatch, rows, embedding_side_effect=None, embedding_result=None):
     pool = _FakePool(rows)
-    qdrant = _FakeQdrant(pool)
-    # The worker imports get_pool/get_qdrant/init_db/close_db from
+    # The worker imports get_pool/init_db/close_db from
     # db.connection at call time; another test module replaces that
     # module in sys.modules with a minimal stub, so patch the names on
     # the exact module object the from-import will resolve.
@@ -134,7 +122,6 @@ def _setup(monkeypatch, rows, embedding_side_effect=None, embedding_result=None)
 
     db_connection = importlib.import_module("db.connection")
     monkeypatch.setattr(db_connection, "get_pool", lambda: pool, raising=False)
-    monkeypatch.setattr(db_connection, "get_qdrant", lambda: qdrant, raising=False)
     monkeypatch.setattr(db_connection, "init_db", AsyncMock(), raising=False)
     monkeypatch.setattr(db_connection, "close_db", AsyncMock(), raising=False)
 
@@ -148,50 +135,55 @@ def _setup(monkeypatch, rows, embedding_side_effect=None, embedding_result=None)
     monkeypatch.setattr(
         "services.embeddings.generate_embedding", fake_generate_embedding
     )
-    return pool, qdrant
+    return pool
+
+
+def _stored(pool):
+    """Event ids whose embedding the worker wrote."""
+    return [eid for kind, eid in pool.log if kind == "update_indexed"]
 
 
 @pytest.mark.asyncio
 async def test_worker_does_not_recreate_vector_for_forgotten_event(monkeypatch):
     """The #234 race: the worker selects a pending event, forget()
     deletes it while the embedding is being generated, and the worker
-    must not upsert the vector afterwards."""
+    must not write the embedding afterwards."""
     row = _row()
     event_id = row["event_id"]
 
     def forget_commits(pool):
         pool.table.pop(event_id, None)
 
-    pool, qdrant = _setup(
+    pool = _setup(
         monkeypatch, [row], embedding_side_effect=forget_commits
     )
     processed = await embed_worker.process_pending_batch()
     assert processed == 0
-    assert qdrant.upserted == []
+    assert _stored(pool) == []
 
 
 @pytest.mark.asyncio
 async def test_worker_indexes_pending_event_under_lock(monkeypatch):
     row = _row()
-    pool, qdrant = _setup(monkeypatch, [row])
+    pool = _setup(monkeypatch, [row])
     processed = await embed_worker.process_pending_batch()
     assert processed == 1
-    assert qdrant.upserted == [str(row["event_id"])]
+    assert _stored(pool) == [str(row["event_id"])]
     assert pool.table[row["event_id"]]["index_status"] == "indexed"
     kinds = [kind for kind, _ in pool.log]
     assert "lock" in kinds
-    assert kinds.index("lock") < kinds.index("upsert")
+    assert kinds.index("lock") < kinds.index("update_indexed")
 
 
 @pytest.mark.asyncio
 async def test_worker_marks_failed_when_embedding_fails(monkeypatch):
     row = _row()
-    pool, qdrant = _setup(
+    pool = _setup(
         monkeypatch, [row], embedding_result=RuntimeError("provider down")
     )
     processed = await embed_worker.process_pending_batch()
     assert processed == 0
-    assert qdrant.upserted == []
+    assert _stored(pool) == []
     assert pool.table[row["event_id"]]["index_status"] == "failed"
 
 
@@ -227,7 +219,7 @@ async def test_batch_query_skips_events_not_yet_due(monkeypatch):
     """The unit suite has no real Postgres: at least pin the retry-time filter."""
     seen = {}
     row = _row()
-    pool, _ = _setup(monkeypatch, [row], embedding_result=RuntimeError("provider down"))
+    pool = _setup(monkeypatch, [row], embedding_result=RuntimeError("provider down"))
     original_fetch = pool.fetch
 
     async def fetch(query, *args):

@@ -1,12 +1,12 @@
 """Round-trip tests for POST /v1/search.
 
 Covers the write -> search path end to end at the router level: an event is
-written (mocked), then searched back (mocked Qdrant + Postgres), verifying
+written (mocked), then searched back (mocked vector query + Postgres), verifying
 results are non-empty, correctly scored, and correctly scoped to the
 requesting tenant.
 """
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,13 +31,6 @@ class TestSearchRoundTrip:
     def teardown_method(self):
         app.dependency_overrides.pop(get_tenant, None)
 
-    @staticmethod
-    def _make_hit(event_id: str, score: float):
-        hit = MagicMock()
-        hit.id = event_id
-        hit.score = score
-        return hit
-
     @pytest.fixture
     def mock_row(self):
         import datetime
@@ -53,22 +46,20 @@ class TestSearchRoundTrip:
             "sequence_no": 1,
         }
 
-    def test_search_returns_indexed_event(self, monkeypatch, mock_row):
-        """An event that was successfully embedded and upserted must come back
-        in search results with a usable score — the core write-then-search
-        round trip."""
-        qdrant = AsyncMock()
-        qdrant.search.return_value = [self._make_hit(_EVENT_ID, 0.87)]
-        monkeypatch.setattr("api.search.get_qdrant", lambda: qdrant)
-
+    @staticmethod
+    def _patch(monkeypatch, hits, rows=()):
+        nearest = AsyncMock(return_value=hits)
+        monkeypatch.setattr("api.search.nearest_events", nearest)
         pool = AsyncMock()
-        pool.fetch.return_value = [mock_row]
+        pool.fetch.return_value = list(rows)
         monkeypatch.setattr("api.search.get_pool", lambda: pool)
+        monkeypatch.setattr("api.search.generate_embedding", AsyncMock(return_value=[0.1] * 1536))
+        return nearest, pool
 
-        monkeypatch.setattr(
-            "api.search.generate_embedding",
-            AsyncMock(return_value=[0.1] * 1536),
-        )
+    def test_search_returns_indexed_event(self, monkeypatch, mock_row):
+        """An event that was embedded comes back in search results with its
+        similarity as the score: the core write-then-search round trip."""
+        self._patch(monkeypatch, [(_EVENT_ID, 0.87)], [mock_row])
 
         response = client.post("/v1/search", json={"query": "hello", "mode": "semantic", "include_superseded": True})
 
@@ -78,20 +69,10 @@ class TestSearchRoundTrip:
         assert body["results"][0]["event_id"] == _EVENT_ID
         assert body["results"][0]["score"] == 0.87
 
-    def test_search_empty_when_no_qdrant_hits(self, monkeypatch):
+    def test_search_empty_when_no_vector_hits(self, monkeypatch):
         """No vectors matched (e.g. nothing indexed yet) -> empty results,
-        not an error, and Postgres is never queried."""
-        qdrant = AsyncMock()
-        qdrant.search.return_value = []
-        monkeypatch.setattr("api.search.get_qdrant", lambda: qdrant)
-
-        pool = AsyncMock()
-        monkeypatch.setattr("api.search.get_pool", lambda: pool)
-
-        monkeypatch.setattr(
-            "api.search.generate_embedding",
-            AsyncMock(return_value=[0.1] * 1536),
-        )
+        not an error, and the events are never fetched."""
+        _, pool = self._patch(monkeypatch, [])
 
         response = client.post("/v1/search", json={"query": "hello", "mode": "semantic", "include_superseded": True})
 
@@ -113,53 +94,16 @@ class TestSearchRoundTrip:
         assert response.status_code == 400
         assert "embedding" in response.json()["detail"].lower()
 
-    def test_search_scores_survive_id_type_mismatch(self, monkeypatch, mock_row):
-        """Qdrant point IDs and Postgres event_id rows must be matched
-        consistently regardless of whether the point id comes back as a
-        UUID object, str, or int-like value from the client library."""
-        qdrant = AsyncMock()
-        # Simulate qdrant-client handing back a non-str id representation.
-        qdrant.search.return_value = [self._make_hit(_EVENT_ID, 0.42)]
-        monkeypatch.setattr("api.search.get_qdrant", lambda: qdrant)
-
-        pool = AsyncMock()
-        pool.fetch.return_value = [mock_row]
-        monkeypatch.setattr("api.search.get_pool", lambda: pool)
-
-        monkeypatch.setattr(
-            "api.search.generate_embedding",
-            AsyncMock(return_value=[0.1] * 1536),
-        )
-
-        response = client.post("/v1/search", json={"query": "hello", "mode": "semantic", "include_superseded": True})
-
-        body = response.json()
-        assert body["results"][0]["score"] == 0.42
-
-    def test_search_does_not_leak_other_tenants_filter(self, monkeypatch, mock_row):
-        """The Qdrant query filter must scope by the requesting tenant_id."""
-        qdrant = AsyncMock()
-        qdrant.search.return_value = [self._make_hit(_EVENT_ID, 0.5)]
-        monkeypatch.setattr("api.search.get_qdrant", lambda: qdrant)
-
-        pool = AsyncMock()
-        pool.fetch.return_value = [mock_row]
-        monkeypatch.setattr("api.search.get_pool", lambda: pool)
-
-        monkeypatch.setattr(
-            "api.search.generate_embedding",
-            AsyncMock(return_value=[0.1] * 1536),
-        )
+    def test_search_is_scoped_to_the_requesting_tenant(self, monkeypatch, mock_row):
+        """The vector query and the event fetch both use the caller's tenant."""
+        nearest, pool = self._patch(monkeypatch, [(_EVENT_ID, 0.5)], [mock_row])
 
         client.post("/v1/search", json={"query": "hello", "mode": "semantic", "include_superseded": True})
 
-        _, kwargs = qdrant.search.call_args
-        must_conditions = kwargs["query_filter"].must
-        tenant_conditions = [
-            c for c in must_conditions if c.key == "tenant_id"
-        ]
-        assert len(tenant_conditions) == 1
-        assert tenant_conditions[0].match.value == _TENANT["tenant_id"]
+        args, kwargs = nearest.call_args
+        assert args[1] == _TENANT["tenant_id"]
+        assert kwargs["agent"] is None
+        assert pool.fetch.call_args.args[-1] == _TENANT["tenant_id"]
 
 
 class TestSearchAgentScope:

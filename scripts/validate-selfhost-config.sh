@@ -53,7 +53,7 @@ else
 fi
 
 # Required vars
-for var in DATABASE_URL REDIS_URL QDRANT_URL JWT_SECRET JWT_REFRESH_SECRET; do
+for var in DATABASE_URL REDIS_URL JWT_SECRET JWT_REFRESH_SECRET; do
   if [ -z "${!var:-}" ]; then
     fail "$var is not set"
   else
@@ -136,7 +136,7 @@ if [ "$PRODUCTION_MODE" -eq 1 ]; then
     zizkadb) warn "POSTGRES_PASSWORD is the default — fine while port 5432 stays on 127.0.0.1; run: bash scripts/init-secrets.sh (new installs) or see wiki/Self-Hosting.md" ;;
     *) ok "POSTGRES_PASSWORD set" ;;
   esac
-  for var in REDIS_PASSWORD QDRANT_API_KEY; do
+  for var in REDIS_PASSWORD; do
     if [ -z "${!var:-}" ]; then
       warn "$var unset — run: bash scripts/init-secrets.sh"
     else
@@ -188,7 +188,6 @@ check_port() {
 
 check_port "API" "http://localhost:8000/health"
 check_port "Deep health" "http://localhost:8000/health/deep"
-check_port "Qdrant" "http://localhost:${QDRANT_PORT:-6333}/"
 check_port "Dashboard" "http://127.0.0.1:3001/login"
 
 # Python SDK

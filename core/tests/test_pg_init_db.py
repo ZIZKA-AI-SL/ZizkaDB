@@ -80,24 +80,40 @@ async def test_restart_keeps_existing_rows(pg_db):
     assert name == "acme"
 
 
-async def test_empty_qdrant_url_skips_qdrant_when_embeddings_off(pg_db, monkeypatch):
-    """The single-container quickstart ships no Qdrant: QDRANT_URL="" must boot."""
+async def test_vector_search_is_ready_after_init(pg_db):
+    """Start-up leaves pgvector, the embedding column and its HNSW index in
+    place, and reports them in /health/deep."""
+    assert await pg_db.fetchval(
+        "SELECT 1 FROM information_schema.columns WHERE table_name = 'events' AND column_name = 'embedding'"
+    ) == 1
+    assert await pg_db.fetchval(
+        "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+        "WHERE c.relname = 'idx_events_embedding'"
+    ) is True
+    health = await connection.check_vector_search()
+    assert health["ok"] is True
+    assert health["pgvector"]
+
+
+async def test_old_install_without_embedding_column_gets_it(pg_db):
+    await pg_db.execute("DROP INDEX idx_events_embedding")
+    await pg_db.execute("ALTER TABLE events DROP COLUMN embedding")
     await connection.close_db()
-    monkeypatch.setattr(connection, "_qdrant", None)
-    monkeypatch.setenv("QDRANT_URL", "")
 
     await connection.init_db()
 
-    assert await connection.get_pool().fetchval("SELECT 1") == 1
-    assert (await connection.check_qdrant())["ok"] is False
-    with pytest.raises(RuntimeError, match="Qdrant not initialized"):
-        connection.get_qdrant()
+    pool = connection.get_pool()
+    assert await pool.fetchval(
+        "SELECT 1 FROM pg_class WHERE relname = 'idx_events_embedding'"
+    ) == 1
 
 
-async def test_empty_qdrant_url_refused_when_embeddings_on(pg_db, monkeypatch):
+async def test_leftover_qdrant_url_only_warns(pg_db, monkeypatch, caplog):
     await connection.close_db()
-    monkeypatch.setenv("QDRANT_URL", "")
+    monkeypatch.setenv("QDRANT_URL", "http://qdrant:6333")
     monkeypatch.setenv("EMBEDDINGS_ENABLED", "true")
 
-    with pytest.raises(RuntimeError, match="QDRANT_URL is empty"):
+    with caplog.at_level("WARNING"):
         await connection.init_db()
+
+    assert "QDRANT_URL is set but no longer used" in caplog.text

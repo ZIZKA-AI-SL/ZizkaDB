@@ -74,23 +74,15 @@ def mock_pool(monkeypatch):
     return pool
 
 
-@pytest.fixture
-def mock_qdrant(monkeypatch):
-    qdrant = AsyncMock()
-
-    monkeypatch.setattr(
-        "services.event_write.get_qdrant",
-        lambda: qdrant,
-    )
-
-    return qdrant
+def _embedding_writes(pool):
+    """The UPDATEs that stored an embedding in the event row."""
+    return [c for c in pool.execute.await_args_list if "SET embedding" in c.args[0]]
 
 
 @pytest.mark.asyncio
 async def test_write_event_success(
     monkeypatch,
     mock_pool,
-    mock_qdrant,
 ):
     monkeypatch.setattr("services.event_write.embeddings_enabled", lambda: True)
     monkeypatch.setenv("EMBED_SYNC", "true")
@@ -118,14 +110,13 @@ async def test_write_event_success(
 
     # embedding UPDATE + usage_daily meter run on the pool, outside the write txn
     assert mock_pool.execute.await_count >= 2
-    mock_qdrant.upsert.assert_awaited_once()
+    assert len(_embedding_writes(mock_pool)) == 1
 
 
 @pytest.mark.asyncio
 async def test_write_event_pending_when_async_embed(
     monkeypatch,
     mock_pool,
-    mock_qdrant,
 ):
     monkeypatch.setattr("services.event_write.embeddings_enabled", lambda: True)
     monkeypatch.delenv("EMBED_SYNC", raising=False)
@@ -143,14 +134,13 @@ async def test_write_event_pending_when_async_embed(
 
     assert result["indexed"] is False
     assert result["index_status"] == "pending"
-    mock_qdrant.upsert.assert_not_called()
+    assert _embedding_writes(mock_pool) == []
 
 
 @pytest.mark.asyncio
 async def test_write_event_without_embedding(
     monkeypatch,
     mock_pool,
-    mock_qdrant,
 ):
     monkeypatch.setattr(
         "services.event_write.event_to_text",
@@ -169,7 +159,7 @@ async def test_write_event_without_embedding(
         data={},
     )
 
-    mock_qdrant.upsert.assert_not_called()
+    assert _embedding_writes(mock_pool) == []
     assert result["indexed"] is False
 
 
@@ -177,7 +167,6 @@ async def test_write_event_without_embedding(
 async def test_embedding_failure_does_not_fail_request(
     monkeypatch,
     mock_pool,
-    mock_qdrant,
 ):
     monkeypatch.setattr("services.event_write.embeddings_enabled", lambda: True)
     monkeypatch.setenv("EMBED_SYNC", "true")
@@ -204,7 +193,7 @@ async def test_embedding_failure_does_not_fail_request(
     assert result["event_id"] == "12345678-1234-1234-1234-123456789abc"
     assert result["indexed"] is False
     assert result["index_status"] == "failed"
-    mock_qdrant.upsert.assert_not_called()
+    assert _embedding_writes(mock_pool) == []
 
 
 @pytest.mark.asyncio
@@ -230,11 +219,6 @@ async def test_usage_meter_failure_does_not_fail_request(
     monkeypatch.setattr(
         "services.event_write.get_pool",
         lambda: pool,
-    )
-
-    monkeypatch.setattr(
-        "services.event_write.get_qdrant",
-        lambda: AsyncMock(),
     )
 
     monkeypatch.setattr(
@@ -407,7 +391,6 @@ async def test_event_longer_than_the_column_is_rejected_with_400(mock_pool, leng
 async def test_write_event_inserts_v2_checksum_of_canonical_values(
     monkeypatch,
     mock_pool,
-    mock_qdrant,
 ):
     """The checksum hashes the values Postgres canonicalised (what the verifier
     reads back) and is written by the INSERT itself: one row write per event."""

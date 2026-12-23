@@ -7,7 +7,7 @@
 # Port 3001 serves the dashboard and the API (/v1) together; 8000 is the API alone.
 # Local one-click mode, with the well-known zizkadb_dev_local API key:
 #   docker run -e ENV=development -p 127.0.0.1:8000:8000 -p 127.0.0.1:3001:3001 ...
-# Multi-container or semantic search (Qdrant): use infra/docker-compose.yml.
+# Multi-container (separate Postgres and Redis): use infra/docker-compose.yml.
 #
 # Build from the repo root:
 #   docker build -f infra/allinone/Dockerfile -t zizkadb .
@@ -67,15 +67,14 @@ RUN chmod +x /opt/zizkadb/entrypoint.sh
 
 # ENV=production unless the operator passes ENV=development. The entrypoint
 # generates the database password, JWT secrets and SELFHOST_ADMIN_TOKEN once and
-# keeps them in /data/secrets.env. QDRANT_URL="" runs without Qdrant (embeddings
-# are off by default on self-host). Only the in-container front proxy is
+# keeps them in /data/secrets.env. Embeddings are off by default on self-host;
+# with EMBEDDINGS_ENABLED=true the vectors are kept in the bundled Postgres. Only the in-container front proxy is
 # trusted for X-Forwarded-For; behind another proxy, add its address range.
 ENV ENV=production \
     DEPLOYMENT_MODE=self_hosted \
     EMBEDDINGS_ENABLED=false \
     TRUSTED_PROXIES=127.0.0.1,::1 \
     REDIS_URL=redis://127.0.0.1:6379 \
-    QDRANT_URL="" \
     COMMUNITY_UPLOAD_DIR=/data/community_uploads \
     NEXT_TELEMETRY_DISABLED=1
 

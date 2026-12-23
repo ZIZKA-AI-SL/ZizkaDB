@@ -74,11 +74,6 @@ async def test_a_forget_seals_its_tombstones_with_a_chained_receipt(pg_db):
 
 async def test_a_forget_across_two_agents_writes_one_receipt_each(pg_db, monkeypatch):
     monkeypatch.setenv("DEPLOYMENT_MODE", "managed")  # several agents are Cloud only
-
-    async def vectors_deleted(event_ids, tenant):
-        return True
-
-    monkeypatch.setattr("api.memory._delete_vectors", vectors_deleted)
     tenant_id = await _tenant(pg_db)
     for agent in ("alpha", "beta"):
         await _write(tenant_id, "gone", agent=agent)
@@ -431,7 +426,7 @@ async def _erasure_split_over_two_pages(tenant_id: str, monkeypatch) -> None:
 
 
 async def _delete_agent(pool, tenant_id: str) -> None:
-    """What DELETE /v1/agents/{id} does to the tables (without Qdrant)."""
+    """What DELETE /v1/agents/{id} does to the tables."""
     for table in ("event_tombstones", "events", "agents"):
         await pool.execute(f"DELETE FROM {table} WHERE tenant_id = $1", tenant_id)
 

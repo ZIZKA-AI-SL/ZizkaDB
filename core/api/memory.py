@@ -17,7 +17,7 @@ import json
 import logging
 
 from api.deps import get_tenant, assert_agent_allowed, is_unbound_api_key, get_writer_tenant
-from db.connection import get_pool, get_qdrant
+from db.connection import get_pool
 from services.audit_chain import delete_and_tombstone, lock_events
 from api.search import vector_search
 from services.embeddings import generate_embedding
@@ -344,7 +344,7 @@ async def forget(
     """
     Delete all events where data (or, with ``field: "metadata"``, metadata)
     contains a specific key-value pair.
-    Also removes the vectors from Qdrant.
+    Their embeddings go with them (they are stored in the same rows).
 
     Examples:
         await db.forget(filter_key="user_id", filter_value="user_123")
@@ -398,23 +398,11 @@ async def forget(
 
             # Serialize against the embedding worker (#234): take the
             # per-event advisory lock (the codebase's pattern, cf.
-            # services/api_keys) before deleting vectors and rows, so a
-            # worker that already selected one of these events cannot
-            # recreate its vector once the deletion commits. Locks are
-            # taken in sorted order so concurrent forgets cannot
-            # deadlock, and released when the transaction ends.
+            # services/api_keys) before deleting rows, so a worker that
+            # already selected one of these events waits, then finds the
+            # row gone. Locks are taken in sorted order so concurrent
+            # forgets cannot deadlock, and released when the transaction ends.
             await lock_events(conn, event_ids)
-
-            # Vectors first: if the search index can't be cleaned, keep
-            # the Postgres rows so a retry can still find (and delete)
-            # the vectors. Deleting a missing Qdrant point is a no-op,
-            # so retries are idempotent. Raising here rolls the
-            # transaction back, so nothing is deleted.
-            vector_cleanup = await _delete_vectors(event_ids, tenant_id)
-            if not vector_cleanup and embeddings_enabled():
-                raise service_unavailable(
-                    "Search index unavailable; nothing was deleted. Retry forget shortly."
-                )
 
             # Delete and keep tombstones in one statement, so the chain still
             # verifies and the count is what this call deleted: an overlapping
@@ -423,57 +411,24 @@ async def forget(
 
     # Never log the forgotten value itself (it is usually personal data).
     log.info(
-        "GDPR forget: tenant=%s key=%s value_sha256=%s deleted=%s vector_cleanup=%s",
+        "GDPR forget: tenant=%s key=%s value_sha256=%s deleted=%s",
         tenant_id,
         body.filter_key,
         hashlib.sha256(body.filter_value.encode()).hexdigest()[:12],
         deleted,
-        vector_cleanup,
     )
-
-    message = f"Deleted {deleted} events."
-    if vector_cleanup:
-        message += " Vectors removed from search index."
-    else:
-        message += " Search index was unreachable; vector cleanup skipped."
 
     return {
         "deleted_events": deleted,
-        "vector_cleanup": vector_cleanup,
+        # Kept for clients that read it: embeddings are deleted with their
+        # rows, in the same transaction, so this is always true.
+        "vector_cleanup": True,
         "filter": {
             "key": body.filter_key,
             "value": body.filter_value,
         },
-        "message": message,
+        "message": f"Deleted {deleted} events and their embeddings.",
     }
-
-
-_VECTOR_DELETE_ATTEMPTS = 3
-
-
-async def _delete_vectors(event_ids: list, tenant_id: str) -> bool:
-    """Delete event vectors from Qdrant with retries. Returns True on success."""
-    from qdrant_client.models import PointIdsList
-
-    points = PointIdsList(points=[str(eid) for eid in event_ids])
-    for attempt in range(1, _VECTOR_DELETE_ATTEMPTS + 1):
-        try:
-            await get_qdrant().delete(
-                collection_name="agent_events",
-                points_selector=points,
-            )
-            return True
-        except Exception as e:
-            log.warning(
-                "Qdrant delete attempt %d/%d failed for tenant %s: %s",
-                attempt,
-                _VECTOR_DELETE_ATTEMPTS,
-                tenant_id,
-                e,
-            )
-            if attempt < _VECTOR_DELETE_ATTEMPTS:
-                await asyncio.sleep(0.5 * attempt)
-    return False
 
 
 # ─────────────────────────────────────────

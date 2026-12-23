@@ -253,7 +253,7 @@ class TestPublishedJwtSecretsAreRefused:
         # and the script never looks for Docker volumes.
         env_file.write_text(
             "POSTGRES_PASSWORD=already-unique\nREDIS_PASSWORD=set\n"
-            f"QDRANT_API_KEY=set\nJWT_SECRET={value}\nJWT_REFRESH_SECRET={value}\n"
+            f"JWT_SECRET={value}\nJWT_REFRESH_SECRET={value}\n"
         )
         subprocess.run(
             ["bash", str(_INIT_SECRETS), str(env_file)],

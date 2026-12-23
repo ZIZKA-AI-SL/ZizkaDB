@@ -6,7 +6,7 @@ import logging
 import os
 from datetime import datetime, timedelta, timezone
 
-from db.connection import get_pool, get_qdrant, QDRANT_COLLECTION
+from db.connection import get_pool
 from services.agent_limits import lock_tenant
 from services.billing import fetch_user_billing
 
@@ -75,23 +75,6 @@ async def grant_retention_trial(*, user_id: str) -> dict:
     }
 
 
-async def _purge_tenant_vectors(tenant_id: str) -> None:
-    try:
-        from qdrant_client.models import FieldCondition, Filter, FilterSelector, MatchValue
-
-        qdrant = get_qdrant()
-        await qdrant.delete(
-            collection_name=QDRANT_COLLECTION,
-            points_selector=FilterSelector(
-                filter=Filter(
-                    must=[FieldCondition(key="tenant_id", match=MatchValue(value=tenant_id))]
-                )
-            ),
-        )
-    except Exception as e:
-        log.warning("Qdrant purge for tenant %s failed: %s", tenant_id, e)
-
-
 async def delete_managed_account(*, user_id: str, tenant_id: str) -> None:
     if not managed_cloud_only():
         raise ValueError("Account deletion is only available on managed cloud")
@@ -147,6 +130,5 @@ async def delete_managed_account(*, user_id: str, tenant_id: str) -> None:
     # added a vector, and once the tenant is gone no new event can. (The embed
     # worker can still upsert one for a deleted row: #330.) A failed delete
     # leaves its data's vectors in place.
-    await _purge_tenant_vectors(tid)
 
     log.info("Managed account deleted user_id=%s tenant_id=%s", user_id, tid)

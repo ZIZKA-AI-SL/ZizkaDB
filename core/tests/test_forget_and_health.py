@@ -81,17 +81,13 @@ class _FakePool:
         return _FakeAcquire(self._conn)
 
 
-def _setup_forget(monkeypatch, qdrant_side_effect, embeddings_on=True):
+def _setup_forget(monkeypatch, embeddings_on=True):
     rows = [{"event_id": uuid.uuid4()}, {"event_id": uuid.uuid4()}]
     conn = _FakeConn(rows)
     pool = _FakePool(conn)
-    qdrant = AsyncMock()
-    qdrant.delete.side_effect = qdrant_side_effect
     monkeypatch.setattr("api.memory.get_pool", lambda: pool)
-    monkeypatch.setattr("api.memory.get_qdrant", lambda: qdrant)
     monkeypatch.setattr("api.memory.embeddings_enabled", lambda: embeddings_on)
-    monkeypatch.setattr("api.memory.asyncio.sleep", AsyncMock())
-    return pool, conn, qdrant
+    return pool, conn
 
 
 def _body():
@@ -101,56 +97,28 @@ def _body():
 # ── forget ────────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_forget_qdrant_down_returns_503_and_keeps_rows(monkeypatch):
-    pool, conn, qdrant = _setup_forget(monkeypatch, RuntimeError("qdrant down"))
-    with pytest.raises(HTTPException) as exc:
-        await forget(_body(), tenant=dict(SCOPED_TENANT))
-    assert exc.value.status_code == 503
-    assert qdrant.delete.await_count == 3
-    assert conn.delete_count() == 0
-
-
-@pytest.mark.asyncio
-async def test_forget_retries_then_succeeds(monkeypatch):
-    pool, conn, qdrant = _setup_forget(monkeypatch, [RuntimeError("blip"), None])
+async def test_forget_deletes_rows_with_their_embeddings(monkeypatch):
+    # Embeddings are columns of the deleted rows: one transaction, nothing
+    # left in a second store, so the cleanup is always complete.
+    pool, conn = _setup_forget(monkeypatch)
     out = await forget(_body(), tenant=dict(SCOPED_TENANT))
-    assert qdrant.delete.await_count == 2
     assert conn.delete_count() == 1
     assert out["vector_cleanup"] is True
     assert out["deleted_events"] == 2
-
-
-@pytest.mark.asyncio
-async def test_forget_vectors_deleted_before_rows(monkeypatch):
-    order = []
-    rows = [{"event_id": uuid.uuid4()}, {"event_id": uuid.uuid4()}]
-
-    def on_execute(query, args):
-        if "DELETE FROM events" in query:
-            order.append("postgres")
-
-    conn = _FakeConn(rows, on_execute=on_execute)
-    qdrant = AsyncMock()
-    qdrant.delete.side_effect = lambda **kw: order.append("qdrant")
-    monkeypatch.setattr("api.memory.get_pool", lambda: _FakePool(conn))
-    monkeypatch.setattr("api.memory.get_qdrant", lambda: qdrant)
-    monkeypatch.setattr("api.memory.embeddings_enabled", lambda: True)
-    monkeypatch.setattr("api.memory.asyncio.sleep", AsyncMock())
-    await forget(_body(), tenant=dict(SCOPED_TENANT))
-    assert order == ["qdrant", "postgres"]
+    assert out["message"] == "Deleted 2 events and their embeddings."
 
 
 @pytest.mark.asyncio
 async def test_forget_embeddings_off_still_deletes_rows(monkeypatch):
-    pool, conn, _ = _setup_forget(monkeypatch, RuntimeError("no qdrant"), embeddings_on=False)
+    pool, conn = _setup_forget(monkeypatch, embeddings_on=False)
     out = await forget(_body(), tenant=dict(SCOPED_TENANT))
     assert conn.delete_count() == 1
-    assert out["vector_cleanup"] is False
+    assert out["vector_cleanup"] is True
 
 
 @pytest.mark.asyncio
 async def test_forget_never_logs_raw_value(monkeypatch, caplog):
-    _setup_forget(monkeypatch, [RuntimeError("blip"), None])
+    _setup_forget(monkeypatch)
     with caplog.at_level(logging.DEBUG):
         await forget(_body(), tenant=dict(SCOPED_TENANT))
     assert "GDPR forget" in caplog.text
@@ -160,11 +128,11 @@ async def test_forget_never_logs_raw_value(monkeypatch, caplog):
 @pytest.mark.asyncio
 async def test_forget_locks_each_event_before_deleting(monkeypatch):
     # #234: forget must hold the per-event advisory lock while it deletes
-    # vectors and rows, so the embedding worker cannot recreate a vector
-    # for an event being forgotten. All locks are taken in one statement, in
+    # rows, so the embedding worker cannot write an embedding for an event
+    # being forgotten. All locks are taken in one statement, in
     # byte-wise id order (the order 0.5.0 used, so mixed images can't
     # deadlock during a rolling deploy), and always precede the row DELETE.
-    pool, conn, qdrant = _setup_forget(monkeypatch, None)
+    pool, conn = _setup_forget(monkeypatch)
     await forget(_body(), tenant=dict(SCOPED_TENANT))
     assert conn.lock_args() == [[r["event_id"] for r in conn.rows]]
     assert "hashtext(id)" in conn.lock_queries()[0]
@@ -183,21 +151,20 @@ async def test_forget_reports_the_rows_its_delete_removed(monkeypatch):
     rows = [{"event_id": uuid.uuid4()}, {"event_id": uuid.uuid4()}]
     conn = _FakeConn(rows, deleted=1)
     monkeypatch.setattr("api.memory.get_pool", lambda: _FakePool(conn))
-    monkeypatch.setattr("api.memory.get_qdrant", AsyncMock)
     monkeypatch.setattr("api.memory.embeddings_enabled", lambda: True)
     out = await forget(_body(), tenant=dict(SCOPED_TENANT))
     assert out["deleted_events"] == 1
-    assert out["message"].startswith("Deleted 1 events.")
+    assert out["message"] == "Deleted 1 events and their embeddings."
 
 
 # ── /health/deep ──────────────────────────────────────────────────────────────
 
-def _health(monkeypatch, pg=True, redis=True, qdrant=True, embeddings_on=True):
+def _health(monkeypatch, pg=True, redis=True, vector=True, embeddings_on=True):
     import main
 
     monkeypatch.setattr(main, "check_postgres", AsyncMock(return_value={"ok": pg}))
     monkeypatch.setattr(main, "check_redis", AsyncMock(return_value={"ok": redis}))
-    monkeypatch.setattr(main, "check_qdrant", AsyncMock(return_value={"ok": qdrant}))
+    monkeypatch.setattr(main, "check_vector_search", AsyncMock(return_value={"ok": vector}))
     monkeypatch.setattr("services.entitlements.embeddings_enabled", lambda: embeddings_on)
     return TestClient(main.app).get("/health/deep")
 
@@ -216,14 +183,15 @@ def test_health_deep_redis_down_is_503(monkeypatch):
     assert body["checks"]["redis"]["ok"] is False
 
 
-def test_health_deep_qdrant_optional_when_embeddings_off(monkeypatch):
-    r = _health(monkeypatch, qdrant=False, embeddings_on=False)
+def test_health_deep_vector_search_optional_when_embeddings_off(monkeypatch):
+    r = _health(monkeypatch, vector=False, embeddings_on=False)
     assert r.status_code == 200
-    assert r.json()["checks"]["qdrant"]["required"] is False
+    assert r.json()["checks"]["vector_search"]["required"] is False
+    assert "qdrant" not in r.json()["checks"]
 
 
-def test_health_deep_qdrant_required_when_embeddings_on(monkeypatch):
-    r = _health(monkeypatch, qdrant=False, embeddings_on=True)
+def test_health_deep_vector_search_required_when_embeddings_on(monkeypatch):
+    r = _health(monkeypatch, vector=False, embeddings_on=True)
     assert r.status_code == 503
 
 

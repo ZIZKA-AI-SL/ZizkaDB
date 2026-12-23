@@ -27,17 +27,6 @@ services:
       timeout: 5s
       retries: 5
 
-  qdrant:
-    image: qdrant/qdrant:v1.13.5
-    container_name: zizkadb_qdrant
-    ports:
-      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
-      - "127.0.0.1:${QDRANT_GRPC_PORT:-6334}:6334"
-    volumes:
-      - qdrant_data:/qdrant/storage
-    environment:
-      QDRANT__SERVICE__GRPC_PORT: 6334
-
   redis:
     image: redis:7-alpine
     container_name: zizkadb_redis
@@ -60,7 +49,6 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-zizkadb}:${POSTGRES_PASSWORD:-zizkadb}@postgres:5432/${POSTGRES_DB:-zizkadb}
-      QDRANT_URL: http://qdrant:6333
       REDIS_URL: redis://redis:6379
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-production}
@@ -104,5 +92,4 @@ services:
 
 volumes:
   postgres_data:
-  qdrant_data:
   redis_data:

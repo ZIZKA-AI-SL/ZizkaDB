@@ -1,4 +1,4 @@
-# CI golden-path: single API worker avoids multi-process init races on Qdrant.
+# CI golden-path: a single API worker.
 services:
   api:
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 1

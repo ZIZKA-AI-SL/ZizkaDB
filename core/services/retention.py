@@ -39,8 +39,6 @@ def default_retention_days() -> int | None:
 
 async def purge_expired(pool, *, batch: int = PURGE_BATCH) -> int:
     """Delete expired events for every agent; returns how many were deleted."""
-    from api.memory import _delete_vectors
-
     default_days = default_retention_days()
     agents = await pool.fetch(
         """
@@ -67,16 +65,13 @@ async def purge_expired(pool, *, batch: int = PURGE_BATCH) -> int:
                     )]
                     if not ids:
                         break
-                    # Same locks as forget(), so the embed worker cannot
-                    # re-create a vector for a row being deleted. Taken before
+                    # Same locks as forget(), so the embed worker waits for
+                    # this pass instead of writing a row being deleted. Taken before
                     # any row lock, in forget()'s order, so a forget or the
                     # embed worker makes this pass wait instead of deadlocking.
                     # A row a concurrent forget deleted meanwhile is simply not
                     # counted by delete_and_tombstone().
                     await lock_events(conn, ids)
-                    if embeddings_enabled() and not await _delete_vectors(ids, str(agent["tenant_id"])):
-                        log.warning("Retention skipped a batch: search index unavailable")
-                        return total
                     deleted = await delete_and_tombstone(
                         conn, str(agent["tenant_id"]), ids, "retention"
                     )

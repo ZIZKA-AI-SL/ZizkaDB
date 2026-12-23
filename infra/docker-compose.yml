@@ -36,36 +36,6 @@ services:
 
     restart: unless-stopped
 
-  qdrant:
-    # Pin the version instead of using latest
-    image: qdrant/qdrant:v1.15.4
-    container_name: zizkadb_qdrant
-
-    ports:
-      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
-      - "127.0.0.1:${QDRANT_GRPC_PORT:-6334}:6334"
-
-    volumes:
-      - qdrant_data:/qdrant/storage
-
-    environment:
-      QDRANT__SERVICE__GRPC_PORT: 6334
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
-
-    # QDRANT_API_KEY in infra/.env turns on Qdrant's API key; empty keeps it off.
-    entrypoint:
-      - sh
-      - -c
-      - '[ -n "$$QDRANT_API_KEY" ] && export QDRANT__SERVICE__API_KEY="$$QDRANT_API_KEY"; exec ./entrypoint.sh'
-
-    healthcheck:
-      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/6333' || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-    restart: unless-stopped
-
   redis:
     image: redis:7-alpine
     container_name: zizkadb_redis
@@ -107,8 +77,6 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-zizkadb}:${POSTGRES_PASSWORD:-zizkadb}@postgres:5432/${POSTGRES_DB:-zizkadb}
       REDIS_URL: redis://redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      QDRANT_URL: http://qdrant:6333
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
 
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -180,8 +148,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      qdrant:
-        condition: service_healthy
 
     volumes:
       - community_uploads:/data/community_uploads
@@ -210,8 +176,6 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-zizkadb}:${POSTGRES_PASSWORD:-zizkadb}@postgres:5432/${POSTGRES_DB:-zizkadb}
       REDIS_URL: redis://redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      QDRANT_URL: http://qdrant:6333
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       ENV: ${ENV:?Set ENV in infra/.env - production for a server, development for local use only}
       DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-self_hosted}
@@ -234,13 +198,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      qdrant:
-        condition: service_healthy
     command: python workers/embed_worker.py
     restart: unless-stopped
 
 volumes:
   postgres_data:
-  qdrant_data:
   redis_data:
   community_uploads:

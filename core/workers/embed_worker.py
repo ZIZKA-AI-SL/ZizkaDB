@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Background worker — embed pending events and upsert to Qdrant."""
+"""Background worker: embed pending events and store the vectors in Postgres."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ RETRY_MAX_SEC = max(RETRY_BASE_SEC, float(os.getenv("EMBED_RETRY_MAX_SEC", "3600
 
 
 async def _index_event(pool, row, embedding) -> bool:
-    """Mark ``row`` indexed and upsert its vector, unless it was forgotten.
+    """Store ``row``'s embedding and mark it indexed, unless it was forgotten.
 
     The critical section runs under the per-event advisory lock (the
     codebase's pattern, cf. services/api_keys: ``pg_advisory_xact_lock``
@@ -31,12 +31,10 @@ async def _index_event(pool, row, embedding) -> bool:
     path takes for the same event ids before deleting vectors and rows.
     The existence re-check inside the lock closes the race from #234:
     if forget() committed while the embedding was being generated, the
-    row is gone and its vector must not be recreated. Returns False in
+    row is gone and there is nothing to write. Returns False in
     that case (the caller skips the event instead of indexing it).
     """
-    from db.connection import get_qdrant
     from services.event_write import _pgvector_literal
-    from qdrant_client.models import PointStruct
 
     event_id = str(row["event_id"])
     async with pool.acquire() as conn:
@@ -54,21 +52,6 @@ async def _index_event(pool, row, embedding) -> bool:
                 "index_attempts = 0, index_retry_at = NULL WHERE event_id = $2",
                 _pgvector_literal(embedding),
                 row["event_id"],
-            )
-            qdrant = get_qdrant()
-            await qdrant.upsert(
-                collection_name="agent_events",
-                points=[
-                    PointStruct(
-                        id=event_id,
-                        vector=embedding,
-                        payload={
-                            "tenant_id": str(row["tenant_id"]),
-                            "agent_id": row["agent_id"],
-                            "event_type": row["event_type"],
-                        },
-                    )
-                ],
             )
     return True
 
