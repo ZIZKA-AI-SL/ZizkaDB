@@ -1474,7 +1474,7 @@ export function SelfHostSection() {
       </Callout>
 
       <Callout type="info">
-        Stack: Postgres + pgvector, Qdrant, Redis, FastAPI. Starts in under 60
+        Stack: Postgres + pgvector, Redis, FastAPI. Starts in under 60
         seconds with Docker Compose.
       </Callout>
 
@@ -1508,7 +1508,7 @@ zizkadb demo`}</Code>
         <Code lang="bash">{`git clone https://github.com/ZIZKA-AI-SL/ZizkaDB
 cd ZizkaDB
 cp .env.example infra/.env
-bash scripts/init-secrets.sh        # random Postgres, Redis, Qdrant and JWT secrets`}</Code>
+bash scripts/init-secrets.sh        # random Postgres, Redis and JWT secrets`}</Code>
         <p style={S.p}>
           Edit <code style={codeMonoDark}>infra/.env</code>:
         </p>

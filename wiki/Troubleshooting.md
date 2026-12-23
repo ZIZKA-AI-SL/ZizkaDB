@@ -9,10 +9,10 @@
 | GHCR image pull fails | Clone repo: `git clone … && bash scripts/quickstart.sh` (builds locally) |
 | `docker compose ... --build` hangs/fails on `load metadata for docker.io/library/...` with `DeadlineExceeded` | Registry metadata check timed out even though the base image is already cached locally. Pre-pull once: `docker pull python:3.12-slim && docker pull node:20-alpine`, then re-run `bash scripts/setup-local.sh` — the build reuses the cached layers and finishes in seconds. |
 | Port 8000 / 3001 in use | Stop the other program (`lsof -nP -iTCP:8000 -sTCP:LISTEN` shows it) |
-| Port 5432 / 6379 / 6333 in use (git clone setup) | `scripts/setup-local.sh` picks a free port and saves it in `infra/.env`. With plain `docker compose`, set `POSTGRES_PORT`, `REDIS_PORT`, `QDRANT_PORT` or `QDRANT_GRPC_PORT` there |
+| Port 5432 / 6379 in use (git clone setup) | `scripts/setup-local.sh` picks a free port and saves it in `infra/.env`. With plain `docker compose`, set `POSTGRES_PORT` or `REDIS_PORT` there |
 | Installing `zizkadb-mcp` or `crewai` hangs on `cryptography` (Mac) | Your Python is an Intel build, which has no ready-made package, so it compiles from source. On Apple Silicon, use a native arm64 Python |
 | Dashboard empty after demo | Login → **Open my dashboard →** → agent **support-bot** |
-| `/health` is 200 but events fail | `/health` is liveness only. Check `curl http://localhost:8000/health/deep` for Postgres/Redis/Qdrant |
+| `/health` is 200 but events fail | `/health` is liveness only. Check `curl http://localhost:8000/health/deep` for Postgres, Redis and vector search |
 | `zizkadb demo` fails | Ensure API healthy: `curl http://localhost:8000/health` |
 | `curl: (6) Could not resolve host: raw.githubusercontent.com` | DNS/network issue on your machine. Try another DNS (`1.1.1.1`), toggle VPN, or clone the repo and run `bash scripts/setup-local.sh` |
 | `ERROR: Can not perform a '--user' install. User site-packages are not visible in this virtualenv.` | Your global pip config forces `--user`. Run `pip config unset global.user` (or `export PIP_USER=0`) and re-run |

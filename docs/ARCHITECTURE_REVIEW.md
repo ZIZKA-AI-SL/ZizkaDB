@@ -1,5 +1,7 @@
 # ZizkaDB — High-Level Architecture Review
 
+> **Note (2026-12):** this review describes the code as of 2026-07. Qdrant has since been removed: vectors are stored and searched in Postgres with pgvector ([ADR-010](adr/010-vectors-in-postgres-pgvector.md)). The Qdrant findings below are kept as written.
+
 **Date:** 2026-07-25 · **Branch:** `main` (pre-release, OSS / self-host) · **Type:** architecture &
 production-readiness review (not a line-level code review).
 

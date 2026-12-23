@@ -88,8 +88,8 @@ Docker Compose serves the dashboard on **3001**; `npm run dev` uses **3000**.
 
 | Endpoint | Use | Behavior |
 |----------|-----|----------|
-| `GET /health` | **Liveness** — is the API process responding? | Always `200` with `{"status":"ok","version":"..."}` when uvicorn is up. Does not check Postgres/Redis/Qdrant. |
-| `GET /health/deep` | **Readiness** — can the stack serve real traffic? | `status: ok` when Postgres, Redis, and Qdrant all pass; `degraded` otherwise (still `200` — inspect `checks`). |
+| `GET /health` | **Liveness** — is the API process responding? | Always `200` with `{"status":"ok","version":"..."}` when uvicorn is up. Does not check Postgres/Redis. |
+| `GET /health/deep` | **Readiness** — can the stack serve real traffic? | `status: ok` when Postgres, Redis and (with embeddings on) vector search all pass; `degraded` otherwise (still `200` — inspect `checks`). |
 
 Use `/health` for load-balancer or container **liveness** probes. Use `/health/deep` after deploy, for monitoring, or before sending user traffic — `scripts/smoke-test.sh` hits both by default (`SKIP_DEEP_HEALTH=1` to skip deep).
 

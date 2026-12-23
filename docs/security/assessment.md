@@ -33,7 +33,7 @@ This document covers ZizkaDB's actors, assets, attack surface, the most likely a
 | MCP server (stdio, calls the REST API with a key) | `mcp/` |
 | Event write path: redaction, size limits, checksum and chain | `core/services/event_write.py`, `redaction.py`, `audit_chain.py` |
 | Outbound calls: embeddings, email, telemetry | `core/services/embeddings.py`, `email.py`, `docs/telemetry.md` |
-| Data stores: Postgres, Redis, Qdrant | `core/db/connection.py`, `infra/docker-compose.yml` |
+| Data stores: Postgres (with pgvector), Redis | `core/db/connection.py`, `infra/docker-compose.yml` |
 | Build and release pipeline | `.github/workflows/`, `scripts/publish-packages.sh` |
 
 ## Threats, mitigations and residual risk

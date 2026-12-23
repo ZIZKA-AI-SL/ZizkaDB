@@ -102,8 +102,9 @@ Never use SQLAlchemy, never open a direct `asyncpg.connect()` — always use the
 | `services/billing.py` | Billing status stub — always returns `has_access: True` |
 | `services/entitlements.py` | **Single source of truth** for plan caps (`PLAN_ENTITLEMENTS` dict) |
 | `services/embeddings.py` | OpenAI embedding generation + Redis cache (24 h TTL) |
-| `services/embedding_config.py` | Per-tenant embedding model config (`QDRANT_COLLECTION`, `VECTOR_SIZE`) |
-| `services/event_write.py` | Core event ingestion: Postgres insert + Qdrant upsert (non-fatal if Qdrant fails) |
+| `services/embedding_config.py` | Per-tenant embedding model config (`VECTOR_SIZE`) |
+| `services/vector_search.py` | pgvector nearest-neighbour query: tenant/agent filter, iterative scan (0.8+), custom plan per query |
+| `services/event_write.py` | Core event ingestion: Postgres insert; with `EMBED_SYNC` the embedding is stored in the same row |
 | `services/audit_chain.py` | Per-agent hash chain over checksums (`chain_hash`), tombstones for legitimate deletes, `verify_chain()` behind `GET /v1/events/chain` |
 | `services/checksum.py` | Event checksum v2 (all audit fields) + legacy v1, and `verify_stored_checksum()`; the write path hashes Postgres-canonicalised values so writer and verifier hash identical inputs; v1 only accepted up to `checksum_v2_cutoff` |
 | `services/account.py` | Trial activation, GDPR consent, account deletion |
@@ -128,7 +129,7 @@ Never use SQLAlchemy, never open a direct `asyncpg.connect()` — always use the
 ## Startup behaviour
 
 `main.py` lifespan calls `init_db()` on startup which:
-1. Creates asyncpg pool + Redis + Qdrant client
+1. Creates asyncpg pool + Redis client
 2. Runs `ALTER TABLE` migrations idempotently
 3. Creates community/SDK/marketing tables if missing
 4. Backfills `users.plan = 'pro'` for users with `plan IS NULL`
@@ -140,7 +141,7 @@ Never use SQLAlchemy, never open a direct `asyncpg.connect()` — always use the
 
 | Issue | Location | Impact |
 |---|---|---|
-| `GET /health` is liveness-only, not dependency status | `main.py:109-111` | Always returns HTTP 200 once the process is up; by design it's a fast readiness probe, not a Postgres/Redis/Qdrant check. Use `/health/deep` for real dependency status. `scripts/setup-local.sh` and `scripts/quickstart-remote.sh` poll `/health` only to know the container is up; `scripts/smoke-test.sh` and `scripts/validate-selfhost-config.sh` correctly check both |
+| `GET /health` is liveness-only, not dependency status | `main.py:109-111` | Always returns HTTP 200 once the process is up; by design it's a fast readiness probe, not a Postgres/Redis check. Use `/health/deep` for real dependency status. `scripts/setup-local.sh` and `scripts/quickstart-remote.sh` poll `/health` only to know the container is up; `scripts/smoke-test.sh` and `scripts/validate-selfhost-config.sh` correctly check both |
 | Rate limiting 4× effective limit | `api/utils.py` in-process helpers | Non-OTP in-process limiters (if wired) still multiply by workers. OTP uses Redis when `ENV=production` or `OTP_RATE_LIMIT_STORAGE=redis` |
 | 80 Postgres connections at full load | `db/connection.py` pool × workers | `max_size=20` × 4 production workers = 80 vs typical `max_connections=100`. `init_db()` logs a warning. Local/dev (not `ENV=production`) assumes 1 worker so the warning stays off. Set `WEB_CONCURRENCY` to match `--workers`. Add PgBouncer before horizontal scaling |
 

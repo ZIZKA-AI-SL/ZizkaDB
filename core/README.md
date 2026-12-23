@@ -5,8 +5,7 @@ The FastAPI backend. Handles all event ingestion, causal chain queries, semantic
 ## Stack
 
 - **FastAPI** 0.111 + **asyncpg** (no ORM) + **Python 3.10+**
-- **PostgreSQL 16** + pgvector (events, agents, users, API keys)
-- **Qdrant** (vector semantic search — collection `agent_events`, 1536-dim cosine)
+- **PostgreSQL 16** + pgvector 0.8+ (events, agents, users, API keys; embeddings in `events.embedding vector(1536)`, HNSW cosine index, searched in `services/vector_search.py`)
 - **Redis 7** (embedding cache, 24 h TTL)
 
 ## Routers (16 total; all at `/v1/` except `/metrics`)

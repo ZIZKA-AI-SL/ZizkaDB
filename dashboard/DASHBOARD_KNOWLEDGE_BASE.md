@@ -553,7 +553,7 @@ Router prefixes are mounted in `core/main.py:66-79`.
 |---|---|---|
 | `getAgents` | GET `/v1/agents` | `agents.py:41` |
 | `createAgent` | POST `/v1/agents` | `agents.py:74` |
-| `deleteAgent` | DELETE `/v1/agents/{id}` (returns `deleted`, `agent`, `events_deleted`, `vector_cleanup`; after the commit the Qdrant purge by tenant + agent filter is tried 3 times; `vector_cleanup: false` means it did not succeed, or Qdrant is not configured, and the rows are gone either way) | `agents.py:114` |
+| `deleteAgent` | DELETE `/v1/agents/{id}` (returns `deleted`, `agent`, `events_deleted`, `vector_cleanup`; embeddings are stored in the deleted rows, so `vector_cleanup` is always `true`; kept for older clients) | `agents.py:114` |
 | `sendAgentTestEvent` | POST `/v1/agents/{id}/test-event` | `agents.py:150` |
 | `getAgentApiKeys` | GET `/v1/agents/{id}/api-keys` | `agents.py:180` |
 | `createAgentApiKey` | POST `/v1/agents/{id}/api-keys` (optional `scope`: read_write / read_only, `expires_in_days`) | `agents.py` |
@@ -734,13 +734,13 @@ The logic that drives every dashboard gate and funnel branch. Routers are thin; 
 
 - **`account_options`**: non-production → `{managed_cloud:false}`; production → `{managed_cloud:true, retention_trial_available, retention_trial_days, trial_ends_at, plan, email}`; `retention_trial_available = !retention_trial_used`.
 - **Retention trial** (one-time): production only; 400 if `retention_trial_used`; extends trial by `RETENTION_TRIAL_DAYS` (default 30), sets `retention_trial_used=TRUE`.
-- **Delete account**: production only; tenant must match JWT (403 otherwise); purges Qdrant vectors, deletes user + auth_otps + tenant in a transaction.
+- **Delete account**: production only; tenant must match JWT (403 otherwise); deletes user + auth_otps + tenant in a transaction (events and their embeddings cascade from the tenant).
 
 ### 18.4 Events & memory
 
-- **`write_event`** (`core/services/event_write.py:16-109`): a **new** agent name must match the agent-id rule (`core/services/agent_ids.py`, 400 otherwise; agents stored before the rule keep working; first use of an unassigned key applies the same rule in `claim_unassigned_api_key`); upsert agent + bump `event_count`; insert event with SHA-256 checksum of sorted JSON; best-effort embedding + Qdrant upsert to `agent_events`; increment `usage_daily.events_written`; returns `{event_id, timestamp, sequence_no, checksum}`.
+- **`write_event`** (`core/services/event_write.py:16-109`): a **new** agent name must match the agent-id rule (`core/services/agent_ids.py`, 400 otherwise; agents stored before the rule keep working; first use of an unassigned key applies the same rule in `claim_unassigned_api_key`); upsert agent + bump `event_count`; insert event with SHA-256 checksum of sorted JSON; embedding stored in the event row (worker, or inline with `EMBED_SYNC`); increment `usage_daily.events_written`; returns `{event_id, timestamp, sequence_no, checksum}`.
 - **Events API** (`core/api/events.py`): `POST /`, `GET /`, and `GET /at` all enforce agent scope (`assert_agent_allowed`); `GET /{id}/why` walks the parent chain (`depth≤50`); `GET /{id}/impact` walks downstream through children (`0≤depth≤50`, at most 500 nodes; `truncated` when the node cap was hit, `depth_truncated` when events lie below the depth limit) with the same agent scoping as `/why`; `GET /at` reconstructs state at a timestamp via `STATE_SET`/`STATE_DELETE` reduction — **scoped API keys (bound to a specific `agent_id`) cannot time-travel into another agent's state and will receive 403**.
-- **Memory** (`core/api/memory.py`): `POST /context` (recent + semantic search merged into a char-budgeted prompt block), `GET /diff/{session_id}` (session summary + new event types vs prior), `DELETE /forget` (deletes events by exact JSONB match; Qdrant vectors are deleted **first** — if that fails with embeddings on it returns 503 and deletes nothing; response has `vector_cleanup`; logs only a hash of the value; scoped key → own agent only, unbound key → 400, JWT → tenant-wide).
+- **Memory** (`core/api/memory.py`): `POST /context` (recent + semantic search merged into a char-budgeted prompt block), `GET /diff/{session_id}` (session summary + new event types vs prior), `DELETE /forget` (deletes events by exact JSONB match; embeddings go with the rows in the same transaction; response has `vector_cleanup` (always `true`); logs only a hash of the value; scoped key → own agent only, unbound key → 400, JWT → tenant-wide).
 
 ### 18.5 Agents & baseline (`core/api/agents.py`)
 
@@ -1020,19 +1020,19 @@ Schema sources: `core/db/schema.sql` (base DDL, Docker init) + named migrations 
 | `demo_requests` | `request_id` (PK), `first_name`, `last_name`, `email`, `company_name`, `website`, `position`, `source`, `ip_address` | Landing Book demo submissions |
 | `sdk_telemetry` | `install_id` (PK), `sdk`, `sdk_version`, `runtime`, `os`, `mode` (`cloud`/`self-hosted`), `ping_count` | Anonymous SDK install pings (runtime-only table, not in `schema.sql`) |
 
-**Cascade:** `agents`, `api_keys`, `events`, `usage_daily` cascade from `tenants`. Account deletion explicitly deletes `users`, `auth_otps`, `tenants` and purges Qdrant vectors.
+**Cascade:** `agents`, `api_keys`, `events`, `usage_daily` cascade from `tenants`. Account deletion explicitly deletes `users`, `auth_otps` and `tenants`; embeddings are columns of the cascaded events.
 
 ### 21.2 Billing storage (all on `users`)
 
 `plan` (`pro|team`), `subscription_status`, `trial_ends_at`, `retention_trial_used` (one-time flag). Legacy columns `stripe_customer_id` / `stripe_subscription_id` may remain from migration `002_user_billing.sql` but are unused. No separate subscriptions table. Startup backfill: users with NULL plan/status get `plan='pro'`, `subscription_status='trialing'`, `trial_ends_at = created_at + 30d` (`connection.py`, `002_user_billing.sql`).
 
-### 21.3 Qdrant (vector search)
+### 21.3 Vector search (pgvector)
 
-Single collection **`agent_events`**, **1536-dim, COSINE**, point id = `event_id`. Payload is only `{tenant_id, agent_id, event_type, timestamp}` — the full `data` stays in Postgres and is re-fetched after vector search (`search.py`, `memory.py`). **Dual-write:** embeddings go to both Postgres `events.embedding` (HNSW) and Qdrant. Embedding text = `event_type` + flattened `data`; skipped if dim ≠ 1536. Redis caches embeddings 24h.
+Embeddings are stored in **`events.embedding vector(1536)`** with the HNSW cosine index `idx_events_embedding`, and searched in `core/services/vector_search.py`: filtered by tenant (and agent), `hnsw.iterative_scan` on pgvector 0.8+, a custom plan per query, `VECTOR_EF_SEARCH` (default 40). Hits are read back with their `data` (`search.py`, `memory.py`). There is no second store (ADR-010). Embedding text = `event_type` + flattened `data`; skipped if dim ≠ 1536. Redis caches embeddings 24h.
 
 ### 21.4 Connections (`core/db/connection.py`)
 
-`asyncpg` pool (`DATABASE_URL`, min 2 / max 20, `get_pool()`); Redis (`REDIS_URL`, embedding cache, `get_redis()`); Qdrant (`QDRANT_URL`, `get_qdrant()`, collection auto-created). `init_db()` applies idempotent DDL on startup.
+`asyncpg` pool (`DATABASE_URL`, min 2 / max 20, `get_pool()`); Redis (`REDIS_URL`, embedding cache, `get_redis()`); `init_db()` applies idempotent DDL on startup, updates pgvector when a newer version is installed and ensures the embedding column and index.
 
 ### 21.5 Entity relationships
 

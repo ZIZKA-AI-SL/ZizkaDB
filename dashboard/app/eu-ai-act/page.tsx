@@ -463,7 +463,7 @@ export default function EuAiActPage() {
                   Built with time-tested engines
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {["PostgreSQL", "pgvector", "Qdrant", "Ollama (self-hosted)"].map(
+                  {["PostgreSQL", "pgvector", "Ollama (self-hosted)"].map(
                     (tag) => (
                       <span key={tag} style={techTag}>
                         {tag}

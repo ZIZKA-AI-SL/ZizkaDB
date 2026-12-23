@@ -54,7 +54,7 @@ Aligns with CODING_STANDARDS.md §41 verification. Aligns with CODING_STANDARDS.
 ## Integration tests (optional — needs running stack)
 
 ```bash
-bash scripts/setup-local.sh   # start Postgres, Qdrant, Redis, API
+bash scripts/setup-local.sh   # start Postgres, Redis, API
 ZIZKADB_RUN_INTEGRATION=1 pytest core/tests/test_integration_selfhost.py -v
 ```
 

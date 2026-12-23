@@ -1,6 +1,6 @@
 # ADR-002: Dual-Write — Events to Both Postgres and Qdrant
 
-**Status**: Accepted  
+**Status**: Superseded by [ADR-010](010-vectors-in-postgres-pgvector.md) (2026-12): vectors are stored and searched only in Postgres, and Qdrant is removed. Kept as the record of the earlier decision.  
 **Date**: 2024
 
 ---

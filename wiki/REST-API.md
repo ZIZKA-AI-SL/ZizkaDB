@@ -134,7 +134,7 @@ GET /health
 → {"status":"ok","version":"0.1.0"}
 ```
 
-`GET /health/deep` checks Postgres, Redis, and Qdrant. Use that for real dependency status; `/health` is liveness only.
+`GET /health/deep` checks Postgres, Redis and vector search (pgvector). Use that for real dependency status; `/health` is liveness only.
 
 ## Common status codes
 

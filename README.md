@@ -152,7 +152,7 @@ The single container has two modes:
 
   Put it behind HTTPS, and set `ZIZKADB_PUBLIC_URL=https://your-domain` so the links it generates are correct. If a reverse proxy on the same host forwards to it, add `-e TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12` so sign-in rate limits see each visitor.
 
-The single container runs without Qdrant: search and `context_for()` use keyword search there (no setup, no OpenAI key). For vector search, use the full stack below with embeddings on.
+In the single container, search and `context_for()` use keyword search by default (no setup, no OpenAI key). For vector search, set `-e EMBEDDINGS_ENABLED=true`: the vectors are kept in its Postgres.
 
 The self-hosted dashboard is just your dashboard: no signup, no email, no account.
 
@@ -160,7 +160,7 @@ Self-hosted is single-agent: the first agent name you log with becomes your agen
 
 ### Self-host from a clone
 
-The full stack (Postgres, Qdrant, Redis, API, dashboard as separate containers) — use this for development, vector search, or production. It generates random database, Redis and Qdrant passwords on first setup:
+The full stack (Postgres, Redis, API, dashboard as separate containers) — use this for development or production. It generates random database and Redis passwords on first setup:
 
 ```bash
 git clone https://github.com/ZIZKA-AI-SL/ZizkaDB.git && cd ZizkaDB
@@ -179,7 +179,7 @@ On a machine other people can reach:
 
 ```bash
 cp .env.example infra/.env
-bash scripts/init-secrets.sh        # random Postgres, Redis, Qdrant and JWT secrets
+bash scripts/init-secrets.sh        # random Postgres, Redis and JWT secrets
 ```
 
 Then set these in `infra/.env` before starting the stack:
@@ -394,13 +394,12 @@ flowchart LR
     A[Your agent<br/>SDK · LangChain · CrewAI · LiveKit · OpenClaw] -->|events + parent_id| B[ZizkaDB API]
     D[Dashboard] --> B
     M[MCP server<br/>Cursor · Claude] --> B
-    B --> P[(PostgreSQL<br/>events · hash chain · keyword search)]
-    B -.->|embeddings on| Q[(Qdrant<br/>vector search)]
+    B --> P[(PostgreSQL + pgvector<br/>events · hash chain · keyword and vector search)]
     B --> R[(Redis<br/>cache · rate limits)]
 ```
 
 - **Postgres is the source of truth.** Every event stores its parent (`why()` is one recursive query), its checksum and its link in the agent's hash chain. Keyword search is Postgres full-text search, so search works with nothing else installed.
-- **Qdrant is optional.** With embeddings on (OpenAI or a local model), events are also indexed for vector search, and search becomes hybrid. Design decisions: [docs/adr/](docs/adr/).
+- **Vectors live next to the events.** With embeddings on (OpenAI or a local model), each event's embedding is stored in its row and indexed with pgvector, and search becomes hybrid. Erasing an event removes its vector in the same transaction. Design decisions: [docs/adr/](docs/adr/).
 
 ---
 

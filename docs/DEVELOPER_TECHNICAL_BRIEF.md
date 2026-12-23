@@ -276,7 +276,7 @@ cp .env.example infra/.env   # OPENAI_API_KEY required for embeddings
 docker compose -f infra/docker-compose.yml up -d
 ```
 
-Stack: postgres (pgvector), qdrant, redis, api. Dashboard optional (`npm run dev` in `dashboard/`).
+Stack: postgres (pgvector), redis, api. Dashboard optional (`npm run dev` in `dashboard/`).
 
 **Embeddings:** Without `OPENAI_API_KEY`, **logging still works**; semantic search and context injection that rely on embeddings will not.
 
@@ -303,7 +303,7 @@ Stack: postgres (pgvector), qdrant, redis, api. Dashboard optional (`npm run dev
 | **Pro** | €29/mo | 500,000 events/mo, 3 agents (one API key each), 90-day retention, email support, **30-day free trial**, no credit card to start |
 | **Team** | €69/mo | 1,500,000 events/mo, 10 agents (one API key each), 1-year retention, priority support, 30-day free trial |
 
-**Line for developers:** “Free if you self-host; paid if you don’t want to run Postgres/Qdrant yourself.”
+**Line for developers:** “Free if you self-host; paid if you don’t want to run Postgres yourself.”
 
 ---
 
@@ -422,7 +422,7 @@ When unsure: **“Let me connect you to engineering”** or point to **docs + Gi
 |---------|-------|
 | **Backend engineer** | “One `log()` per decision, `parent_id` for causality, `why()` when prod breaks.” |
 | **AI/ML engineer** | “Semantic search + time travel + drift baselines without locking to LangChain.” |
-| **Platform / infra** | “Self-host Postgres+Qdrant stack, AGPL, Docker in 60 seconds.” |
+| **Platform / infra** | “Self-host on Postgres, AGPL, Docker in 60 seconds.” |
 | **Cursor/Claude power user** | “Add MCP — your IDE gets memory, search, and why() with no SDK refactor.” |
 | **CTO / head of AI** | “Operational DB for agents: audit trail, GDPR forget, behavior change checks — not another vector index.” |
 
