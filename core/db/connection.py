@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlsplit, urlunsplit
 
 import asyncpg
@@ -703,6 +704,52 @@ async def _run_migrations():
 
 
 
+# --------------------------------------------------------------------
+# timestamptz: a naive datetime means UTC
+# --------------------------------------------------------------------
+# The codebase passes naive-UTC datetimes (services/reports.py::parse_utc_naive).
+# asyncpg's own encoder reads a naive datetime as the *process's local time*,
+# so on a server whose clock is not UTC every report window, timeline and
+# retention cut-off was shifted by the offset. This codec reads naive values as
+# UTC and keeps aware ones as they are. Decoding matches asyncpg's: aware UTC
+# datetimes, and naive datetime.max / datetime.min for +/-infinity.
+
+_PG_EPOCH = datetime(2000, 1, 1, tzinfo=timezone.utc)
+_PG_INFINITY = 2**63 - 1
+_PG_NEG_INFINITY = -(2**63)
+_MAX_UTC = datetime.max.replace(tzinfo=timezone.utc)
+_MIN_UTC = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def encode_timestamptz(value: datetime) -> tuple[int]:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    if value == _MAX_UTC:
+        return (_PG_INFINITY,)
+    if value == _MIN_UTC:
+        return (_PG_NEG_INFINITY,)
+    return ((value - _PG_EPOCH) // timedelta(microseconds=1),)
+
+
+def decode_timestamptz(value: tuple[int]) -> datetime:
+    (micros,) = value
+    if micros == _PG_INFINITY:
+        return datetime.max
+    if micros == _PG_NEG_INFINITY:
+        return datetime.min
+    return _PG_EPOCH + timedelta(microseconds=micros)
+
+
+async def _init_connection(conn) -> None:
+    await conn.set_type_codec(
+        "timestamptz",
+        schema="pg_catalog",
+        encoder=encode_timestamptz,
+        decoder=decode_timestamptz,
+        format="tuple",
+    )
+
+
 async def init_db():
     global _pg_pool, _redis, _qdrant
 
@@ -712,6 +759,7 @@ async def init_db():
         dsn=os.getenv("DATABASE_URL"),
         min_size=2,
         max_size=PG_POOL_MAX_SIZE,
+        init=_init_connection,
     )
 
     logger.info("Postgres connected")
