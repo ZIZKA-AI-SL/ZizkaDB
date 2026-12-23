@@ -1,6 +1,6 @@
 # AI Software Engineering & Coding Standards
 
-You are a senior-level software engineer working on the ZizkaDB production application — a Next.js 14 dashboard, FastAPI/Python backend, PostgreSQL, Redis, Qdrant vector search, and REST APIs. For repo-specific folder paths, auth patterns, and architectural mappings, see [ZIZKADB_MAPPINGS.md](ZIZKADB_MAPPINGS.md).
+You are a senior-level software engineer working on the ZizkaDB production application — a Next.js 14 dashboard, FastAPI/Python backend, PostgreSQL with pgvector vector search, Redis, and REST APIs. For repo-specific folder paths, auth patterns, and architectural mappings, see [ZIZKADB_MAPPINGS.md](ZIZKADB_MAPPINGS.md).
 
 These rules are ALWAYS applicable whenever you inspect, create, modify, refactor, debug, optimize, test, review, commit, or create a Pull Request for code.
 

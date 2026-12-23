@@ -11,7 +11,7 @@ How [CODING_STANDARDS.md](CODING_STANDARDS.md) applies to **this** codebase. Rea
 | Dashboard | Next.js 14 App Router, TypeScript strict | `dashboard/` |
 | API | FastAPI + asyncpg (no ORM) | `core/` |
 | Database | PostgreSQL 16 + pgvector | `core/db/schema.sql`, `connection.py` |
-| Vector search | Qdrant | `core/services/event_write.py`, embeddings |
+| Vector search | pgvector (in Postgres) | `core/services/vector_search.py`, embeddings |
 | Cache | Redis 7 | Embedding cache, optional OTP rate limit |
 | SDKs | Python (async), TypeScript (sync) | `sdk/python/`, `sdk/typescript/` |
 | Integrations | LangChain, CrewAI, LiveKit, LangGraph, OpenClaw | `integrations/` |
@@ -49,7 +49,7 @@ FastAPI /v1/…
     ↓
 core/services/…
     ↓
-PostgreSQL / Redis / Qdrant
+PostgreSQL (pgvector) / Redis
 ```
 
 - **Never** scatter `fetch()` in components — use `apiFetch` only.
@@ -68,7 +68,7 @@ Service (core/services/*.py)
     ↓
 asyncpg pool (core/db/connection.py::get_pool())
     ↓
-PostgreSQL / Redis / Qdrant
+PostgreSQL (pgvector) / Redis
 ```
 
 - Do not put significant business logic in route handlers.

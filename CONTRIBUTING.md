@@ -95,11 +95,11 @@ Local dev uses `DEV_API_KEY=zizkadb_dev_local` (see `infra/.env`). The Python SD
 
 ### Hybrid local/Docker setup (Recommended for development)
 
-For faster iteration, instant hot-reloading, and easier debugging, you can run the FastAPI backend and Next.js frontend code natively on your host machine while running database services (Postgres, Redis, Qdrant) inside Docker.
+For faster iteration, instant hot-reloading, and easier debugging, you can run the FastAPI backend and Next.js frontend code natively on your host machine while running database services (Postgres, Redis) inside Docker.
 
 #### 1. Start database containers only
 ```bash
-docker compose -f infra/docker-compose.yml up -d postgres qdrant redis
+docker compose -f infra/docker-compose.yml up -d postgres redis
 ```
 *Note: If you have a local PostgreSQL service running natively on your host on port `5432` (causing connection password errors), you can either stop the local service (e.g. `Stop-Service postgresql-x64-18` in PowerShell as Administrator) or change the mapped port to `"5433:5432"` in `infra/docker-compose.yml`.*
 
@@ -108,7 +108,6 @@ Create a `core/.env` file:
 ```ini
 DATABASE_URL=postgresql://zizkadb:zizkadb@localhost:5432/zizkadb
 REDIS_URL=redis://localhost:6379
-QDRANT_URL=http://localhost:6333
 DEV_API_KEY=zizkadb_dev_local
 ENV=development
 ```
@@ -224,7 +223,7 @@ bash scripts/reset-local-db.sh
 
 ```
 ZizkaDB/
-├── core/              # FastAPI API, Postgres/Qdrant/Redis, auth, events, baselines
+├── core/              # FastAPI API, Postgres (pgvector)/Redis, auth, events, baselines
 │   ├── api/           # HTTP routes
 │   ├── db/            # schema.sql, connection pool, idempotent migrations
 │   └── tests/
@@ -354,7 +353,7 @@ Rules:
 2. **Avoid destructive changes** (`DROP COLUMN`, mass `UPDATE` without filters) without maintainer approval and a documented upgrade path
 3. **Test both paths:** empty DB (schema.sql) and upgraded DB (migrations in connection.py)
 4. **Index consciously** — event tables grow fast; note expected query patterns in the PR
-5. **Qdrant:** collection `agent_events` — coordinate embedding dimension changes with maintainers
+5. **Embeddings:** `events.embedding vector(1536)` and its HNSW index — coordinate embedding dimension changes with maintainers
 
 ### Python SDK (`sdk/python/`)
 

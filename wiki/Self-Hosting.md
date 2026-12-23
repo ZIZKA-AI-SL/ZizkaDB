@@ -50,12 +50,11 @@ bash scripts/stop-native-stack.sh
 | Service | Default URL |
 |---------|-------------|
 | API | http://localhost:8000 |
-| Deep health | http://localhost:8000/health/deep (HTTP 503 when Postgres, Redis, or — with embeddings on — Qdrant is down) |
+| Deep health | http://localhost:8000/health/deep (HTTP 503 when Postgres or Redis is down, or, with embeddings on, pgvector is missing) |
 | Swagger | http://localhost:8000/swagger |
 | Dashboard | http://localhost:3001 |
 | Postgres | localhost:5432 (native) or internal (Docker) |
 | Redis | localhost:6379 (native) or internal (Docker) |
-| Qdrant | localhost:6333 (native) or internal (Docker) |
 
 ## Dashboard login
 
@@ -150,11 +149,10 @@ Local laptop reset only:
 bash scripts/reset-local-db.sh
 ```
 
-Configure in `infra/.env`. Start with `bash scripts/init-secrets.sh`: it replaces the defaults from `.env.example` with random `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `QDRANT_API_KEY` and JWT secrets, and prints only the names it changed. `scripts/setup-local.sh` runs it when it creates `infra/.env`. It never changes the Postgres password of an existing database volume.
+Configure in `infra/.env`. Start with `bash scripts/init-secrets.sh`: it replaces the defaults from `.env.example` with random `POSTGRES_PASSWORD`, `REDIS_PASSWORD` and JWT secrets, and prints only the names it changed. `scripts/setup-local.sh` runs it when it creates `infra/.env`. It never changes the Postgres password of an existing database volume.
 
 - `DATABASE_URL`
 - `REDIS_URL`
-- `QDRANT_URL`
 - `JWT_SECRET` / `JWT_REFRESH_SECRET`
 - `POSTGRES_PASSWORD` — set a random value **before the first start** of a new install. Postgres keeps the password it was created with, so on an existing install leave it as is (or change it inside Postgres with `ALTER USER` first).
   To move an existing install off the default (back up first):
@@ -164,14 +162,14 @@ Configure in `infra/.env`. Start with `bash scripts/init-secrets.sh`: it replace
   sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$NEW/" infra/.env
   docker compose -f infra/docker-compose.yml up -d --no-deps --force-recreate api embed-worker
   ```
-- `REDIS_PASSWORD` / `QDRANT_API_KEY` — optional, recommended (`openssl rand -hex 24`). Empty keeps the old no-password behaviour.
+- `REDIS_PASSWORD` — optional, recommended (`openssl rand -hex 24`). Empty keeps the old no-password behaviour.
 - `TRUSTED_PROXIES` — only if a proxy on **another machine** (load balancer, Cloudflare) sits in front of the API: its IPs/CIDRs, comma-separated, so rate limits see the real client IP. nginx on the same host or the Docker network needs nothing.
-- Postgres, Redis and Qdrant ports listen on `127.0.0.1` only. From another machine use an SSH tunnel: `ssh -L 5432:127.0.0.1:5432 you@server`.
+- Postgres and Redis ports listen on `127.0.0.1` only. From another machine use an SSH tunnel: `ssh -L 5432:127.0.0.1:5432 you@server`.
 - `SELFHOST_ADMIN_TOKEN` — required to sign in to the dashboard when `ENV=production` (no email/SMTP needed)
 - `ENV=production` (disables dev key bypass). `infra/docker-compose.yml` requires `ENV` and stops with an error if it is missing; never use `ENV=development` on a server
 - `DEV_API_KEY` — set a unique random value (`openssl rand -hex 24`) — the API refuses to start in production if it is empty or the default, and never accepts it as auth there
 - `DEPLOYMENT_MODE=self_hosted` — the default (in the code and `infra/docker-compose.yml`), so you can leave it unset; keep it if your `.env` has it. It makes entitlement checks resolve to the Self-Hosted plan (one agent, one API key). Only ZizkaDB Cloud runs with `managed`.
-- `POSTGRES_PORT`, `REDIS_PORT`, `QDRANT_PORT`, `QDRANT_GRPC_PORT` — ports on the server for the data services, when the defaults are taken. They stay on `127.0.0.1`.
+- `POSTGRES_PORT`, `REDIS_PORT` — ports on the server for the data services, when the defaults are taken. They stay on `127.0.0.1`.
 - `EMBEDDINGS_ENABLED=false` — default for self-host. Search and memory context still work with keyword search (Postgres full-text). Set to `true` for hybrid keyword + vector search; then configure `OPENAI_API_KEY` (or your provider key in Dashboard → Settings), or embed locally with `EMBEDDINGS_PROVIDER=local`, `LOCAL_EMBEDDINGS_URL` (any OpenAI-compatible endpoint: Ollama, LM Studio, vLLM) and `LOCAL_EMBEDDINGS_MODEL` (up to 1536 dims).
 - **One agent, one API key.** A self-hosted install runs a single agent with a single active API key; this is always enforced and cannot be changed by env vars. The first agent name you log with takes the slot (the `support-bot` demo agent does not count). Agents that already existed before upgrading keep working, but no new ones can be added. Multiple agents are on [ZizkaDB Cloud](https://db.zizka.ai).
 
@@ -207,7 +205,6 @@ per-tenant rate-limited.
 
 ```bash
 bash infra/backup-postgres.sh
-bash infra/backup-qdrant.sh
 ```
 
 Restore a Postgres backup (it takes a safety backup of the current database first, then asks you to type `RESTORE`):
@@ -216,7 +213,7 @@ Restore a Postgres backup (it takes a safety backup of the current database firs
 bash infra/restore-postgres.sh infra/backups/zizkadb_<stamp>.sql.gz
 ```
 
-Qdrant vectors are not in the Postgres dump. With embeddings on, rebuild them with `scripts/reindex-events.py`. See [Production-Deployment.md](Production-Deployment.md) for more.
+Embeddings are stored in the events, so the dump and the restore include them. See [Production-Deployment.md](Production-Deployment.md) for more.
 
 ## Retention, export and redaction
 

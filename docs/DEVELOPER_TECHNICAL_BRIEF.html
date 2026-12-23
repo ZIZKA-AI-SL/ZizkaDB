@@ -576,7 +576,7 @@ tenants, embeddings<br />
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/ZIZKA-AI-SL/ZizkaDB</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> .env.example infra/.env   <span class="co"># OPENAI_API_KEY required for embeddings</span></span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose <span class="at">-f</span> infra/docker-compose.yml up <span class="at">-d</span></span></code></pre></div>
-<p>Stack: postgres (pgvector), qdrant, redis, api. Dashboard optional
+<p>Stack: postgres (pgvector), redis, api. Dashboard optional
 (<code>npm run dev</code> in <code>dashboard/</code>).</p>
 <p><strong>Embeddings:</strong> Without <code>OPENAI_API_KEY</code>,
 <strong>logging still works</strong>; semantic search and context
@@ -640,7 +640,7 @@ free trial</td>
 </tbody>
 </table>
 <p><strong>Line for developers:</strong> “Free if you self-host; paid if
-you don’t want to run Postgres/Qdrant yourself.”</p>
+you don’t want to run Postgres yourself.”</p>
 <hr />
 <h2 id="licensing-do-not-hand-wave-this">12. Licensing (do not hand-wave
 this)</h2>
@@ -874,7 +874,7 @@ LangChain.”</td>
 </tr>
 <tr>
 <td><strong>Platform / infra</strong></td>
-<td>“Self-host Postgres+Qdrant stack, AGPL, Docker in 60 seconds.”</td>
+<td>“Self-host on Postgres, AGPL, Docker in 60 seconds.”</td>
 </tr>
 <tr>
 <td><strong>Cursor/Claude power user</strong></td>

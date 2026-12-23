@@ -17,7 +17,7 @@ quirks:
   - "One container runs Postgres, Redis, the API and the dashboard: start no managed datastores."
   - "Choose the full dname up front and pass ZIZKADB_PUBLIC_URL=https://<dname>."
   - "Never pass ENV=development: it enables a public demo key and one-click sign-in."
-  - "/health/deep returns 200 with qdrant required:false; only a 503 is a failure."
+  - "/health/deep returns 200 with vector_search required:false; only a 503 is a failure."
 ---
 
 # ZizkaDB on Redu Cloud
@@ -73,12 +73,12 @@ Ask your agent to deploy the repository again under the same name. It rebuilds o
 | --- | --- |
 | "Invalid API key" | The key must come from this deployment's **Settings**. Check that `ZIZKADB_HOST` is your Redu URL. |
 | The login page asks for a token you don't have | Read it over SSH (step 2). |
-| A health check fails | Open `https://<your URL>/health/deep`. Postgres and Redis must be `ok`. Qdrant is not included, so a `qdrant` error is expected. |
+| A health check fails | Open `https://<your URL>/health/deep`. Postgres and Redis must be `ok`. |
 
 ## Notes
 
 - **Privacy.** The server sends nothing by default. The SDKs send one anonymous install ping, which you can turn off with `ZIZKADB_TELEMETRY=false`. See [docs/telemetry.md](docs/telemetry.md).
-- **Not included.** Semantic search needs Qdrant, which is part of the full Docker Compose setup. Multi-agent features are part of [ZizkaDB Cloud](https://db.zizka.ai).
+- **Semantic search** is off by default. Set `EMBEDDINGS_ENABLED=true` and configure embeddings in Settings; the vectors are kept in the container's Postgres. Multi-agent features are part of [ZizkaDB Cloud](https://db.zizka.ai).
 - **Licence.** The server, dashboard and SDKs are AGPL-3.0, and the MCP server is MIT. See [LICENSE](LICENSE).
 
 ---

@@ -9,7 +9,7 @@ Your agent (LLM, tools, workflow)
         ↓  log each meaningful step
 ZizkaDB SDK or POST /v1/events
         ↓
-Postgres (source of truth) + Qdrant (semantic search)
+Postgres (source of truth, with pgvector for semantic search)
         ↓
 Dashboard: Activity · Behavior · Reports · Suggestions
 ```

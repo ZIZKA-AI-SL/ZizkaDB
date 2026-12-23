@@ -48,11 +48,10 @@ bash scripts/smoke-test.sh
 ## Backups
 
 ```bash
-bash infra/backup-postgres.sh   # → infra/backups/zizkadb_<timestamp>.sql.gz
-bash infra/backup-qdrant.sh     # vector index snapshot
+bash infra/backup-postgres.sh   # → infra/backups/zizkadb_<timestamp>.sql.gz (events, chain and embeddings)
 ```
 
-Retention defaults to 14 days (`BACKUP_KEEP_DAYS`). Schedule both via cron before deploys.
+Retention defaults to 14 days (`BACKUP_KEEP_DAYS`). Schedule it via cron, and run it before deploys.
 
 ### Restore Postgres (disaster recovery)
 
@@ -79,7 +78,7 @@ Retention defaults to 14 days (`BACKUP_KEEP_DAYS`). Schedule both via cron befor
    bash scripts/smoke-test.sh
    ```
 
-4. Re-index Qdrant if needed — events remain in Postgres `events.embedding`; Qdrant can be rebuilt from Postgres in a future maintenance script. After restore, verify search and `why()` against Postgres-backed routes first.
+4. Nothing to re-index: embeddings are restored with the events. After restore, verify search and `why()`.
 
 ---
 
@@ -88,7 +87,7 @@ Retention defaults to 14 days (`BACKUP_KEEP_DAYS`). Schedule both via cron befor
 | Endpoint | Expected |
 |----------|----------|
 | `GET /health` | `{"status":"ok",...}` |
-| `GET /health/deep` | Postgres, Redis, Qdrant status |
+| `GET /health/deep` | Postgres, Redis and vector search (pgvector) status |
 
 Use these for load balancer probes and post-deploy smoke tests.
 

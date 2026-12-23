@@ -20,7 +20,7 @@ Never trust client-supplied tenant IDs (§24).
 
 ## Layering (§15)
 
-Route → validation → `core/services/*` → asyncpg `get_pool()` → PostgreSQL/Redis/Qdrant. No SQLAlchemy. No business logic blobs in routes.
+Route → validation → `core/services/*` → asyncpg `get_pool()` → PostgreSQL (pgvector)/Redis. No SQLAlchemy. No business logic blobs in routes.
 
 ## Database (§16–17)
 
@@ -33,7 +33,7 @@ Embedding cache + optional OTP rate limit. See `core/services/embeddings.py`.
 
 ## Event pipeline
 
-`event_write.py`: Postgres (required) → Qdrant (best-effort).
+`event_write.py`: Postgres insert (required); the embedding is written to the same row (worker or `EMBED_SYNC`).
 
 ## Lint / test
 

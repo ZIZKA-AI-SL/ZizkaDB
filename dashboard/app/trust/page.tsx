@@ -225,7 +225,7 @@ export default function TrustPage() {
                     "Postgres + pgvector",
                     "Events, tenants, metadata",
                   ],
-                  ["Vector search", "Qdrant", "Semantic search index"],
+                  ["Vector search", "pgvector (in Postgres)", "Semantic search index"],
                   ["Cache", "Redis", "Sessions / cache"],
                   [
                     "Edge",
@@ -243,7 +243,7 @@ export default function TrustPage() {
             </table>
             <h3 style={h3}>Self-hosted</h3>
             <p style={p}>
-              Docker Compose stack: Postgres (pgvector), Qdrant, Redis, API.
+              Docker Compose stack: Postgres (pgvector), Redis, API.
               Dashboard is optional (run from{" "}
               <code style={codeInline}>dashboard/</code>). Requires{" "}
               <code style={codeInline}>OPENAI_API_KEY</code> for
@@ -459,7 +459,7 @@ docker compose -f infra/docker-compose.yml up -d`}</Code>
             <p style={p}>
               ZizkaDB is built for normal agent loops — tool calls, messages,
               and decisions — not for blockchain-scale write throughput. Stack:
-              Postgres (events), Qdrant (vectors), Redis (cache).
+              Postgres (events and vectors), Redis (cache).
             </p>
             <table style={table}>
               <thead>
@@ -478,7 +478,7 @@ docker compose -f infra/docker-compose.yml up -d`}</Code>
                   ],
                   [
                     "With semantic search",
-                    "Above + OpenAI embedding + Qdrant upsert (per log)",
+                    "Above + OpenAI embedding stored in the row (per log)",
                     "Fine for normal volume; embedding adds network latency",
                   ],
                   [

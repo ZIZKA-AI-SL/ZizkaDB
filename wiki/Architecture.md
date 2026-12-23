@@ -10,7 +10,7 @@ It is an agentic database: each event carries a SHA-256 checksum over its conten
 |-------|------------|
 | API | Python, FastAPI |
 | Database | PostgreSQL + pgvector |
-| Vector search | Qdrant (HNSW) |
+| Vector search | pgvector (HNSW, in Postgres) |
 | Cache | Redis |
 | Dashboard | Next.js 14 |
 | Auth | Passwordless OTP + API keys (SHA-256 hash) |
@@ -52,7 +52,7 @@ Client → POST /v1/events
   → upsert agents row
   → insert events row
   → generate embedding
-  → upsert Qdrant vector
+  → store it in the event row (pgvector)
   → return event_id
 ```
 
@@ -67,7 +67,7 @@ Internet
   → nginx (db.zizka.ai)
       → /v1/*  → FastAPI :8000
       → /*     → Next.js dashboard :3001
-  → Postgres, Redis, Qdrant (private)
+  → Postgres, Redis (private)
 ```
 
 ## Open source layout

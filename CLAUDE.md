@@ -10,7 +10,7 @@ ZizkaDB is a causal event database for AI agents. It lets you log every agent ac
 |---|---|---|
 | API | FastAPI 0.111 + asyncpg (no ORM) | `core/main.py` — 13 routers at `/v1/` |
 | Database | PostgreSQL 16 + pgvector | `core/db/schema.sql` + `core/db/connection.py` |
-| Vector search | Qdrant 1.15 | Collection `agent_events`, 1536-dim cosine |
+| Vector search | pgvector 0.8+ (in Postgres) | `events.embedding vector(1536)`, HNSW cosine index `idx_events_embedding` |
 | Cache | Redis 7 | Embedding cache (24 h TTL) — cache key uses `hashlib.sha256`, not `hash()` |
 | Dashboard | Next.js 14 App Router | `dashboard/app/` |
 | Python SDK | `zizkadb-sdk` (PyPI) | `sdk/python/zizkadb/client.py` |
@@ -26,7 +26,7 @@ ZizkaDB is a causal event database for AI agents. It lets you log every agent ac
 
 | Directory | What it is |
 |---|---|
-| `core/` | FastAPI backend — all business logic, auth, DB, Qdrant, Redis |
+| `core/` | FastAPI backend — all business logic, auth, DB, vector search, Redis |
 | `dashboard/` | Next.js 14 marketing + authenticated dashboard. Source of truth: `dashboard/DASHBOARD_KNOWLEDGE_BASE.md` |
 | `sdk/python/` | Async Python client + `zizkadb init` CLI |
 | `sdk/typescript/` | TypeScript/JS HTTP client |
@@ -56,7 +56,6 @@ Services after startup:
 | Swagger | http://localhost:8000/swagger |
 | Dashboard | http://localhost:3001 |
 | Postgres | localhost:5432 |
-| Qdrant | localhost:6333 |
 | Redis | localhost:6379 |
 
 Dev login: http://localhost:3001/login → "Open my dashboard" (no email needed).
@@ -97,7 +96,7 @@ cd dashboard && npm run lint && npm test && npm run build
 
 **Causal lineage** — `parent_event_id` on the `events` table + PostgreSQL recursive CTE. `db.why(event_id)` walks backward through the chain. No separate causality table.
 
-**Dual-write** — Every event goes to Postgres (source of truth, structured queries) AND Qdrant (ANN semantic search). The `events.embedding` column in Postgres is a portability copy — not used for search but enables migrations away from Qdrant without data loss.
+**Vectors in Postgres** — Each event's embedding is stored in `events.embedding` and searched with pgvector (`core/services/vector_search.py`: tenant and agent filter, iterative scan on 0.8+, a custom plan per query). There is no second store: erasing an event removes its vector in the same transaction (ADR-010).
 
 **Auth split** — Two FastAPI dependency functions:
 - `get_tenant` (`core/api/deps.py`): accepts API keys + JWTs. Use for SDK-callable routes (`/v1/events`, `/v1/search`, `/v1/memory`, etc.)
@@ -118,7 +117,7 @@ cd dashboard && npm run lint && npm test && npm run build
 
 **Redaction** — `services/redaction.py` runs in `write_event()` before the size check and the checksum: secret-named keys are always redacted, patterns only with `REDACT_PATTERNS`. Never store or log the pre-redaction payload.
 
-**Health** — `/health` is liveness only (always 200). `/health/deep` returns 503 when Postgres, Redis, or (with embeddings enabled) Qdrant is down.
+**Health** — `/health` is liveness only (always 200). `/health/deep` returns 503 when Postgres or Redis is down, or (with embeddings enabled) pgvector is missing.
 
 **Schema migrations** — Fresh install: `core/db/schema.sql` (run by Docker on first boot). Running install: `ALTER TABLE IF EXISTS` in `core/db/connection.py::init_db()` (runs on every startup). Always write idempotent DDL.
 
@@ -157,7 +156,7 @@ cd dashboard && npm run lint && npm test && npm run build
 4. **Entitlements single source**: plan caps live only in `core/services/entitlements.py::PLAN_ENTITLEMENTS`.
 5. **Idempotent DDL**: all schema changes must use `IF NOT EXISTS` / `IF EXISTS` — the same migration runs on fresh installs and live databases.
 6. **`docker-compose.yml` is production**: never add `--reload` or `../core:/app` volume mounts to the base compose file. Those belong in `docker-compose.dev.yml`.
-7. **Data ports stay private**: `infra/docker-compose.yml` publishes Postgres/Redis/Qdrant on `127.0.0.1` only. Never publish them on all interfaces.
+7. **Data ports stay private**: `infra/docker-compose.yml` publishes Postgres/Redis on `127.0.0.1` only. Never publish them on all interfaces.
 8. **Self-hosted security**: development mode is opt-in. Only `ENV=development` enables the hardcoded dev API keys (`zizkadb_dev_local`), `/v1/auth/dev-token` and one-click sign-in; an unset or misspelt `ENV` is production (`core/services/runtime_env.py`). Never set `ENV=development` on a reachable deployment, and gate any new dev-only behaviour on `is_dev_mode()`, never on a raw `os.getenv("ENV")` comparison.
 9. **`NEXT_PUBLIC_DEV_MODE`**: must be `false` in any public-facing deployment — when `true`, the dashboard login screen is bypassed entirely (no OTP required).
 

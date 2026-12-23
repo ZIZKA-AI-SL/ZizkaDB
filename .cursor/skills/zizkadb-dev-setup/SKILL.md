@@ -22,7 +22,6 @@ This starts all services using Docker Compose (or falls back to native if Docker
 | Swagger UI | http://localhost:8000/swagger | Interactive API explorer |
 | Dashboard | http://localhost:3001 | Next.js dashboard |
 | Postgres | localhost:5432 | Primary database |
-| Qdrant | http://localhost:6333 | Vector search |
 | Redis | localhost:6379 | Embedding cache |
 
 ## Dev login (no email required)
