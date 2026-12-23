@@ -2,14 +2,14 @@
 Unit tests for core/api/memory.py helper functions.
 
 These tests cover _format_data, _compute_max_depth, and _summarise
-without requiring a running database or Qdrant instance.
+without requiring a running database.
 """
 
 """
 Unit tests for core/api/memory.py helper functions.
 
 These helpers are extracted inline here so the tests can run without
-a database, Qdrant, or any other infrastructure. The implementations
+a database or any other infrastructure. The implementations
 are intentionally duplicated from api/memory.py so the tests stay
 fast and infrastructure-free. If the helpers change in memory.py,
 update both files.

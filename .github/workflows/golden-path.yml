@@ -31,7 +31,7 @@ jobs:
       - name: Start stack
         run: |
           cp infra/.env.quickstart infra/.env
-          docker compose -f infra/docker-compose.yml -f infra/docker-compose.golden-path.yml up -d postgres redis qdrant api
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.golden-path.yml up -d postgres redis api
           for i in $(seq 1 40); do
             curl -sf http://localhost:8000/health && break
             sleep 3

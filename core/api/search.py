@@ -5,14 +5,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from services.exceptions import bad_request
 from pydantic import BaseModel, Field
-from qdrant_client.models import FieldCondition, Filter, MatchValue
 
 from api.deps import assert_agent_allowed, get_tenant, is_unbound_api_key
-from db.connection import get_pool, get_qdrant
+from db.connection import get_pool
 from services.embeddings import generate_embedding
 from services.entitlements import embeddings_enabled, is_self_hosted_deployment
 from services.keyword_search import keyword_search, reciprocal_rank_fusion
 from services.memory_rank import superseded_ids
+from services.vector_search import nearest_events
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -51,17 +51,7 @@ async def vector_search(
     embedding = await generate_embedding(query, tenant_id)
     if not embedding:
         return None
-    must = [FieldCondition(key="tenant_id", match=MatchValue(value=tenant_id))]
-    if agent:
-        must.append(FieldCondition(key="agent_id", match=MatchValue(value=agent)))
-    results = await get_qdrant().search(
-        collection_name="agent_events",
-        query_vector=embedding,
-        query_filter=Filter(must=must),
-        limit=limit,
-        with_payload=True,
-    )
-    return [(str(r.id), r.score) for r in results]
+    return await nearest_events(get_pool(), tenant_id, embedding, agent=agent, limit=limit)
 
 
 @router.post("")

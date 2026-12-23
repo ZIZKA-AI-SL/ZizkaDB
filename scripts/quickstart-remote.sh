@@ -22,6 +22,7 @@ CONTAINER="zizkadb"
 VOLUME="zizkadb_data"
 API_PORT=8000
 DASHBOARD_PORT="${ZIZKADB_DASHBOARD_PORT:-3001}"
+# zizkadb_qdrant: left by releases that ran Qdrant; removed with the others.
 LEGACY_CONTAINERS="zizkadb_api zizkadb_dashboard zizkadb_postgres zizkadb_qdrant zizkadb_redis"
 
 echo "════════════════════════════════════════════════════════"
@@ -160,7 +161,7 @@ run_single_container() {
   return 0
 }
 
-# ── Multi-container fallback (compose: Postgres, Qdrant, Redis, API, dashboard) ─
+# ── Multi-container fallback (compose: Postgres, Redis, API, dashboard) ─
 
 run_demo() {
   if ! command -v python3 >/dev/null 2>&1; then
@@ -241,7 +242,7 @@ run_compose_stack() {
     fallback_shallow_clone
   fi
 
-  echo "→ Starting stack (postgres, qdrant, redis, api, dashboard)..."
+  echo "→ Starting stack (postgres, redis, api, dashboard)..."
   # Recreate so containers from a clone-based setup (same project "infra") never
   # keep a stale network reference. Data lives in volumes.
   docker compose -f docker-compose.quickstart.yml up -d --force-recreate --remove-orphans

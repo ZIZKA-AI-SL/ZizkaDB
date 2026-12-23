@@ -23,14 +23,14 @@ if ! docker info >/dev/null 2>&1; then
   echo "ERROR: Docker is not running." >&2
   echo "  Start Docker Desktop (or OrbStack), wait until the engine is ready, then:" >&2
   echo "    cd ~/Desktop/ZizkaDB" >&2
-  echo "    docker compose -f infra/docker-compose.yml -f infra/docker-compose.golden-path.yml up -d postgres redis qdrant api" >&2
+  echo "    docker compose -f infra/docker-compose.yml -f infra/docker-compose.golden-path.yml up -d postgres redis api" >&2
   echo "    bash scripts/run-golden-path.sh" >&2
   exit 1
 fi
 
 if ! curl -sf "$ZIZKADB_HOST/health" >/dev/null 2>&1; then
   echo "→ API not up yet — start the stack:" >&2
-  echo "    docker compose -f infra/docker-compose.yml -f infra/docker-compose.golden-path.yml up -d postgres redis qdrant api" >&2
+  echo "    docker compose -f infra/docker-compose.yml -f infra/docker-compose.golden-path.yml up -d postgres redis api" >&2
   echo "→ Waiting for API at $ZIZKADB_HOST ..."
   for i in $(seq 1 30); do
     if curl -sf "$ZIZKADB_HOST/health" >/dev/null; then

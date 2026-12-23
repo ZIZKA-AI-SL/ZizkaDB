@@ -23,19 +23,6 @@ pytestmark = pytest.mark.postgres
 BLOCKED = 0.5  # long enough for a waiting statement to be stuck on a lock
 
 
-@pytest.fixture(autouse=True)
-def no_vectors(monkeypatch):
-    async def _skip(*_args, **_kwargs):
-        return None
-
-    async def _deleted(*_args, **_kwargs):
-        return True
-
-    monkeypatch.setattr(agents_api, "_purge_agent_vectors", _skip)
-    monkeypatch.setattr(account, "_purge_tenant_vectors", _skip)
-    monkeypatch.setattr("api.memory._delete_vectors", _deleted)
-
-
 async def _tenant(pool) -> str:
     return str(await pool.fetchval(
         "INSERT INTO tenants (name) VALUES ('acme') RETURNING tenant_id"
@@ -293,18 +280,21 @@ async def test_account_delete_does_not_deadlock_with_retention(pg_db, monkeypatc
     assert await pg_db.fetchval("SELECT COUNT(*) FROM tenants WHERE tenant_id = $1", tenant_id) == 0
 
 
-async def test_account_delete_purges_vectors_after_commit(pg_db, monkeypatch):
+async def test_account_delete_removes_events_and_their_embeddings(pg_db, monkeypatch):
     monkeypatch.setenv("ENV", "production")
     tenant_id = await _tenant(pg_db)
     user_id = await _user(pg_db, tenant_id)
-    seen = []
+    await event_write.write_event(tenant_id=tenant_id, agent="bot", event="note", data={})
+    await pg_db.execute(
+        "UPDATE events SET embedding = array_fill(0.1, ARRAY[1536])::vector WHERE tenant_id = $1",
+        tenant_id,
+    )
 
-    async def purge(tid):
-        seen.append(await pg_db.fetchval("SELECT COUNT(*) FROM tenants WHERE tenant_id = $1", tid))
-
-    monkeypatch.setattr(account, "_purge_tenant_vectors", purge)
     await account.delete_managed_account(user_id=user_id, tenant_id=tenant_id)
-    assert seen == [0]  # the tenant was already gone when vectors were purged
+
+    # The tenant's events go with it (ON DELETE CASCADE), and the embeddings
+    # are columns of those rows: nothing to purge anywhere else.
+    assert await pg_db.fetchval("SELECT COUNT(*) FROM events WHERE tenant_id = $1", tenant_id) == 0
 
 
 async def _account_delete_blocked_on_users(pool, tenant_id, user_id):

@@ -51,7 +51,7 @@ async def counter_pool(monkeypatch):
     # write_event() resolves its pool via db.connection.get_pool().
     monkeypatch.setattr(db_connection, "_pg_pool", pool)
 
-    # Keep the write path fully offline: no embedding provider, no Qdrant.
+    # Keep the write path fully offline: no embedding provider.
     monkeypatch.setenv("DEPLOYMENT_MODE", "self_hosted")
     monkeypatch.setenv("EMBEDDINGS_ENABLED", "false")
     monkeypatch.delenv("EMBED_SYNC", raising=False)

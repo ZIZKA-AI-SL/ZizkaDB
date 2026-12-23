@@ -280,11 +280,14 @@ async def test_overlapping_forgets_count_each_row_once(pg_db, monkeypatch):
 
     gate = asyncio.Event()
 
-    async def held_vector_delete(event_ids, tenant):
-        await gate.wait()
-        return True
+    from services.audit_chain import delete_and_tombstone
 
-    monkeypatch.setattr("api.memory._delete_vectors", held_vector_delete)
+    async def held_delete(conn, *args):
+        # Runs with the advisory locks held, like the real forget.
+        await gate.wait()
+        return await delete_and_tombstone(conn, *args)
+
+    monkeypatch.setattr("api.memory.delete_and_tombstone", held_delete)
     first = asyncio.create_task(_forget(tenant_id, "shared"))
     await _wait_until(lambda: _advisory_locks(pg_db, granted=True), 3)   # first holds them
     second = asyncio.create_task(_forget(tenant_id, "shared"))
@@ -340,11 +343,14 @@ async def test_retention_waits_for_a_forget_instead_of_deadlocking(pg_db, monkey
 
     gate = asyncio.Event()
 
-    async def held_vector_delete(event_ids, tenant):
-        await gate.wait()
-        return True
+    from services.audit_chain import delete_and_tombstone
 
-    monkeypatch.setattr("api.memory._delete_vectors", held_vector_delete)
+    async def held_delete(conn, *args):
+        # Runs with the advisory locks held, like the real forget.
+        await gate.wait()
+        return await delete_and_tombstone(conn, *args)
+
+    monkeypatch.setattr("api.memory.delete_and_tombstone", held_delete)
     monkeypatch.setenv("EVENT_RETENTION_DAYS", "30")
     forgetting = asyncio.create_task(_forget(tenant_id, "shared"))
     await _wait_until(lambda: _advisory_locks(pg_db, granted=True), 2)

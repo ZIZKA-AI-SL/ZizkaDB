@@ -15,6 +15,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Qdrant is removed: vectors are stored and searched in Postgres with pgvector.** Every embedding was already written to `events.embedding` with an HNSW index; search now reads it there.
+  - **Erasure is one transaction.** `forget`, `erase_subject`, retention and agent and account deletion remove an event and its vector together. Before, the vector was deleted from Qdrant in a separate call, and `forget` refused to run while Qdrant was down.
+  - **Filtered search is complete.** With pgvector 0.8 or later, search keeps scanning until it has the number of results asked for (`hnsw.iterative_scan`), and each query is planned for its own tenant and agent. Postgres can answer a narrow search by sorting that agent's vectors exactly. `VECTOR_EF_SEARCH` (default 40) trades speed for recall on large tenants.
+  - **One container fewer.** The quickstart no longer downloads Qdrant (77.5 MB of the 440 MB of images). The single-container image can turn on semantic search with `EMBEDDINGS_ENABLED=true`, because the vectors live in its bundled Postgres.
+  - **Backups and restores include the vectors.** `infra/backup-qdrant.sh` and `scripts/download-qdrant.sh` are removed.
+  - `/health/deep` reports `vector_search` (the pgvector version, and whether iterative scan is available) instead of `qdrant`. `vector_cleanup` in delete responses is always `true`, and is kept for existing clients.
+  - **Upgrading:** nothing to migrate, because the vectors are already in Postgres. Start-up updates the pgvector extension when a newer one is installed (the `pgvector/pgvector:pg16` image has it). It also adds the embedding column and index on installs that lack them. Then remove the old container and its data: `docker rm -f zizkadb_qdrant`, and `docker volume ls | grep qdrant_data` to find the volume to delete. A leftover `QDRANT_URL` only logs a warning.
 - An API key's "last used" time is updated at most once a minute, so requests with the same key no longer wait for each other.
 
 ### Fixed

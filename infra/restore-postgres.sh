@@ -6,8 +6,7 @@
 #
 # Steps: backs up the current database first, stops the API and embed worker,
 # recreates the database from the file, starts them again and checks event
-# checksums. Qdrant vectors are not in the dump: with embeddings on, rebuild
-# them with scripts/reindex-events.py, or restore infra/backup-qdrant.sh output.
+# checksums. Embeddings are columns of the events, so they are restored with them.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

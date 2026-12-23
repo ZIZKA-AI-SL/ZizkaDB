@@ -24,24 +24,10 @@ if ! .venv/bin/python -c "import zizkadb" 2>/dev/null; then
   bash scripts/bootstrap-local.sh
 fi
 
-mkdir -p .local/qdrant/storage .local/pids .local/logs
+mkdir -p .local/pids .local/logs
 
 echo "→ Stopping any existing native stack processes"
 bash scripts/stop-native-stack.sh
-
-# Qdrant
-if ! curl -sf http://localhost:6333/ >/dev/null 2>&1; then
-  if [ ! -x .local/qdrant/qdrant ]; then
-    bash scripts/download-qdrant.sh
-  fi
-  echo "→ Starting Qdrant on :6333"
-  (
-    cd .local/qdrant
-    QDRANT__STORAGE__STORAGE_PATH=./storage \
-      nohup ./qdrant > ../logs/qdrant.log 2>&1 &
-    echo $! > ../pids/qdrant.pid
-  )
-fi
 
 # API
 if ! curl -sf http://localhost:8000/health >/dev/null 2>&1; then
@@ -49,9 +35,9 @@ if ! curl -sf http://localhost:8000/health >/dev/null 2>&1; then
   (
     cd core
     set -a && source ../infra/.env && set +a
-    # The native Redis and Qdrant run without auth; the passwords in infra/.env
-    # are for the Docker stack.
-    unset REDIS_PASSWORD QDRANT_API_KEY
+    # The native Redis runs without auth; the password in infra/.env is for
+    # the Docker stack.
+    unset REDIS_PASSWORD
     nohup ../.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000 \
       > ../.local/logs/api.log 2>&1 &
     echo $! > ../.local/pids/api.pid

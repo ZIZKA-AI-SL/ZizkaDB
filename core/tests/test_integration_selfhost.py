@@ -33,7 +33,7 @@ async def test_deep_health():
     assert body["status"] in {"ok", "degraded"}
     assert "postgres" in body["checks"]
     assert "redis" in body["checks"]
-    assert "qdrant" in body["checks"]
+    assert "vector_search" in body["checks"]
 
 
 @pytest.mark.asyncio

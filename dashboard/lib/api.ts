@@ -102,7 +102,7 @@ export type DeleteAgentResult = {
   deleted: boolean
   agent: string
   events_deleted: number
-  /** False when the vector purge did not succeed: Qdrant failed 3 attempts, or is not configured. The rows are deleted either way. */
+  /** Always true: embeddings are stored in the deleted rows. Kept for older clients. */
   vector_cleanup: boolean
 }
 

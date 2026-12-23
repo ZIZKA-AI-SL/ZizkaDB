@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop native ZizkaDB stack (Qdrant, API, dashboard) using PID files from restart-native-stack.sh.
+# Stop native ZizkaDB stack (API, dashboard) using PID files from restart-native-stack.sh.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,7 +24,6 @@ stop_pid() {
   rm -f "$pidfile"
 }
 
-stop_pid "Qdrant" ".local/pids/qdrant.pid"
 stop_pid "API" ".local/pids/api.pid"
 stop_pid "Dashboard" ".local/pids/dashboard.pid"
 

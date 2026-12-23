@@ -30,7 +30,6 @@ def mock_pool(monkeypatch):
     pool.acquire.return_value.__aexit__ = AsyncMock(return_value=False)
     pool.conn = conn
     monkeypatch.setattr("services.event_write.get_pool", lambda: pool)
-    monkeypatch.setattr("services.event_write.get_qdrant", lambda: AsyncMock())
     monkeypatch.setattr(
         "services.event_write.generate_embedding", AsyncMock(return_value=None)
     )

@@ -119,7 +119,7 @@ async def seed_historical(pool, tenant_id: str, agent: str, count: int, days_bac
     """Direct SQL insert with a spread-out `timestamp`, bypassing the HTTP API
     (which always stamps NOW()). Mirrors event_write.py's INSERT shape closely
     enough for the token_usage aggregation to read it correctly; skips the
-    Qdrant/embedding side-effects since we only need Postgres rows here.
+    embedding side-effects since we only need the event rows here.
     """
     now = datetime.now(timezone.utc)
     total = 0

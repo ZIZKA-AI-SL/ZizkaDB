@@ -1,11 +1,11 @@
-"""Community link host sanitising, media serving, REDIS_PASSWORD and QDRANT_API_KEY."""
+"""Community link host sanitising, media serving and REDIS_PASSWORD."""
 
 from types import SimpleNamespace
 
 import pytest
 
 from api.community import _public_base_url
-from db.connection import qdrant_api_key, redis_url
+from db.connection import redis_url
 
 
 def _req(peer, xff=None, host=None, proto=None):
@@ -43,7 +43,7 @@ class TestPublicBaseUrl:
         assert _public_base_url(_req("1.1.1.1", host="evil.com")) == "https://api.mine.dev"
 
 
-class TestRedisAndQdrantCredentials:
+class TestRedisCredentials:
     def test_no_password_keeps_url(self, monkeypatch):
         monkeypatch.setenv("REDIS_URL", "redis://redis:6379")
         monkeypatch.delenv("REDIS_PASSWORD", raising=False)
@@ -58,12 +58,6 @@ class TestRedisAndQdrantCredentials:
         monkeypatch.setenv("REDIS_URL", "redis://:inurl@redis:6379")
         monkeypatch.setenv("REDIS_PASSWORD", "other")
         assert redis_url() == "redis://:inurl@redis:6379"
-
-    def test_qdrant_key_empty_is_none(self, monkeypatch):
-        monkeypatch.setenv("QDRANT_API_KEY", "  ")
-        assert qdrant_api_key() is None
-        monkeypatch.setenv("QDRANT_API_KEY", "k")
-        assert qdrant_api_key() == "k"
 
 
 class TestServeMedia:

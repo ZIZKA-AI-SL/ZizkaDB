@@ -62,26 +62,6 @@ def pytest_collection_modifyitems(config, items):
 # Real-Postgres fixtures (tests marked ``postgres``)
 # --------------------------------------------------------------------
 
-class _StubQdrant:
-    """Stands in for AsyncQdrantClient so init_db() needs no Qdrant server."""
-
-    def __init__(self, *args, **kwargs):
-        self._collections: list[str] = []
-
-    async def get_collections(self):
-        from types import SimpleNamespace
-
-        return SimpleNamespace(
-            collections=[SimpleNamespace(name=n) for n in self._collections]
-        )
-
-    async def create_collection(self, collection_name, **kwargs):
-        self._collections.append(collection_name)
-
-    async def close(self):
-        return None
-
-
 def _dsn_for_database(dsn: str, database: str) -> str:
     from urllib.parse import urlsplit, urlunsplit
 
@@ -106,9 +86,6 @@ async def pg_db(monkeypatch):
     import asyncpg
     import db.connection as connection
 
-    async def _no_qdrant_version() -> None:
-        return None
-
     admin_dsn = os.environ["ZIZKADB_TEST_DATABASE_URL"]
     database = f"zizkadb_test_{uuid.uuid4().hex[:12]}"
     dsn = _dsn_for_database(admin_dsn, database)
@@ -126,12 +103,9 @@ async def pg_db(monkeypatch):
         monkeypatch.setenv("DATABASE_URL", dsn)
         monkeypatch.setenv("DEPLOYMENT_MODE", "self_hosted")
         monkeypatch.setenv("EMBEDDINGS_ENABLED", "false")
-        monkeypatch.setattr(connection, "AsyncQdrantClient", _StubQdrant)
-        monkeypatch.setattr(connection, "_log_qdrant_version", _no_qdrant_version)
         # Restored to their previous values when the test ends.
         monkeypatch.setattr(connection, "_pg_pool", None)
         monkeypatch.setattr(connection, "_redis", None)
-        monkeypatch.setattr(connection, "_qdrant", None)
 
         try:
             await connection.init_db()

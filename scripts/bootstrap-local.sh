@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time local dev bootstrap: venv, Python deps, dashboard npm, Qdrant binary, infra/.env
+# One-time local dev bootstrap: venv, Python deps, dashboard npm, infra/.env
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -41,9 +41,6 @@ if [ ! -f infra/.env ]; then
 else
   echo "✓ Using existing infra/.env"
 fi
-
-# Qdrant binary
-bash scripts/download-qdrant.sh
 
 mkdir -p .local/pids .local/logs
 

@@ -6,8 +6,6 @@ from urllib.parse import quote, urlsplit, urlunsplit
 
 import asyncpg
 import redis.asyncio as redis
-from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import Distance, VectorParams
 
 from services.runtime_env import is_dev_mode
 
@@ -19,10 +17,7 @@ logger = logging.getLogger(__name__)
 
 _pg_pool: asyncpg.Pool | None = None
 _redis: redis.Redis | None = None
-_qdrant: AsyncQdrantClient | None = None
-
-QDRANT_COLLECTION = "agent_events"
-VECTOR_SIZE = 1536  # OpenAI text-embedding-3-small
+VECTOR_SIZE = 1536  # OpenAI text-embedding-3-small; events.embedding is vector(1536)
 
 # Matches infra/docker-compose.yml (`uvicorn --workers 4`). Override with
 # WEB_CONCURRENCY or UVICORN_WORKERS if you change the process count.
@@ -83,10 +78,6 @@ def redis_url() -> str:
     if parts.password or "@" in parts.netloc:
         return url
     return urlunsplit(parts._replace(netloc=f":{quote(password, safe='')}@{parts.netloc}"))
-
-
-def qdrant_api_key() -> str | None:
-    return (os.getenv("QDRANT_API_KEY") or "").strip() or None
 
 
 # Passwords published in .env.example and the docs.
@@ -302,6 +293,31 @@ async def _ensure_index_concurrently(name: str, definition: str) -> None:
         await _pg_pool.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")
     logger.info("Building index %s", name)
     await _pg_pool.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} {definition}")
+
+
+async def _ensure_vector_search() -> None:
+    """Embeddings and their HNSW index live in events (services/vector_search.py).
+
+    Installs from before the embedding column get it here. pgvector is moved to
+    the newest version the server has, for iterative index scans (0.8+).
+    """
+    from services.vector_search import set_pgvector_version
+
+    await _pg_pool.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    try:
+        await _pg_pool.execute("ALTER EXTENSION vector UPDATE")
+    except Exception as e:  # not the extension owner, or nothing newer installed
+        logger.info("pgvector not updated: %s", e)
+    await _pg_pool.execute(
+        f"ALTER TABLE events ADD COLUMN IF NOT EXISTS embedding vector({VECTOR_SIZE})"
+    )
+    await _ensure_index_concurrently(
+        "idx_events_embedding",
+        "ON events USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)",
+    )
+    version = await _pg_pool.fetchval("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
+    set_pgvector_version(version)
+    logger.info("pgvector %s", version)
 
 
 async def _ensure_fts_index() -> None:
@@ -676,6 +692,7 @@ async def _run_migrations():
     await _ensure_receipt_checks()
 
     await _ensure_fts_index()
+    await _ensure_vector_search()
     await _ensure_supersedes_index()
 
     # parent_event_id is a soft reference: the write path checks the parent
@@ -751,7 +768,7 @@ async def _init_connection(conn) -> None:
 
 
 async def init_db():
-    global _pg_pool, _redis, _qdrant
+    global _pg_pool, _redis
 
     # ---------------- PostgreSQL ----------------
 
@@ -814,93 +831,10 @@ async def init_db():
     _redis = redis.from_url(redis_url())
     logger.info("Redis connected")
 
-    # ---------------- Qdrant ----------------
-
-    qdrant_url = os.getenv("QDRANT_URL", "http://localhost:6333").strip()
-
-    from services.entitlements import embeddings_enabled
-
-    # QDRANT_URL="" opts out of Qdrant entirely (single-container quickstart).
-    # Only honoured with embeddings off, where nothing reads or writes vectors.
-    if not qdrant_url:
-        if embeddings_enabled():
-            raise RuntimeError(
-                "QDRANT_URL is empty but embeddings are enabled. "
-                "Set QDRANT_URL, or set EMBEDDINGS_ENABLED=false."
-            )
-        _qdrant = None
-        logger.info("Qdrant disabled (QDRANT_URL empty, embeddings off)")
-        return
-
-    _qdrant = AsyncQdrantClient(
-        url=qdrant_url,
-        api_key=qdrant_api_key(),
-        timeout=30,
-        check_compatibility=False,
-    )
-
-    last_error = None
-
-    for attempt in range(15):
-        try:
-            await _qdrant.get_collections()
-
-            logger.info(
-                "Connected to Qdrant (attempt %d)",
-                attempt + 1,
-            )
-
-            break
-
-        except Exception as e:
-            last_error = e
-
-            logger.warning(
-                "Waiting for Qdrant (%d/15): %s",
-                attempt + 1,
-                e,
-            )
-
-            await asyncio.sleep(2)
-
-    else:
-        raise RuntimeError(
-            f"Unable to connect to Qdrant after retries: {last_error}"
-        )
-
-    await _ensure_qdrant_collection()
-
-
-
-    await _log_qdrant_version()
-
-    logger.info("Qdrant connected")
-
-
-# --------------------------------------------------------------------
-# Ensure collection exists
-# --------------------------------------------------------------------
-
-async def _ensure_qdrant_collection():
-    if _qdrant is None:
-        raise RuntimeError("Qdrant client not initialized")
-
-    collections = await _qdrant.get_collections()
-
-    names = {c.name for c in collections.collections}
-
-    if QDRANT_COLLECTION not in names:
-        await _qdrant.create_collection(
-            collection_name=QDRANT_COLLECTION,
-            vectors_config=VectorParams(
-                size=VECTOR_SIZE,
-                distance=Distance.COSINE,
-            ),
-        )
-
-        logger.info(
-            "Created Qdrant collection '%s'",
-            QDRANT_COLLECTION,
+    if os.getenv("QDRANT_URL", "").strip():
+        logger.warning(
+            "QDRANT_URL is set but no longer used: vectors are stored and searched in "
+            "Postgres (pgvector). Remove QDRANT_URL and the qdrant service."
         )
 
 
@@ -915,8 +849,6 @@ async def close_db():
     if _redis:
         await _redis.aclose()
 
-    if _qdrant:
-        await _qdrant.close()
 
 
 # --------------------------------------------------------------------
@@ -935,27 +867,6 @@ def get_redis() -> redis.Redis:
     return _redis
 
 
-def get_qdrant() -> AsyncQdrantClient:
-    if _qdrant is None:
-        raise RuntimeError("Qdrant not initialized")
-    return _qdrant
-
-
-async def _log_qdrant_version() -> None:
-    try:
-        import httpx
-
-        url = os.getenv("QDRANT_URL", "http://localhost:6333").rstrip("/")
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            key = qdrant_api_key()
-            response = await client.get(f"{url}/", headers={"api-key": key} if key else None)
-            if response.status_code == 200:
-                version = response.json().get("version", "unknown")
-                logger.info("Qdrant server version: %s", version)
-    except Exception as exc:
-        logger.warning("Could not fetch Qdrant version: %s", exc)
-
-
 async def check_postgres() -> dict:
     try:
         await get_pool().fetchval("SELECT 1")
@@ -972,10 +883,15 @@ async def check_redis() -> dict:
         return {"ok": False, "error": str(exc)}
 
 
-async def check_qdrant() -> dict:
+async def check_vector_search() -> dict:
     try:
-        collections = await get_qdrant().get_collections()
-        names = [collection.name for collection in collections.collections]
-        return {"ok": True, "collections": names}
+        version = await get_pool().fetchval(
+            "SELECT extversion FROM pg_extension WHERE extname = 'vector'"
+        )
+        if not version:
+            return {"ok": False, "error": "pgvector extension is not installed"}
+        from services.vector_search import supports_iterative_scan
+
+        return {"ok": True, "pgvector": version, "iterative_scan": supports_iterative_scan(version)}
     except Exception as exc:
         return {"ok": False, "error": str(exc)}

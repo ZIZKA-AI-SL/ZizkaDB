@@ -22,14 +22,6 @@ services:
       - staging_postgres_data:/var/lib/postgresql/data
       - ../core/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
 
-  qdrant:
-    container_name: zizkadb_staging_qdrant
-    ports:
-      - "6335:6333"
-      - "6336:6334"
-    volumes:
-      - staging_qdrant_data:/qdrant/storage
-
   redis:
     container_name: zizkadb_staging_redis
     ports:
@@ -56,11 +48,9 @@ services:
 
 volumes:
   staging_postgres_data:
-  staging_qdrant_data:
   staging_redis_data:
   staging_community_uploads:
   # Suppress inheriting prod volume names from the base file for this project
   postgres_data:
-  qdrant_data:
   redis_data:
   community_uploads:

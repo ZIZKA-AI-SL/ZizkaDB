@@ -35,7 +35,6 @@ next-env.d.ts
 
 # Docker volumes
 postgres_data/
-qdrant_data/
 redis_data/
 
 # IDE
@@ -48,12 +47,8 @@ redis_data/
 # Postgres backups (created by infra/backup-postgres.sh)
 infra/backups/
 
-# Local native stack (Qdrant binary, storage)
+# Local native stack (pids, logs)
 .local/
-
-# Qdrant data when started from repo root by mistake
-storage/
-.qdrant-initialized
 
 # Extra local venvs / caches
 .venv-phase0/

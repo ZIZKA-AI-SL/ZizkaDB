@@ -12,8 +12,7 @@ from uuid import UUID
 
 import asyncpg
 
-from db.connection import get_pool, get_qdrant
-from qdrant_client.models import PointStruct
+from db.connection import get_pool
 from services.writer import seal_writer
 from services.embeddings import generate_embedding, event_to_text
 from services.agent_ids import AGENT_ID_RULE, is_valid_agent_id
@@ -434,22 +433,6 @@ async def _after_insert(
                     "UPDATE events SET embedding = $1::vector, index_status = 'indexed' WHERE event_id = $2",
                     _pgvector_literal(embedding),
                     row["event_id"],
-                )
-                qdrant = get_qdrant()
-                await qdrant.upsert(
-                    collection_name="agent_events",
-                    points=[
-                        PointStruct(
-                            id=event_id,
-                            vector=embedding,
-                            payload={
-                                "tenant_id": tenant_id,
-                                "agent_id": agent,
-                                "event_type": event,
-                                "timestamp": row["timestamp"].isoformat(),
-                            },
-                        )
-                    ],
                 )
                 indexed = True
                 index_status = "indexed"
