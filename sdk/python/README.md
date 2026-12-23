@@ -1,6 +1,6 @@
 # zizkadb-sdk
 
-**PyPI:** [zizkadb-sdk 1.0.0](https://pypi.org/project/zizkadb-sdk/1.0.0/)
+**PyPI:** [zizkadb-sdk 1.1.0](https://pypi.org/project/zizkadb-sdk/1.1.0/)
 
 Python SDK for [ZizkaDB](https://db.zizka.ai), the compliance database for AI agents in regulated industries.
 

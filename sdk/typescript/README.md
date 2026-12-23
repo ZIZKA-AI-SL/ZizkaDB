@@ -1,6 +1,6 @@
 # zizkadb-sdk
 
-**npm:** [zizkadb-sdk 1.0.0](https://www.npmjs.com/package/zizkadb-sdk)
+**npm:** [zizkadb-sdk 1.1.0](https://www.npmjs.com/package/zizkadb-sdk)
 
 TypeScript SDK for [ZizkaDB](https://db.zizka.ai), the compliance database for AI agents in regulated industries.
 
