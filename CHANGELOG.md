@@ -17,6 +17,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - An API key's "last used" time is updated at most once a minute, so requests with the same key no longer wait for each other.
 
+### Fixed
+
+- **Report windows are UTC on every server.** Times without a zone were sent to Postgres as the server's local time. On a server whose clock is not UTC, the timeline, token usage, reports and other date filters were shifted by the offset. An hour-long timeline on a UTC+1 server showed no events. Docker images run in UTC and were not affected. Every database connection now reads such times as UTC.
+
 ### Integrations
 
 Not published yet: `zizkadb-crewai` 0.1.6 (needs `zizkadb-sdk` 1.0.1), `zizkadb-langgraph` 0.1.3, `zizkadb-livekit` 0.2.4 ([#488](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/488)).
