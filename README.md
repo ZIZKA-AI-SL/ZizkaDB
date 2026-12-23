@@ -12,7 +12,7 @@ and the public sector in Europe. Your auditor can check that no record was chang
 Open source on Postgres · EU AI Act, DORA and GDPR record-keeping · Python & TypeScript SDKs · MCP server<br/>
 Runs on your own servers with one Docker command
 
-**New: ZizkaDB 1.0 is stable.** SDKs 1.0.0 on PyPI and npm, and a compatibility promise for the whole 1.x line · [Release notes](https://github.com/ZIZKA-AI-SL/ZizkaDB/releases/tag/v1.0.0) · [Versioning](#versioning-and-stability)
+**New: ZizkaDB 1.1.** Vectors are stored and searched in Postgres (pgvector), so an erasure removes an event and its vector in one transaction, and the stack runs one container fewer. SDKs 1.1.0 on PyPI and npm · [Release notes](https://github.com/ZIZKA-AI-SL/ZizkaDB/releases/tag/v1.1.0) · [Versioning](#versioning-and-stability)
 
 **[Quickstart](#quickstart-60-seconds)** · **[Connect](CONNECT.md)** · **[Controls](docs/integrate/controls.md)** · **[Regulations](#regulations-eu-ai-act-dora-and-gdpr)** · **[Docs](DEVELOPMENT.md)** · **[Discussions](https://github.com/ZIZKA-AI-SL/ZizkaDB/discussions)** · **[Contributing](CONTRIBUTING.md)**
 

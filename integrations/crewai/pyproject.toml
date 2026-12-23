@@ -26,7 +26,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-    "zizkadb-sdk>=1.0.1",
+    "zizkadb-sdk>=1.1.0",
 ]
 
 [project.urls]

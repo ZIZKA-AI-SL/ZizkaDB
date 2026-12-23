@@ -4,23 +4,23 @@ Only list **SUPPORTED** when an adapter or official example exists in this repos
 
 | Framework | Status | Package (version) |
 |-----------|--------|-------------------|
-| **Python (custom)** | Supported | `zizkadb-sdk` **1.0.0** — [any-agent.md](any-agent.md) |
-| **TypeScript / Node** | Supported | `zizkadb-sdk` **1.0.0** (npm) — [CONNECT.md](../../CONNECT.md#typescript-sdk) |
+| **Python (custom)** | Supported | `zizkadb-sdk` **1.1.0** — [any-agent.md](any-agent.md) |
+| **TypeScript / Node** | Supported | `zizkadb-sdk` **1.1.0** (npm) — [CONNECT.md](../../CONNECT.md#typescript-sdk) |
 | **REST / any HTTP client** | Supported | `POST /v1/events` — [wiki/REST-API](../../wiki/REST-API.md) |
-| **LangChain (Python)** | Supported | `zizkadb-langchain` **0.1.3** — [examples/langchain-agent](../../examples/langchain-agent/) |
-| **CrewAI (Python)** | Supported | `zizkadb-crewai` **0.1.3** + auto `ZizkaDBCrewAIListener` — [examples/crewai-agent](../../examples/crewai-agent/) |
-| **LiveKit Agents (voice)** | Supported | `zizkadb-livekit` **0.2.0** — [docs/integrations/livekit.md](../integrations/livekit.md) · [examples/livekit-agent](../../examples/livekit-agent/) |
+| **LangChain (Python)** | Supported | `zizkadb-langchain` **0.1.5** — [examples/langchain-agent](../../examples/langchain-agent/) |
+| **CrewAI (Python)** | Supported | `zizkadb-crewai` **0.1.6** + auto `ZizkaDBCrewAIListener` — [examples/crewai-agent](../../examples/crewai-agent/) |
+| **LiveKit Agents (voice)** | Supported | `zizkadb-livekit` **0.2.4** — [docs/integrations/livekit.md](../integrations/livekit.md) · [examples/livekit-agent](../../examples/livekit-agent/) |
 | **OpenClaw** | Supported | Plugin `@zizka-ai/zizkadb` **0.1.2** (ClawHub) / `zizkadb-openclaw` (npm) — [integrations/openclaw](../../integrations/openclaw/) |
 | **MCP (Cursor, Claude Desktop)** | Supported | `zizkadb-mcp` **0.2.1** · [mcp/README.md](../../mcp/README.md) |
 | **OpenAI / Anthropic SDKs** | Example pattern | Manual `log()` around API calls · [examples/openai-agent](../../examples/openai-agent/) |
-| **LangGraph** | Supported | `zizkadb-langgraph` **0.1.0** — [integrations/langgraph](../../integrations/langgraph/) |
+| **LangGraph** | Supported | `zizkadb-langgraph` **0.1.3** — [integrations/langgraph](../../integrations/langgraph/) |
 | **LlamaIndex** | Generic only | Log at retrieval/tool boundaries via SDK or REST |
 | **AutoGen** | Generic only | Log agent messages and tool calls via SDK or REST |
 | **OpenAI Agents SDK** | Generic only | Wrap tool/run lifecycle with `log()` + `parent_id` |
 
-## LangGraph (generic pattern)
+## LangGraph without the middleware
 
-There is no `zizkadb-langgraph` package. In each node:
+`zizkadb-langgraph` links nodes for you ([integrations/langgraph](../../integrations/langgraph/)). To log by hand instead, in each node:
 
 ```python
 from zizkadb import ZizkaDB

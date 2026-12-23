@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
+Released packages: `zizkadb-sdk` 1.1.0 (PyPI and npm), `zizkadb-crewai` 0.1.6, `zizkadb-langgraph` 0.1.3, `zizkadb-livekit` 0.2.4, server images `v1.1.0`. `zizkadb-mcp` 0.2.1, `zizkadb-langchain` 0.1.5 and `zizkadb-openclaw` 0.1.2 are unchanged. This release also ships every fix listed under [1.0.1], which was withdrawn before its packages were published.
+
+**Before upgrading:**
+
+- **A `infra/docker-compose.yml` install:** settings in `infra/.env` that were silently ignored now take effect (from 1.0.1). If `EVENT_RETENTION_DAYS` is set there, events older than that **are deleted** within the hour, as documented. Remove the line first if you want to keep them.
+- **Monitoring that reads `/health/deep`:** the `qdrant` check is now `vector_search`. The REST API under `/v1` is unchanged.
+- **Qdrant:** see "Upgrading" under Changed. There is nothing to migrate.
+
 ### Security
 
 - **Self-hosted instances no longer expose the website's public forms.** The community board, image upload, demo requests and newsletter sign-up took anonymous writes on every install. They now return 404 on self-hosted, except in local development.
@@ -30,7 +40,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Integrations
 
-Not published yet: `zizkadb-crewai` 0.1.6 (needs `zizkadb-sdk` 1.0.1), `zizkadb-langgraph` 0.1.3, `zizkadb-livekit` 0.2.4 ([#488](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/488)).
+`zizkadb-crewai` 0.1.6 (needs `zizkadb-sdk` 1.1.0), `zizkadb-langgraph` 0.1.3 and `zizkadb-livekit` 0.2.4 ([#488](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/488)).
 
 - **CrewAI:** `ZizkaDBCrewAIListener` works with current CrewAI. It records kickoff, tasks with their output, the result and failures as one ordered chain. `listener.flush()` waits until everything is stored.
 - **LangGraph:** nodes form one chain within a session without `db.track()`, and parallel nodes fork from the same parent.
@@ -38,7 +48,7 @@ Not published yet: `zizkadb-crewai` 0.1.6 (needs `zizkadb-sdk` 1.0.1), `zizkadb-
 
 ## [1.0.1] - withdrawn
 
-**Withdrawn:** the packages were not published and `latest` stays on 1.0.0. These fixes are on `main` and ship in a later release. Fixes found while testing the 1.0.0 release ([#486](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/486)).
+**Withdrawn:** the packages were not published and `latest` stays on 1.0.0. These fixes ship in [1.1.0]. Fixes found while testing the 1.0.0 release ([#486](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/486)).
 
 **Before upgrading a `infra/docker-compose.yml` install:** settings in `infra/.env` that were silently ignored now take effect. If `EVENT_RETENTION_DAYS` is set there, events older than that **are deleted** within the hour, as documented. Remove the line first if you want to keep them.
 
@@ -696,7 +706,8 @@ Production-hardening sprint merged to `main` (via stacked PRs #125–#139), incl
 
 See [GitHub releases](https://github.com/ZIZKA-AI-SL/ZizkaDB/releases) for tagged artifacts.
 
-[Unreleased]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v1.0.0...v1.1.0
 [1.0.1]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.9.1...v1.0.0
 [0.9.1]: https://github.com/ZIZKA-AI-SL/ZizkaDB/compare/v0.9.0...v0.9.1
