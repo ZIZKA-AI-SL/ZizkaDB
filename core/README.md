@@ -24,7 +24,7 @@ Authoritative list: `main.py` (`app.include_router`). There is **no** `admin.py`
 | `api/billing_checkout.py` | `/v1/billing` | Plan/trial status (stubbed — always `has_access: True`) |
 | `api/settings.py` | `/v1/settings` | Tenant settings, embedding config |
 | `api/account.py` | `/v1/account` | User profile, GDPR consent |
-| `api/compliance.py` | `/v1/compliance` | RFC 3161 trusted timestamps of chain heads (`/anchors`, `/anchors/{id}/token`) |
+| `api/compliance.py` | `/v1/compliance` | RFC 3161 trusted timestamps of chain heads (`/anchors`, `/anchors/{id}/token`) and the evidence bundle for offline verification (`/evidence`) |
 | `api/controls.py` | `/v1/compliance` | One-agent controls: suspend switch, review coverage, change register, check thresholds, one person's export (docs/integrate/controls.md) |
 | `api/demo_requests.py` | `/v1/demo-requests` | Public demo request form (landing newsletter / book demo) |
 | `api/community.py` | `/v1/community` | Public community board |
