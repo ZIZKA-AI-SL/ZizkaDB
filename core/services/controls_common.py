@@ -17,6 +17,7 @@ EVENT_SUSPENDED = "agent_suspended"
 EVENT_RESUMED = "agent_resumed"
 EVENT_CHANGE = "agent_change"
 EVENT_THRESHOLD = "check_threshold_declared"
+EVENT_EXPORTED = "data_exported"
 
 
 def now() -> datetime:

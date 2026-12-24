@@ -17,6 +17,7 @@ from api.deps import assert_agent_allowed, get_tenant
 from db.connection import get_pool
 from services.anchoring import anchors_for_agent
 from services.evidence import evidence_lines
+from services.export_log import record_export
 from services.exceptions import not_found
 from services.timestamping import tsa_url
 
@@ -90,6 +91,8 @@ async def evidence_bundle(
     stored, while links, receipts and timestamps are still checked.
     """
     await assert_agent_allowed(tenant, agent)
+    # Recorded first, so the bundle itself shows this export.
+    await record_export(get_pool(), tenant, agent, "evidence", include_content=include_content)
     suffix = "" if include_content else "-no-content"
     return StreamingResponse(
         evidence_lines(get_pool(), tenant["tenant_id"], agent, include_content=include_content),

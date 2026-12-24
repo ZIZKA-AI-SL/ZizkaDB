@@ -440,7 +440,8 @@ def check_known_heads(heads, links: dict, report: Report) -> None:
         else:
             report.problem("known_head_mismatch",
                            f"A head you recorded ({source}, #{seq}) is not in this chain: the history up to "
-                           "it was rebuilt.", sequence_no=seq)
+                           "it was rebuilt, or rolled back (for example by restoring a backup) and written to "
+                           "since.", sequence_no=seq)
     report.summary["known_heads"] = results
 
 

@@ -151,7 +151,7 @@ verifies. An agent's key exports and erases that agent's events.
 | `POST /v1/compliance/agents/{agent}/changes` · `GET` the same | Change register |
 | `PUT /v1/compliance/agents/{agent}/thresholds/{check}` with `{"min_pass_pct", "min_samples"}` | Declare a threshold |
 | `GET /v1/compliance/agents/{agent}/thresholds` · `/accuracy?group_by=` | Thresholds, pass rates |
-| `GET /v1/compliance/subjects/{subject_id}/export` | One person's records |
+| `GET /v1/compliance/subjects/{subject_id}/export` | One person's records. Each export is recorded as `data_exported` in the chain of each agent whose records it contains, naming the person only by the SHA-256 of their `subject_id` |
 | `DELETE /v1/memory/forget` with `{"filter_key": "subject_id", "filter_value", "field": "metadata"}` | Erase one person |
 
 Reads need a key of that agent or a dashboard session; changes need a

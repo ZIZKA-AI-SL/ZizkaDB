@@ -91,6 +91,10 @@ async def test_export_import_round_trip(pg_db):
     await _write(source, 1, event="tool_call", data={"tool": "x"}, parent_id=a["event_id"])
     lines = await _export(source)
     assert [line["event"] for line in lines] == ["user_message", "tool_call"]
+    # The export is recorded in the source chain, but not in the file.
+    assert await pg_db.fetchval(
+        "SELECT data->>'export' FROM events WHERE tenant_id = $1::uuid AND event_type = 'data_exported'", source
+    ) == "events"
 
     target = await _tenant(pg_db)
     tenant = {"tenant_id": target, "agent_id": AGENT}

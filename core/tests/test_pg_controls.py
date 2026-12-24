@@ -1,6 +1,8 @@
 """One-agent controls against real Postgres: suspend switch, review records,
 change register, check thresholds, and per-person export and erasure."""
 
+import hashlib
+import json
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -209,5 +211,16 @@ async def test_export_and_erase_one_person(pg_db):
     async with _Client({**_session(tenant_id), "key_id": "k2"}) as c:
         assert (await c.get("/v1/compliance/subjects/cust-42/export")).status_code == 400
 
-    left = await pg_db.fetchval("SELECT COUNT(*) FROM events WHERE tenant_id = $1::uuid", tenant_id)
+    left = await pg_db.fetchval(
+        "SELECT COUNT(*) FROM events WHERE tenant_id = $1::uuid AND event_type <> 'data_exported'", tenant_id
+    )
     assert left == 3  # cust-7, the data mention and the other agent's event remain
+    # The first export is recorded in the agent's chain, naming the person only
+    # by hash; the second exported nothing, so it left no record.
+    [record] = await pg_db.fetch(
+        "SELECT agent_id, data FROM events WHERE tenant_id = $1::uuid AND event_type = 'data_exported'", tenant_id
+    )
+    data = json.loads(record["data"]) if isinstance(record["data"], str) else record["data"]
+    assert record["agent_id"] == AGENT and "cust-42" not in json.dumps(data)
+    assert data["export"] == "subject" and data["events"] == 1
+    assert data["subject_sha256"] == hashlib.sha256(b"cust-42").hexdigest()

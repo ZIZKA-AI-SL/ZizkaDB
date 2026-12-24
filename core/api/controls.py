@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from api.deps import assert_agent_allowed, get_tenant, get_writer_tenant, is_unbound_api_key
 from db.connection import get_pool
 from services import accuracy, agent_changes, oversight, subjects
+from services.export_log import record_export, subject_hash
 from services.controls_common import actor_name, agent_exists, now, utc
 from services.exceptions import bad_request, conflict, not_found
 
@@ -183,9 +184,18 @@ async def export_subject(subject_id: str, tenant: dict = Depends(get_tenant)):
     """Every event linked to metadata.subject_id (GDPR Art. 15, 20).
 
     An agent's key exports that agent's events; a dashboard session all of them.
+    Each agent whose events were exported gets a ``data_exported`` record.
     """
     if is_unbound_api_key(tenant):
         raise bad_request("Export needs an agent's API key: log an event with this key first, or use the dashboard.")
     if not 1 <= len(subject_id) <= 255:
         raise bad_request("subject_id must be 1 to 255 characters")
-    return await subjects.export_subject(get_pool(), tenant["tenant_id"], subject_id, tenant.get("agent_id"))
+    pool = get_pool()
+    result = await subjects.export_subject(pool, tenant["tenant_id"], subject_id, tenant.get("agent_id"))
+    # One record per agent whose events were exported; the person only by hash.
+    for agent in result["agents"]:
+        await record_export(
+            pool, tenant, agent, "subject", subject_sha256=subject_hash(subject_id),
+            events=sum(1 for e in result["events"] if e["agent"] == agent),
+        )
+    return result
