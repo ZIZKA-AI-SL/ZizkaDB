@@ -18,6 +18,8 @@ A read-only key is enough. The bundle holds, from one snapshot:
 
 The last line holds the counts, so a cut-off file is refused.
 
+Each export is recorded in the agent's own chain as a `data_exported` event: who exported, when and with what options. The bundle includes the record of its own export.
+
 **Without personal data:** add `&include_content=false`. Event data and metadata are left out, so the file can go to an auditor who must not see them. The verifier then takes each checksum as stored. It still checks the order and completeness of the record, every erasure receipt and every timestamp.
 
 ## 2. Check it
@@ -63,6 +65,10 @@ What it does not prove:
 
 - That the agent logged everything it did. The record shows what was sent to it.
 - That no event was added after the newest timestamp with valid links. That becomes detectable at the next timestamp.
+
+## Every export is recorded
+
+Exported files leave ZizkaDB's control, so each export is recorded as a `data_exported` event in the chain of the agent whose data left. Like other control records it is chained, so it can't be removed unnoticed. It holds no exported content. The record covers the evidence bundle, the event export (`GET /v1/events/export`) and the export of one person's records. The person is named only by the SHA-256 of their `subject_id`, so the record doesn't keep their identifier after their events are erased. An auditor can list them with `GET /v1/events?agent=<agent>&event_type=data_exported`, or find them in the bundle.
 
 ## Erased data and the bundle
 

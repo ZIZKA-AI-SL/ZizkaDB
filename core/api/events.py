@@ -168,10 +168,17 @@ async def export_events(
 ):
     """Every event of an agent as NDJSON (one JSON object per line), oldest
     first, streamed. Feed the lines to POST /v1/events/import to move an
-    agent between installs (self-hosted ↔ Cloud) or keep an offline copy."""
+    agent between installs (self-hosted ↔ Cloud) or keep an offline copy.
+    Each export is recorded in the agent's chain (``data_exported``)."""
     await assert_agent_allowed(tenant, agent)
     pool = get_pool()
     tenant_id = tenant["tenant_id"]
+    from services.export_log import record_export
+
+    # The file holds the record as it was just before this export: the
+    # export's own record stays in the chain but not in the file, so importing
+    # the file elsewhere does not carry a record of an export from here.
+    recorded = await record_export(pool, tenant, agent, "events", after_seq=after_seq)
 
     async def lines():
         cursor = after_seq
@@ -182,10 +189,11 @@ async def export_events(
                        session_id, timestamp, sequence_no, checksum, chain_hash
                 FROM events
                 WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+                  AND ($5::bigint IS NULL OR sequence_no < $5)
                 ORDER BY sequence_no
                 LIMIT $4
                 """,
-                tenant_id, agent, cursor, EXPORT_PAGE,
+                tenant_id, agent, cursor, EXPORT_PAGE, recorded,
             )
             for r in rows:
                 yield _export_line(r)

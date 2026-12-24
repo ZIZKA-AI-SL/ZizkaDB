@@ -101,12 +101,15 @@ async def test_an_erased_and_anchored_record_verifies_offline(pg_db, tmp_path):
     result = _check(path, tsa)
     assert result["verified"], result["problems"]
     s = result["summary"]
-    assert (s["events"], s["tombstones"], s["receipts"]) == (2, 2, 1)
+    # Two kept events, and this export's own record (data_exported).
+    assert (s["events"], s["tombstones"], s["receipts"]) == (3, 2, 1)
+    exported = [line for line in path.read_text().splitlines() if '"data_exported"' in line]
+    assert len(exported) == 1 and '"export":"evidence"' in exported[0].replace(" ", "")
     assert [e["erased"] for e in s["erasures"]] == [2] and s["erasures"][0]["valid"]
     assert s["anchors"][0]["signature"] == "valid" and s["anchors"][0]["gen_time"]
     # The anchored link (#4) was erased later: its tombstone keeps the link.
     assert s["anchored_through"]["signature"] == "valid"
-    assert s["links_after_newest_anchor"] == 1  # the receipt
+    assert s["links_after_newest_anchor"] == 2  # the receipt and the export record
     assert (await verify_chain(pg_db, tenant, AGENT))["intact"]
 
 
@@ -177,15 +180,26 @@ async def test_a_restored_backup_is_found_against_the_previous_bundle(pg_db, tmp
     # anchor and the head go back together, as they would with a backup.
     newest_anchor = await pg_db.fetchval("SELECT anchor_id FROM chain_anchor_leaves ORDER BY sequence_no DESC LIMIT 1")
     await pg_db.execute("DELETE FROM chain_anchors WHERE anchor_id = $1", newest_anchor)
-    await pg_db.execute("DELETE FROM events WHERE event_id = ANY($1::uuid[])", [e["event_id"] for e in newer])
     head = await pg_db.fetchrow("SELECT sequence_no, chain_hash FROM chain_anchor_leaves")
+    # Everything after it goes: the newer events and the record of the export.
+    assert newer[0]["sequence_no"] > head["sequence_no"]
+    await pg_db.execute("DELETE FROM events WHERE sequence_no > $1", head["sequence_no"])
     await pg_db.execute("UPDATE agents SET chain_head_seq = $1, chain_head_hash = $2",
                         head["sequence_no"], head["chain_hash"])
 
     after = await _export(tenant, tmp_path, "after.ndjson")
     assert _check(after, tsa)["verified"]  # on its own the restored state is consistent
     heads = zv.heads_from_previous(str(previous), AGENT, tenant)
-    assert _kinds(_check(after, tsa, known_heads=heads)) == {"history_rolled_back"}
+    # This export was recorded after the restore, so the chain goes on past the
+    # lost head: the head is missing rather than ahead of the chain.
+    assert _kinds(_check(after, tsa, known_heads=heads)) == {"known_head_mismatch"}
+
+    # Before anything is written after the restore, the chain simply ends
+    # before the lost head.
+    bundle = zv.read_bundle(str(after))
+    bundle["rows"] = [r for r in bundle["rows"] if r["sequence_no"] <= head["sequence_no"]]
+    bundle["header"]["recorded_head"] = {"sequence_no": head["sequence_no"], "chain_hash": head["chain_hash"]}
+    assert {p["problem"] for p in zv.verify(bundle, known_heads=heads)["problems"]} == {"history_rolled_back"}
 
 
 async def test_a_removed_erasure_receipt_is_found(pg_db, tmp_path):
