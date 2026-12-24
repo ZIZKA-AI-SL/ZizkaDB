@@ -18,6 +18,7 @@
 | **GitHub Actions (CI)** | [github-actions.md](github-actions.md): ZizkaDB Why and ZizkaDB Audit |
 | **Human review, suspend switch, change register, thresholds, redaction, one person's records** | [controls.md](controls.md) |
 | **Prove the history to an auditor** | [anchor-chain-head.md](anchor-chain-head.md): timestamp the chain head outside ZizkaDB |
+| **Let an auditor check it without trusting you** | [offline-verification.md](offline-verification.md): evidence bundle and standalone verifier |
 
 ## Minimal Python (local)
 

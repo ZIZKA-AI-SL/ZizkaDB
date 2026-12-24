@@ -38,7 +38,7 @@ jobs:
           pip install -e sdk/python -e integrations/langchain -e integrations/crewai -e integrations/langgraph -e mcp
 
       - name: Ruff lint
-        run: ruff check core sdk/python mcp integrations
+        run: ruff check core sdk/python mcp integrations verifier
 
       - name: AI doc drift check
         run: bash scripts/check-doc-drift.sh
