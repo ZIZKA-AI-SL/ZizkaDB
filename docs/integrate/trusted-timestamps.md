@@ -30,6 +30,8 @@ No event content, agent name or account identifier leaves your server. Agents wi
 
 ## Check a timestamp
 
+To check the whole record offline, timestamps included, without contacting the server, use the evidence bundle: [offline-verification.md](offline-verification.md). The script below checks one timestamp against a running server.
+
 ```bash
 curl -s -o cacert.pem https://freetsa.org/files/cacert.pem
 curl -s -o tsa.crt    https://freetsa.org/files/tsa.crt
@@ -60,6 +62,7 @@ Pass `--anchor <anchor_id>` to check an older anchor.
 |---|---|
 | `GET /v1/compliance/anchors?agent=` | `anchoring` (`on`/`off`), `tenant_id`, and the agent's anchors, newest first: `anchor_id`, `sequence_no`, `chain_hash`, `root`, `proof`, `gen_time`, `tsa_url`, `serial` |
 | `GET /v1/compliance/anchors/{anchor_id}/token?agent=` | The TSA's `TimeStampResp` (DER, `application/timestamp-reply`), for `openssl ts -verify -digest <root>` |
+| `GET /v1/compliance/evidence?agent=` | The evidence bundle (NDJSON) for checking the whole record offline: [offline-verification.md](offline-verification.md) |
 
 ## What it proves, and what it doesn't
 
