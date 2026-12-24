@@ -97,7 +97,7 @@ Event counts per time bucket and event type for the agent's event timeline; ever
 |--------|------|-------------|
 | POST | `/v1/memory/context` | Prompt-ready context for an agent (`agent` required) |
 | GET | `/v1/memory/diff` | What changed after a session |
-| DELETE | `/v1/memory/forget` | GDPR-style delete by a `data` field, or a `metadata` field with `"field": "metadata"` (for one person: `filter_key: "subject_id"`) (agent-scoped key: own agent only; unbound key: 400; dashboard: tenant-wide). Deletes vectors first; 503 with nothing deleted if the search index is down — safe to retry. Response includes `vector_cleanup` |
+| DELETE | `/v1/memory/forget` | GDPR-style delete by a `data` field, or a `metadata` field with `"field": "metadata"` (for one person: `filter_key: "subject_id"`) (agent-scoped key: own agent only; unbound key: 400; dashboard: tenant-wide). Embeddings are stored in the deleted rows, so they go in the same transaction; erased events leave tombstones and an erasure receipt. The account's cached vectors are cleared too: `cache_cleared` is false if Redis could not be reached, and they then expire within 24 hours |
 
 Scoped API keys must match the `agent` on these routes (`assert_agent_allowed`).
 

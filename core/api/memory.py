@@ -20,7 +20,7 @@ from api.deps import get_tenant, assert_agent_allowed, is_unbound_api_key, get_w
 from db.connection import get_pool
 from services.audit_chain import delete_and_tombstone, lock_events
 from api.search import vector_search
-from services.embeddings import generate_embedding
+from services.embeddings import forget_embedding_cache, generate_embedding
 from services.keyword_search import keyword_search
 from services.memory_rank import superseded_ids, weighted_score
 from services.entitlements import embeddings_enabled, is_self_hosted_deployment
@@ -409,6 +409,10 @@ async def forget(
             # forget may already have removed some of the selected rows.
             deleted = await delete_and_tombstone(conn, tenant_id, event_ids, "forget")
 
+    # Cached vectors of the erased text (and of searches) go too: see
+    # forget_embedding_cache. After the commit, so a failure cannot undo it.
+    cache_cleared = await forget_embedding_cache(tenant_id) is not None
+
     # Never log the forgotten value itself (it is usually personal data).
     log.info(
         "GDPR forget: tenant=%s key=%s value_sha256=%s deleted=%s",
@@ -423,6 +427,9 @@ async def forget(
         # Kept for clients that read it: embeddings are deleted with their
         # rows, in the same transaction, so this is always true.
         "vector_cleanup": True,
+        # False when Redis could not be reached: cached vectors then expire
+        # within 24 hours.
+        "cache_cleared": cache_cleared,
         "filter": {
             "key": body.filter_key,
             "value": body.filter_value,

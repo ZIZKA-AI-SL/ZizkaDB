@@ -331,6 +331,10 @@ async def delete_agent(
                 tenant_id, agent_id,
             )
 
+    from services.embeddings import forget_embedding_cache
+
+    cache_cleared = await forget_embedding_cache(tenant_id) is not None
+
     return {
         "deleted": True,
         "agent": agent_id,
@@ -338,6 +342,7 @@ async def delete_agent(
         # Kept for clients that read it: embeddings are stored in the deleted
         # rows, so they are gone in the same transaction.
         "vector_cleanup": True,
+        "cache_cleared": cache_cleared,
     }
 
 

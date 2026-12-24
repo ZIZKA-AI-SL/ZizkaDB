@@ -136,6 +136,9 @@ async def lifespan(app: FastAPI):
         if not _cors_allowed_origins:
             warn_if_production_cors_wildcard(_cors_allowed_origins)
     await init_db()
+    from services.embeddings import drop_legacy_embedding_cache
+
+    await drop_legacy_embedding_cache()
     # Seed dev tenant only when dev keys are actually accepted (ENV=development).
     from api.deps import dev_keys_enabled
 
