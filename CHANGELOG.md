@@ -10,6 +10,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Offline verification for auditors.** `GET /v1/compliance/evidence?agent=` exports one agent's record as an evidence bundle (NDJSON, one snapshot): events, tombstones, erasure receipts, recorded head breaks, and trusted timestamps with their signed tokens. `verifier/zizkadb_verify.py` checks it without contacting ZizkaDB. It is one file, uses only the standard library and `openssl`, and recomputes every checksum, link, receipt and Merkle proof and the TSA signatures. `--previous` and `--known-head` catch a history that was rebuilt or rolled back, for example by a restored backup. `include_content=false` exports without event content, for auditors who must not see personal data. See docs/integrate/offline-verification.md.
 
+### Fixed
+
+- **Erasures also clear cached vectors.** The Redis embedding cache kept the vector of each embedded text, including search queries, for up to 24 hours after the text was erased, and a vector can reveal part of its text. Cache keys are now per account. `forget`, agent delete and account delete clear that account's cache, and report `cache_cleared` (false if Redis could not be reached, in which case entries expire within 24 hours). Old cache entries, which were shared between accounts, are removed at startup. Retention deletes are not affected: events old enough to be retained are not in a 24-hour cache.
+
 ## [1.1.0] - 2026-12-23
 
 Released packages: `zizkadb-sdk` 1.1.0 (PyPI and npm), `zizkadb-crewai` 0.1.6, `zizkadb-langgraph` 0.1.3, `zizkadb-livekit` 0.2.4, server images `v1.1.0`. `zizkadb-mcp` 0.2.1, `zizkadb-langchain` 0.1.5 and `zizkadb-openclaw` 0.1.2 are unchanged. This release also ships every fix listed under [1.0.1], which was withdrawn before its packages were published.

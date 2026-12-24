@@ -66,7 +66,7 @@ def _cache_key_in_subprocess(text: str) -> str:
     code = (
         "import sys; sys.path.insert(0, %r); "
         "from services.embeddings import _cache_key_for; "
-        "print(_cache_key_for('openai', 'text-embedding-3-small', %r))"
+        "print(_cache_key_for('tenant1', 'openai', 'text-embedding-3-small', %r))"
     ) % (str(CORE_DIR), text)
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -119,3 +119,51 @@ async def test_generate_embedding_uses_sha256_cache_key(monkeypatch):
 
     assert expected_hash in get_key
     assert get_key == setex_key
+
+class _FakeRedis:
+    def __init__(self, keys):
+        self.keys = dict.fromkeys(keys, b"[]")
+
+    async def scan_iter(self, match, count=None):
+        import fnmatch
+
+        for key in list(self.keys):
+            if fnmatch.fnmatchcase(key, match):
+                yield key
+
+    async def delete(self, *keys):
+        return sum(self.keys.pop(k, None) is not None for k in keys)
+
+
+@pytest.mark.asyncio
+async def test_forget_drops_only_that_accounts_cached_vectors(monkeypatch):
+    from services.embeddings import _cache_key_for, forget_embedding_cache
+
+    mine = [_cache_key_for("t1", "openai", "m", f"text {i}") for i in range(1200)]
+    other = _cache_key_for("t2", "openai", "m", "text 0")
+    redis = _FakeRedis([*mine, other])
+    monkeypatch.setattr("services.embeddings.get_redis", lambda: redis)
+
+    assert await forget_embedding_cache("t1") == 1200
+    assert list(redis.keys) == [other]
+
+
+@pytest.mark.asyncio
+async def test_forget_reports_when_redis_is_unreachable(monkeypatch):
+    from services.embeddings import forget_embedding_cache
+
+    def down():
+        raise RuntimeError("Redis not initialized")
+
+    monkeypatch.setattr("services.embeddings.get_redis", down)
+    assert await forget_embedding_cache("t1") is None
+
+
+@pytest.mark.asyncio
+async def test_old_shared_cache_keys_are_removed(monkeypatch):
+    from services.embeddings import drop_legacy_embedding_cache
+
+    redis = _FakeRedis(["emb:openai:m:abc", "emb:ollama:x:def", "emb2:t1:openai:m:abc", "rate:t1"])
+    monkeypatch.setattr("services.embeddings.get_redis", lambda: redis)
+    await drop_legacy_embedding_cache()
+    assert sorted(redis.keys) == ["emb2:t1:openai:m:abc", "rate:t1"]

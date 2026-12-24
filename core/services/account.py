@@ -131,4 +131,7 @@ async def delete_managed_account(*, user_id: str, tenant_id: str) -> None:
     # worker can still upsert one for a deleted row: #330.) A failed delete
     # leaves its data's vectors in place.
 
+    from services.embeddings import forget_embedding_cache
+
+    await forget_embedding_cache(tid)
     log.info("Managed account deleted user_id=%s tenant_id=%s", user_id, tid)

@@ -16,6 +16,13 @@ from services.embedding_config import (
 logger = logging.getLogger(__name__)
 
 CACHE_TTL = 86400  # 24 hours
+# Keys are per account, so an erasure can drop that account's cached vectors
+# (forget_embedding_cache). Version-1 keys ("emb:") were shared between
+# accounts and could not be dropped that way; drop_legacy_embedding_cache()
+# removes them at startup.
+CACHE_PREFIX = "emb2"
+LEGACY_CACHE_PATTERN = "emb:*"
+_DELETE_BATCH = 500
 
 API_KEY_REQUIRED_PROVIDERS = {
     "openai",
@@ -27,10 +34,51 @@ EmbeddingProvider = Callable[
 ]
 
 
-def _cache_key_for(provider: str, model: str, text: str) -> str:
+def _cache_key_for(tenant_id: str, provider: str, model: str, text: str) -> str:
     """Stable across processes (unlike builtin hash())."""
     text_hash = hashlib.sha256(text.encode()).hexdigest()
-    return f"emb:{provider}:{model}:{text_hash}"
+    return f"{CACHE_PREFIX}:{tenant_id}:{provider}:{model}:{text_hash}"
+
+
+async def _delete_matching(pattern: str) -> int:
+    redis = get_redis()
+    deleted = 0
+    batch: list = []
+    async for key in redis.scan_iter(match=pattern, count=_DELETE_BATCH):
+        batch.append(key)
+        if len(batch) >= _DELETE_BATCH:
+            deleted += await redis.delete(*batch)
+            batch = []
+    if batch:
+        deleted += await redis.delete(*batch)
+    return deleted
+
+
+async def forget_embedding_cache(tenant_id) -> int | None:
+    """Drop every cached vector of this account, after an erasure.
+
+    The cache maps a hash of embedded text (events and search queries) to its
+    vector, and a vector can reveal part of its text, so erased data must not
+    stay there. The whole account's cache goes: it is only a cache, and the
+    text of erased events is gone by now. Returns how many keys were removed,
+    or None if Redis could not be reached; cached vectors then expire within
+    CACHE_TTL.
+    """
+    try:
+        return await _delete_matching(f"{CACHE_PREFIX}:{tenant_id}:*")
+    except Exception as e:
+        logger.warning("Could not clear the embedding cache of tenant %s: %s", tenant_id, e)
+        return None
+
+
+async def drop_legacy_embedding_cache() -> None:
+    """Remove version-1 cache keys, which were not per account (see CACHE_PREFIX)."""
+    try:
+        deleted = await _delete_matching(LEGACY_CACHE_PATTERN)
+        if deleted:
+            logger.info("Removed %s embedding cache entries of the old format", deleted)
+    except Exception as e:
+        logger.warning("Could not remove old embedding cache entries: %s", e)
 
 
 async def generate_embedding(text: str, tenant_id: str) -> list[float] | None:
@@ -53,7 +101,7 @@ async def generate_embedding_with_config(
         )
         return None
 
-    cache_key = _cache_key_for(config.provider, config.model, text)
+    cache_key = _cache_key_for(config.tenant_id, config.provider, config.model, text)
 
     try:
         redis = get_redis()

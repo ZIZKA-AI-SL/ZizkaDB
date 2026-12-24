@@ -104,6 +104,8 @@ export type DeleteAgentResult = {
   events_deleted: number
   /** Always true: embeddings are stored in the deleted rows. Kept for older clients. */
   vector_cleanup: boolean
+  /** False if Redis could not be reached; cached vectors then expire within 24 hours. */
+  cache_cleared?: boolean
 }
 
 export async function deleteAgent(token: string, agentId: string): Promise<DeleteAgentResult> {
