@@ -184,3 +184,51 @@ def test_cut_off_or_foreign_files_are_refused(tmp_path):
     with pytest.raises(zv.BundleError, match="not a ZizkaDB evidence header"):
         zv.read_bundle(str(path))
     assert zv.main([str(path)]) == 1
+
+
+def test_against_an_earlier_export_event_by_event():
+    old = _bundle(6)
+    # Hidden as erased, without a receipt: the links do not change, the
+    # earlier export is what shows it.
+    hidden = _bundle(6)
+    r = hidden["rows"][2]
+    hidden["rows"][2] = {"type": "tombstone", "event_id": r["event_id"], "sequence_no": r["sequence_no"],
+                         "deleted_at": "2026-12-24T11:00:00+00:00", "reason": "forget", "receipt_id": None,
+                         "erased_count": None, "checksum": r["checksum"], "chain_hash": r["chain_hash"]}
+    assert zv.verify(hidden)["verified"]  # consistent on its own (counted as unsealed)
+    found = zv.verify(hidden, previous=[("old", old)])
+    assert [p["problem"] for p in found["problems"]] == ["unsealed_erasure_since_previous"]
+    # A lawful erasure since: a note, not a problem.
+    lawful = _bundle(6, erase=(2,))
+    result = zv.verify(lawful, previous=[("old", old)])
+    assert result["verified"] and result["summary"]["since_previous"][0]["erased_lawfully"] == 1
+    assert any("erased since" in n for n in result["notes"])
+    # An erased event back again (a restored backup).
+    back = zv.verify(old, previous=[("lawful", lawful)])
+    assert "erased_event_back" in [p["problem"] for p in back["problems"]]
+
+
+def test_previous_from_the_command_line(tmp_path):
+    old = _write(tmp_path, _bundle(6), "old.ndjson")
+    hidden = _bundle(6)
+    r = hidden["rows"][3]
+    hidden["rows"][3] = {"type": "tombstone", "event_id": r["event_id"], "sequence_no": r["sequence_no"],
+                         "deleted_at": "2026-12-24T11:00:00+00:00", "reason": "forget", "receipt_id": None,
+                         "erased_count": None, "checksum": r["checksum"], "chain_hash": r["chain_hash"]}
+    new = _write(tmp_path, hidden, "new.ndjson")
+    assert zv.main([str(new)]) == 0
+    assert zv.main([str(new), "--previous", str(old)]) == 2
+
+
+def test_streaming_gives_the_same_result_without_holding_the_rows(tmp_path):
+    old = _write(tmp_path, _bundle(6), "old.ndjson")
+    erased = _bundle(6, erase=(2,))
+    erased["rows"][0]["data"]["user"] = "changed"  # and one edit
+    new = _write(tmp_path, erased, "new.ndjson")
+    in_memory = zv.verify(zv.read_bundle(str(new)), previous=[("old", zv.read_bundle(str(old)))])
+    streamed_bundle = zv.read_bundle(str(new), stream=True)
+    assert isinstance(streamed_bundle["rows"], zv.LazyRows)
+    streamed = zv.verify(streamed_bundle, previous=[("old", zv.read_bundle(str(old), stream=True))])
+    assert [p["problem"] for p in streamed["problems"]] == [p["problem"] for p in in_memory["problems"]]
+    assert streamed["summary"]["since_previous"] == in_memory["summary"]["since_previous"]
+    assert streamed["notes"] == in_memory["notes"]

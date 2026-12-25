@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The offline verifier compares with an earlier export event by event.** `--previous` used to check only that the earlier export's newest link and timestamps were still in the chain. It now also checks every link it had, so it reports:
+  - an event hidden as a tombstone without an erasure receipt, which the chain alone cannot show because the tombstone keeps the link;
+  - an erased event that came back;
+  - links removed or changed.
+
+  Erasures with a receipt since the earlier export are listed as notes. Found while preparing the second paper's tamper experiment.
+- **The offline verifier streams the bundle.** It no longer loads every event: it reads the file in passes and keeps only the links it looks up later. It compares with an earlier export side by side, in sequence order. Checking a 300,000-event bundle against an earlier one took 1.5 GB of memory before and 24 MB now, so a 10-million-event record can be checked on an ordinary laptop.
+
 ### Added
 
 - **Exports are recorded.** The evidence bundle, the event export and the export of one person's records each add a `data_exported` record to the chain of the agent whose data left. It says who exported, when and with what options, and holds no exported content. A person is named only by the SHA-256 of their `subject_id`. The event export file stops just before its own record, so importing it elsewhere does not carry it.
