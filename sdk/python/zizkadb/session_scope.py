@@ -40,8 +40,10 @@ class SessionScope:
         )
 
     async def why(self, event_id: str, depth: int = 10) -> CausalChain:
+        if not event_id:
+            raise ValueError("event_id is required")
         response = await self._db._get(
-            f"/v1/sessions/{self.session_id}/why/{event_id}",
+            f"/v1/sessions/{self._db._seg(self.session_id)}/why/{self._db._seg(event_id)}",
             {"depth": depth},
         )
         from zizkadb.models import Event as Ev
@@ -58,7 +60,7 @@ class SessionScope:
 
     async def events(self, limit: int = 500) -> list[Event]:
         response = await self._db._get(
-            f"/v1/sessions/{self.session_id}/events",
+            f"/v1/sessions/{self._db._seg(self.session_id)}/events",
             {"limit": limit},
         )
         from zizkadb.models import Event as Ev
