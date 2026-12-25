@@ -129,12 +129,12 @@ async def test_forget_never_logs_raw_value(monkeypatch, caplog):
 async def test_forget_locks_each_event_before_deleting(monkeypatch):
     # #234: forget must hold the per-event advisory lock while it deletes
     # rows, so the embedding worker cannot write an embedding for an event
-    # being forgotten. All locks are taken in one statement, in
+    # being forgotten. A batch's locks are taken in one statement, in
     # byte-wise id order (the order 0.5.0 used, so mixed images can't
     # deadlock during a rolling deploy), and always precede the row DELETE.
     pool, conn = _setup_forget(monkeypatch)
     await forget(_body(), tenant=dict(SCOPED_TENANT))
-    assert conn.lock_args() == [[r["event_id"] for r in conn.rows]]
+    assert conn.lock_args() == [sorted((r["event_id"] for r in conn.rows), key=str)]
     assert "hashtext(id)" in conn.lock_queries()[0]
     assert 'COLLATE "C" AS id' in conn.lock_queries()[0]
     assert "ORDER BY id" in conn.lock_queries()[0]

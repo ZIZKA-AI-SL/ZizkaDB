@@ -150,9 +150,10 @@ def erasure_digest(links: list[tuple[int, str]], reason: str) -> str:
 async def delete_and_tombstone(conn, tenant_id: str, event_ids: list, reason: str) -> int:
     """Delete events, keeping a tombstone for each chained one; returns how many were deleted.
 
-    One statement, so the tombstones and the count come from the rows this call
-    actually deleted: an erasure that overlaps another one (which already
-    deleted some of the rows) neither tombstones nor counts them twice.
+    One statement, so the tombstones, the count and each agent's ``event_count``
+    come from the rows this call actually deleted: an erasure that overlaps
+    another one (which already deleted some of the rows) neither tombstones nor
+    counts them twice.
 
     First locks the affected agents' rows, in ``agent_id`` order, the order
     agent and account delete use (agent rows, then their events): an erasure
@@ -182,6 +183,12 @@ async def delete_and_tombstone(conn, tenant_id: str, event_ids: list, reason: st
             DELETE FROM events
             WHERE tenant_id = $1 AND event_id = ANY($2::uuid[])
             RETURNING tenant_id, agent_id, event_id, sequence_no, chain_hash, checksum
+        ), counted AS (
+            -- Each agent's event_count drops by the rows deleted here (#322). Runs
+            -- although nothing reads it (a data-modifying WITH always does).
+            UPDATE agents a SET event_count = GREATEST(a.event_count - c.n, 0)
+            FROM (SELECT agent_id, COUNT(*) AS n FROM gone GROUP BY agent_id) c
+            WHERE a.tenant_id = $1 AND a.agent_id = c.agent_id
         ), receipts AS (
             SELECT agent_id, gen_random_uuid() AS receipt_id
             FROM gone WHERE chain_hash IS NOT NULL
