@@ -13,6 +13,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A large forget can finish (#324).** A forget took one advisory lock per matching event, all in one transaction. On default Postgres settings a forget matching more than about 12,000 events ran out of shared memory and returned 500 on every retry, so that data could not be erased through the API. It now erases in batches of 1,000, one transaction each, as retention does. Each batch writes its own tombstones and erasure receipt, so a forget of 2,500 events adds three receipts. If a batch fails, the batches before it stay erased and a retry erases the rest.
+- **Forget keeps agents' event counts right (#322).** A forget did not lower `agents.event_count`, so the agent list reported more events than existed. Every erasure now lowers each agent's count by the rows it deleted, in the same statement.
 - **Erasures also clear cached vectors.** The Redis embedding cache kept the vector of each embedded text, including search queries, for up to 24 hours after the text was erased, and a vector can reveal part of its text. Cache keys are now per account. `forget`, agent delete and account delete clear that account's cache, and report `cache_cleared` (false if Redis could not be reached, in which case entries expire within 24 hours). Old cache entries, which were shared between accounts, are removed at startup. Retention deletes are not affected: events old enough to be retained are not in a 24-hour cache.
 
 ## [1.1.0] - 2026-12-23
