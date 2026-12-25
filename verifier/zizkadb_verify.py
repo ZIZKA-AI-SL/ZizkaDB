@@ -17,7 +17,10 @@ the file alone,
    leads to the signed root, and (with --ca) the Time-Stamping Authority's
    signature is valid for that root (``openssl ts -verify``);
 5. heads you recorded yourself (--known-head, --previous): the chain still
-   runs through them, so history was not rolled back or rebuilt.
+   runs through them, so history was not rolled back or rebuilt;
+6. with --previous, event by event against that earlier export: every link it
+   had is still there and unchanged, and an event erased since has an erasure
+   receipt (an event hidden as a tombstone without one is reported).
 
 What a pass proves: nothing in the chain was edited, removed, inserted or
 reordered relative to itself; every erasure is accounted for by a receipt; and
@@ -460,12 +463,68 @@ def heads_from_previous(path: str, agent: str, tenant: str) -> list:
     return heads
 
 
-def verify(bundle: dict, *, ca=None, untrusted=None, known_heads=()) -> dict:
+def compare_previous(previous: dict, bundle: dict, report: Report, source: str = "the earlier export") -> None:
+    """Event by event against an earlier export of the same agent.
+
+    Every link the earlier export had must still be there, unchanged. An event
+    it had as an event may since have been erased, but only by an erasure with
+    a receipt: that is lawful and reported as a note. An event erased without
+    a receipt, or erased before and present again, is a problem.
+    """
+    ph, h = previous["header"], bundle["header"]
+    if (ph["agent"], ph["tenant_id"]) != (h["agent"], h["tenant_id"]):
+        report.problem("previous_other_agent", f"{source} is of a different agent or account.")
+        return
+    now = {int(r["sequence_no"]): r for r in bundle["rows"]}
+    receipts = {r["event_id"]: int(r["sequence_no"]) for r in bundle["rows"] if r.get("reason") == RECEIPT_REASON}
+    newest = max(now) if now else 0
+    found = {"removed": [], "changed": [], "unsealed": [], "back": []}
+    erased_since: dict[str, int] = {}
+    for r in previous["rows"]:
+        if r.get("chain_hash") is None:
+            continue
+        seq = int(r["sequence_no"])
+        cur = now.get(seq)
+        if cur is None:
+            if seq <= newest:
+                found["removed"].append(seq)
+            continue  # beyond the newest link: reported as a rolled-back head
+        if cur.get("chain_hash") != r["chain_hash"]:
+            found["changed"].append(seq)
+        elif r["type"] == "event" and cur["type"] == "tombstone":
+            if cur.get("receipt_id") in receipts:
+                erased_since[cur["receipt_id"]] = erased_since.get(cur["receipt_id"], 0) + 1
+            else:
+                found["unsealed"].append(seq)
+        elif r["type"] == "tombstone" and cur["type"] == "event":
+            found["back"].append(seq)
+    text = {
+        "removed": ("removed_since_previous", "link(s) in {src} are gone, without a tombstone"),
+        "changed": ("changed_since_previous", "link(s) in {src} are different now"),
+        "unsealed": ("unsealed_erasure_since_previous",
+                     "event(s) in {src} are now tombstones without an erasure receipt: hidden, not lawfully erased"),
+        "back": ("erased_event_back", "event(s) erased in {src} are present again, for example after restoring a backup"),
+    }
+    for key, seqs in found.items():
+        if seqs:
+            kind, detail = text[key]
+            report.problem(kind, f"{len(seqs)} {detail.format(src=source)} (first #{seqs[0]}).", sequence_no=seqs[0])
+    if erased_since:
+        report.note(f"{sum(erased_since.values())} event(s) in {source} were erased since, by "
+                    f"{len(erased_since)} erasure receipt(s): "
+                    + ", ".join(f"#{receipts[rid]}" for rid in erased_since) + ".")
+    report.summary.setdefault("since_previous", []).append(
+        {"source": source, **{k: len(v) for k, v in found.items()}, "erased_lawfully": sum(erased_since.values())})
+
+
+def verify(bundle: dict, *, ca=None, untrusted=None, known_heads=(), previous=()) -> dict:
     report = Report()
     links = check_chain(bundle, report)
     check_anchors(bundle, links, report, ca, untrusted)
     if known_heads:
         check_known_heads(known_heads, links, report)
+    for name, prev in previous:
+        compare_previous(prev, bundle, report, name)
     h = bundle["header"]
     return {
         "verified": not report.problems,
@@ -493,6 +552,9 @@ def print_report(result: dict) -> None:
         when = a["gen_time"] or f"{a.get('gen_time_stated')} (as stated in the bundle)"
         print(f"  timestamp over #{a['sequence_no']} at {when} by {a['tsa_url']}: "
               f"signature {a['signature']}{'' if a['valid'] else ', INVALID'}")
+    for c in s.get("since_previous", []):
+        print(f"  since {c['source']}: {c['erased_lawfully']} erased with a receipt, {c['unsealed']} hidden without one, "
+              f"{c['changed']} changed, {c['removed']} removed, {c['back']} erased events back")
     for k in s.get("known_heads", []):
         print(f"  your head #{k['sequence_no']} ({k['source']}): {'in the chain' if k['valid'] else 'NOT IN THE CHAIN'}")
     for p in result["problems"][:50]:
@@ -527,18 +589,21 @@ def main(argv=None) -> int:
     ap.add_argument("--known-head", action="append", default=[], type=_known_head, metavar="SEQ:HASH",
                     help="a chain head you recorded yourself earlier; repeatable")
     ap.add_argument("--previous", action="append", default=[], metavar="BUNDLE",
-                    help="an earlier bundle of the same agent: its newest link and timestamps must still be in the chain")
+                    help="an earlier bundle of the same agent: every link it had must still be there, unchanged, "
+                         "and events erased since must have a receipt")
     ap.add_argument("--json", action="store_true", help="print the full result as JSON")
     a = ap.parse_args(argv)
     try:
         bundle = read_bundle(a.bundle)
         heads = list(a.known_head)
+        previous = []
         for path in a.previous:
             heads += heads_from_previous(path, bundle["header"]["agent"], bundle["header"]["tenant_id"])
+            previous.append((os.path.basename(path), read_bundle(path)))
     except (OSError, BundleError, KeyError, ValueError) as exc:
         print(f"Cannot read the bundle: {exc}", file=sys.stderr)
         return 1
-    result = verify(bundle, ca=a.ca, untrusted=a.tsa_cert, known_heads=heads)
+    result = verify(bundle, ca=a.ca, untrusted=a.tsa_cert, known_heads=heads, previous=previous)
     if a.json:
         print(json.dumps(result, indent=2, default=str))
     else:

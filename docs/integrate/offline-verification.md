@@ -50,7 +50,12 @@ A history rebuilt end to end by someone with database access is consistent with 
   python3 zizkadb_verify.py this-month.ndjson --ca tsa-ca.pem --previous last-month.ndjson
   ```
 
-  The newest link and every timestamp of the earlier bundle must still be in the chain. If the chain now ends before them, the history was rolled back, for example by restoring a backup. You can also pass a head you noted yourself with `--known-head SEQUENCE_NO:CHAIN_HASH`.
+  The comparison is event by event:
+  - Every link of the earlier bundle must still be there and unchanged. If the chain now ends before its newest link, the history was rolled back, for example by restoring a backup.
+  - An event the earlier bundle had may since have been erased, but only by an erasure with a receipt. That is lawful and is listed as a note. An event turned into a tombstone without a receipt was hidden, not erased, and is reported.
+  - An event that was erased in the earlier bundle and is present again is reported too.
+
+  You can also pass a head you noted yourself with `--known-head SEQUENCE_NO:CHAIN_HASH`.
 
   Timestamp tokens are stored in the same database as the events, so a restore takes the newer tokens with it. The previous bundle is what catches that.
 
