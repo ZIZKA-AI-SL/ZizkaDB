@@ -14,7 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **Erasures also clear cached vectors.** The Redis embedding cache kept the vector of each embedded text, including search queries, for up to 24 hours after the text was erased, and a vector can reveal part of its text. Cache keys are now per account. `forget`, agent delete and account delete clear that account's cache, and report `cache_cleared` (false if Redis could not be reached, in which case entries expire within 24 hours). Old cache entries, which were shared between accounts, are removed at startup. Retention deletes are not affected: events old enough to be retained are not in a 24-hour cache.
-- **SDKs encode every URL path value.** In the Python and TypeScript SDKs, an agent name, event ID or session ID with a space, `?`, `#` or `%` could send the request to the wrong path. Each value is now encoded once. (#380)
+- **SDKs encode every URL path value.** In the Python and TypeScript SDKs, an agent name, event ID or session ID with a space, `?`, `#` or `%` could send the request to the wrong path. Each value is now encoded once. In the Python SDK, `why()` without an event ID raises a `ValueError` and sends no request. (#380)
 
 ## [1.1.0] - 2026-12-23
 

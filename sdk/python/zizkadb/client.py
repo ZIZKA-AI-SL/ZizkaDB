@@ -643,6 +643,8 @@ class ZizkaDB:
             chain = await db.why(tool.event_id)
             chain.print()
         """
+        if not event_id:
+            raise ValueError("event_id is required")
         response = await self._get(
             f"/v1/events/{quote(event_id, safe='')}/why",
             {"depth": depth},

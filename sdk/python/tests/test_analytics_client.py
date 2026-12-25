@@ -137,3 +137,29 @@ def test_agent_name_is_encoded_once_in_path(monkeypatch, call, suffix):
 )
 def test_session_ids_are_encoded_once_in_path(monkeypatch, call, body, expected_path):
     assert _raw_path(monkeypatch, call, body) == expected_path
+
+
+@pytest.mark.parametrize("event_id", [None, ""])
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda db, event_id: db.why(event_id),
+        lambda db, event_id: SessionScope(db, "s1").why(event_id),
+    ],
+    ids=["client", "session"],
+)
+def test_why_without_event_id_sends_no_request(monkeypatch, call, event_id):
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(404, json={})
+
+    db = _client(monkeypatch, handler)
+    try:
+        with pytest.raises(ValueError, match="event_id"):
+            asyncio.run(call(db, event_id))
+    finally:
+        asyncio.run(db._client.aclose())
+
+    assert requests == []
