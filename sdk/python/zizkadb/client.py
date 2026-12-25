@@ -915,7 +915,7 @@ class ZizkaDB:
         if window:
             params["window"] = window
         return await self._get(
-            f"/v1/agents/{agent}/baseline",
+            f"/v1/agents/{self._seg(agent)}/baseline",
             params,
         )
 
@@ -930,7 +930,7 @@ class ZizkaDB:
         params: dict[str, Any] = {"from": from_, "to": to}
         if granularity:
             params["granularity"] = granularity
-        return await self._get(f"/v1/agents/{agent}/token-usage", params)
+        return await self._get(f"/v1/agents/{self._seg(agent)}/token-usage", params)
 
     async def token_optimization(
         self,
@@ -947,7 +947,7 @@ class ZizkaDB:
             params["to"] = to
         if granularity:
             params["granularity"] = granularity
-        return await self._get(f"/v1/agents/{agent}/token-optimization", params)
+        return await self._get(f"/v1/agents/{self._seg(agent)}/token-optimization", params)
 
     async def suggestions(
         self,
@@ -964,7 +964,7 @@ class ZizkaDB:
             params["to"] = to
         if refresh:
             params["refresh"] = "true"
-        return await self._get(f"/v1/agents/{agent}/suggestions", params)
+        return await self._get(f"/v1/agents/{self._seg(agent)}/suggestions", params)
 
     async def report(
         self,
@@ -977,7 +977,7 @@ class ZizkaDB:
         params: dict[str, Any] = {"from": from_, "to": to}
         if granularity:
             params["granularity"] = granularity
-        return await self._get(f"/v1/agents/{agent}/report", params)
+        return await self._get(f"/v1/agents/{self._seg(agent)}/report", params)
 
     async def behavior_change(
         self,
@@ -1014,7 +1014,7 @@ class ZizkaDB:
             params["from"] = start
         if end:
             params["to"] = end
-        return await self._get(f"/v1/agents/{agent}/behavior-change", params)
+        return await self._get(f"/v1/agents/{self._seg(agent)}/behavior-change", params)
 
     # ─────────────────────────────────────────
     # CONTROLS — human review, suspend switch, changes, thresholds, people
