@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Keyword search finds identifiers and stays fast at scale.** Found by the second paper's cost experiment:
+  - A hyphenated identifier such as `C-123457` is indexed by Postgres as `c` and `-123457`. The query side dropped the sign, so the id itself never matched: at a million events, searching it took 12 s and returned other claims. Events containing every word of the query, parsed the way the index parsed them, now come first; prefix matches fill up after them.
+  - Only the 2,000 newest matching events are ranked. A word found in most events no longer makes a query rank the whole history.
+  - The check that hides superseded facts now uses its index (`metadata ? 'supersedes'`). It was scanning every event for each result.
+
+  At a million events, queries take 3 to 150 ms instead of 3 to 12 s.
 ### Changed
 
 - **The offline verifier compares with an earlier export event by event.** `--previous` used to check only that the earlier export's newest link and timestamps were still in the chain. It now also checks every link it had, so it reports:
