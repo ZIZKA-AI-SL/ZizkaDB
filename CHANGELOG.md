@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - links removed or changed.
 
   Erasures with a receipt since the earlier export are listed as notes. Found while preparing the second paper's tamper experiment.
+- **The offline verifier streams the bundle.** It no longer loads every event: it reads the file in passes and keeps only the links it looks up later. It compares with an earlier export side by side, in sequence order. Checking a 300,000-event bundle against an earlier one took 1.5 GB of memory before and 24 MB now, so a 10-million-event record can be checked on an ordinary laptop.
 
 ### Added
 

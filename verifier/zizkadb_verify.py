@@ -134,8 +134,29 @@ def root_from_proof(leaf: bytes, proof) -> bytes:
 # ── Reading ────────────────────────────────────────────────────────────────
 
 
-def read_bundle(path: str) -> dict:
+class LazyRows:
+    """The event and tombstone rows of a bundle file, read from disk each time
+    they are iterated: a bundle of millions of events is never held in memory."""
+
+    def __init__(self, path: str):
+        self.path = path
+
+    def __iter__(self):
+        with open(self.path, encoding="utf-8") as f:
+            for raw in f:
+                if raw.strip():
+                    line = json.loads(raw)
+                    if line.get("type") in ("event", "tombstone"):
+                        yield line
+
+
+def read_bundle(path: str, *, stream: bool = False) -> dict:
+    """The bundle's lines, checked for completeness against its end line.
+    With ``stream``, the rows stay on disk (``LazyRows``) and are read again
+    by each check that walks them."""
     header, rows, breaks, anchors, end = None, [], [], [], None
+    counts = {"events": 0, "tombstones": 0}
+    last_link = None
     with open(path, encoding="utf-8") as f:
         for number, raw in enumerate(f, 1):
             if not raw.strip():
@@ -155,7 +176,11 @@ def read_bundle(path: str) -> dict:
                                       "use a newer verifier")
                 header = line
             elif kind in ("event", "tombstone"):
-                rows.append(line)
+                counts["events" if kind == "event" else "tombstones"] += 1
+                if line.get("chain_hash"):
+                    last_link = (int(line["sequence_no"]), line["chain_hash"])
+                if not stream:
+                    rows.append(line)
             elif kind == "head_break":
                 breaks.append(line)
             elif kind == "anchor":
@@ -168,16 +193,39 @@ def read_bundle(path: str) -> dict:
         raise BundleError("empty file")
     if end is None:
         raise BundleError("no end line: the file is cut off")
-    found = {
-        "events": sum(r["type"] == "event" for r in rows),
-        "tombstones": sum(r["type"] == "tombstone" for r in rows),
-        "head_breaks": len(breaks),
-        "anchors": len(anchors),
-    }
+    found = {**counts, "head_breaks": len(breaks), "anchors": len(anchors)}
     for key, count in found.items():
         if end.get(key) != count:
             raise BundleError(f"the end line counts {end.get(key)} {key}, the file has {count}")
-    return {"header": header, "rows": rows, "head_breaks": breaks, "anchors": anchors}
+    return {"header": header, "rows": LazyRows(path) if stream else rows, "head_breaks": breaks,
+            "anchors": anchors, "last_link": last_link}
+
+
+class Links:
+    """The chain's links as the walk meets them: how many, the newest, and the
+    hash of those asked for (``keep``; None keeps all). The checks after the
+    walk only ever look up timestamped, recorded or known heads, so a large
+    bundle keeps a handful of links, not millions."""
+
+    def __init__(self, keep: set | None = None):
+        self.keep, self.kept, self.ordinal, self.total, self.newest = keep, {}, {}, 0, None
+
+    def add(self, seq: int, chain_hash: str) -> None:
+        self.total += 1
+        self.newest = seq if self.newest is None else max(self.newest, seq)
+        if self.keep is None or seq in self.keep:
+            self.kept[seq] = chain_hash
+            self.ordinal[seq] = self.total
+
+    def get(self, seq: int):
+        return self.kept.get(seq)
+
+    def after(self, seq: int | None) -> int:
+        """How many links come after the one at seq (all of them for None)."""
+        return self.total - self.ordinal.get(seq, 0) if seq is not None else self.total
+
+    def __len__(self) -> int:
+        return self.total
 
 
 # ── Checks ─────────────────────────────────────────────────────────────────
@@ -196,8 +244,8 @@ class Report:
         self.notes.append(text)
 
 
-def check_chain(bundle: dict, report: Report) -> dict:
-    """Walk the rows in order; returns {sequence_no: chain_hash} of every link."""
+def check_chain(bundle: dict, report: Report, keep: set | None = None) -> Links:
+    """Walk the rows in order, once; returns the links (see ``Links``)."""
     h = bundle["header"]
     tenant, agent, with_content = h["tenant_id"], h["agent"], h.get("content", True)
     legacy_until = h.get("legacy_until_seq")
@@ -206,7 +254,7 @@ def check_chain(bundle: dict, report: Report) -> dict:
 
     s = {k: 0 for k in ("events", "checksums_recomputed", "legacy_checksums", "chained", "unchained_legacy",
                         "tombstones", "legacy_tombstones", "unsealed_tombstones", "receipts")}
-    links = {}
+    links = Links(keep)
     prev, started, last_seq = None, False, None
     sealed = {}      # receipt_id -> [(sequence_no, chain_hash, reason)]
     receipts = []
@@ -258,7 +306,7 @@ def check_chain(bundle: dict, report: Report) -> dict:
                                    "cannot be checked.", **where)
                 if r.get("chain_hash") is not None:
                     prev, started = r["chain_hash"], True
-                    links[seq] = r["chain_hash"]
+                    links.add(seq, r["chain_hash"])
                 continue
 
         if r.get("chain_hash") != chain_link(prev, r.get("checksum") or ""):
@@ -267,7 +315,7 @@ def check_chain(bundle: dict, report: Report) -> dict:
                            "inserted or changed, or this row was changed.", **where)
         if r.get("chain_hash") is not None:
             prev, started = r["chain_hash"], True
-            links[seq] = r["chain_hash"]
+            links.add(seq, r["chain_hash"])
 
     # Erasure receipts: each one's count and digest, from the tombstones that name it.
     receipt_ids = set()
@@ -305,7 +353,7 @@ def check_chain(bundle: dict, report: Report) -> dict:
 
     # The head the write path recorded must still be a link, and the newest one.
     recorded = h.get("recorded_head")
-    newest = max(links) if links else None
+    newest = links.newest
     if recorded:
         rseq = int(recorded["sequence_no"])
         if links.get(rseq) != recorded["chain_hash"]:
@@ -365,7 +413,7 @@ def _openssl_ts(token: bytes, root_hex: str, ca, untrusted):
         os.unlink(path)
 
 
-def check_anchors(bundle: dict, links: dict, report: Report, ca: str | None, untrusted: str | None) -> None:
+def check_anchors(bundle: dict, links: Links, report: Report, ca: str | None, untrusted: str | None) -> None:
     h = bundle["header"]
     checked = []
     for a in bundle["anchors"]:
@@ -413,12 +461,12 @@ def check_anchors(bundle: dict, links: dict, report: Report, ca: str | None, unt
                     "yet): the check shows the record is consistent, but someone with database access could "
                     "rebuild it consistently. Compare with heads you recorded (--known-head, --previous).")
         report.summary["anchored_through"] = None
-        report.summary["links_after_newest_anchor"] = len(links)
+        report.summary["links_after_newest_anchor"] = links.after(None)
         return
     best = max(valid, key=lambda x: x["sequence_no"]) if valid else None
     report.summary["anchored_through"] = best and {"sequence_no": best["sequence_no"], "gen_time": best["gen_time"],
                                                    "signature": best["signature"]}
-    report.summary["links_after_newest_anchor"] = sum(1 for q in links if best is None or q > best["sequence_no"])
+    report.summary["links_after_newest_anchor"] = links.after(best["sequence_no"] if best else None)
     if not ca:
         report.note("TSA signatures were not checked: pass --ca with the Time-Stamping Authority's CA "
                     "certificate. Without it the timestamps are only as trustworthy as the bundle.")
@@ -427,8 +475,8 @@ def check_anchors(bundle: dict, links: dict, report: Report, ca: str | None, unt
                     "covered by a trusted timestamp yet; they rest on the operator until the next one.")
 
 
-def check_known_heads(heads, links: dict, report: Report) -> None:
-    newest = max(links) if links else 0
+def check_known_heads(heads, links: Links, report: Report) -> None:
+    newest = links.newest or 0
     results = []
     for seq, chain_hash, source in heads:
         ok = links.get(seq) == chain_hash
@@ -449,15 +497,14 @@ def check_known_heads(heads, links: dict, report: Report) -> None:
 
 
 def heads_from_previous(path: str, agent: str, tenant: str) -> list:
-    prev = read_bundle(path)
+    prev = read_bundle(path, stream=True)
     ph = prev["header"]
     if ph["agent"] != agent or ph["tenant_id"] != tenant:
         raise BundleError("--previous is a bundle of a different agent or account")
     heads = []
-    chained = [r for r in prev["rows"] if r.get("chain_hash")]
-    if chained:
-        last = chained[-1]
-        heads.append((int(last["sequence_no"]), last["chain_hash"], f"newest link of {os.path.basename(path)}"))
+    if prev["last_link"]:
+        seq, chain_hash = prev["last_link"]
+        heads.append((seq, chain_hash, f"newest link of {os.path.basename(path)}"))
     for a in prev["anchors"]:
         heads.append((int(a["sequence_no"]), a["chain_hash"], f"anchor {a.get('anchor_id')} of {os.path.basename(path)}"))
     return heads
@@ -475,16 +522,21 @@ def compare_previous(previous: dict, bundle: dict, report: Report, source: str =
     if (ph["agent"], ph["tenant_id"]) != (h["agent"], h["tenant_id"]):
         report.problem("previous_other_agent", f"{source} is of a different agent or account.")
         return
-    now = {int(r["sequence_no"]): r for r in bundle["rows"]}
-    receipts = {r["event_id"]: int(r["sequence_no"]) for r in bundle["rows"] if r.get("reason") == RECEIPT_REASON}
-    newest = max(now) if now else 0
+    # Both exports are in sequence order: walk them side by side, so neither is
+    # held in memory. The receipts and the newest link come from check_chain.
+    receipts = {e["receipt"]: e["sequence_no"] for e in report.summary.get("erasures", [])}
+    newest = report.summary.get("newest_link") or 0
     found = {"removed": [], "changed": [], "unsealed": [], "back": []}
     erased_since: dict[str, int] = {}
+    current = iter(bundle["rows"])
+    cur_row = next(current, None)
     for r in previous["rows"]:
         if r.get("chain_hash") is None:
             continue
         seq = int(r["sequence_no"])
-        cur = now.get(seq)
+        while cur_row is not None and int(cur_row["sequence_no"]) < seq:
+            cur_row = next(current, None)
+        cur = cur_row if cur_row is not None and int(cur_row["sequence_no"]) == seq else None
         if cur is None:
             if seq <= newest:
                 found["removed"].append(seq)
@@ -519,7 +571,12 @@ def compare_previous(previous: dict, bundle: dict, report: Report, source: str =
 
 def verify(bundle: dict, *, ca=None, untrusted=None, known_heads=(), previous=()) -> dict:
     report = Report()
-    links = check_chain(bundle, report)
+    # The only links looked up after the walk: timestamped, recorded and known heads.
+    recorded = bundle["header"].get("recorded_head")
+    keep = {int(a["sequence_no"]) for a in bundle["anchors"]} | {int(q) for q, _, _ in known_heads}
+    if recorded:
+        keep.add(int(recorded["sequence_no"]))
+    links = check_chain(bundle, report, keep)
     check_anchors(bundle, links, report, ca, untrusted)
     if known_heads:
         check_known_heads(known_heads, links, report)
@@ -594,12 +651,12 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true", help="print the full result as JSON")
     a = ap.parse_args(argv)
     try:
-        bundle = read_bundle(a.bundle)
+        bundle = read_bundle(a.bundle, stream=True)
         heads = list(a.known_head)
         previous = []
         for path in a.previous:
             heads += heads_from_previous(path, bundle["header"]["agent"], bundle["header"]["tenant_id"])
-            previous.append((os.path.basename(path), read_bundle(path)))
+            previous.append((os.path.basename(path), read_bundle(path, stream=True)))
     except (OSError, BundleError, KeyError, ValueError) as exc:
         print(f"Cannot read the bundle: {exc}", file=sys.stderr)
         return 1

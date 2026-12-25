@@ -218,3 +218,17 @@ def test_previous_from_the_command_line(tmp_path):
     new = _write(tmp_path, hidden, "new.ndjson")
     assert zv.main([str(new)]) == 0
     assert zv.main([str(new), "--previous", str(old)]) == 2
+
+
+def test_streaming_gives_the_same_result_without_holding_the_rows(tmp_path):
+    old = _write(tmp_path, _bundle(6), "old.ndjson")
+    erased = _bundle(6, erase=(2,))
+    erased["rows"][0]["data"]["user"] = "changed"  # and one edit
+    new = _write(tmp_path, erased, "new.ndjson")
+    in_memory = zv.verify(zv.read_bundle(str(new)), previous=[("old", zv.read_bundle(str(old)))])
+    streamed_bundle = zv.read_bundle(str(new), stream=True)
+    assert isinstance(streamed_bundle["rows"], zv.LazyRows)
+    streamed = zv.verify(streamed_bundle, previous=[("old", zv.read_bundle(str(old), stream=True))])
+    assert [p["problem"] for p in streamed["problems"]] == [p["problem"] for p in in_memory["problems"]]
+    assert streamed["summary"]["since_previous"] == in_memory["summary"]["since_previous"]
+    assert streamed["notes"] == in_memory["notes"]
