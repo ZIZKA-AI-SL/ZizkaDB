@@ -35,6 +35,7 @@ async def superseded_ids(pool, tenant_id: str, agent: str | None, event_ids: Ite
             EXISTS (
                 SELECT 1 FROM events n
                 WHERE n.tenant_id = $1
+                  AND n.metadata ? 'supersedes'  -- lets idx_events_supersedes (partial) be used
                   AND n.metadata->>'supersedes' = e.event_id::text
             )
             OR (

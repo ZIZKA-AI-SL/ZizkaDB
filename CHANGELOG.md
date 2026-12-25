@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Keyword search finds identifiers and stays fast at scale.** Found by the second paper's cost experiment:
+  - A hyphenated identifier such as `C-123457` is indexed by Postgres as `c` and `-123457`. The query side dropped the sign, so the id itself never matched: at a million events, searching it took 12 s and returned other claims. Events containing every word of the query, parsed the way the index parsed them, now come first; prefix matches fill up after them.
+  - Only the 2,000 newest matching events are ranked. A word found in most events no longer makes a query rank the whole history.
+  - The check that hides superseded facts now uses its index (`metadata ? 'supersedes'`). It was scanning every event for each result.
+
+  At a million events, queries take 3 to 150 ms instead of 3 to 12 s.
+
 ### Added
 
 - **Exports are recorded.** The evidence bundle, the event export and the export of one person's records each add a `data_exported` record to the chain of the agent whose data left. It says who exported, when and with what options, and holds no exported content. A person is named only by the SHA-256 of their `subject_id`. The event export file stops just before its own record, so importing it elsewhere does not carry it.

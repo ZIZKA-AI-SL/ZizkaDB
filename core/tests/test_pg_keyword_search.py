@@ -87,3 +87,41 @@ async def test_existing_install_gets_the_index_built(pg_db):
         "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
         "WHERE c.relname = 'idx_events_fts'"
     ) is True
+
+
+async def test_a_hyphenated_identifier_is_found_first(pg_db):
+    """An id like C-123457 is indexed as 'c' and '-123457'; it must be matched that way."""
+    tenant_id = await _seed(pg_db)
+    for i in (123456, 123457, 223457):
+        await write_event(tenant_id=tenant_id, agent=AGENT, event="decision", data={"claim": f"C-{i}"})
+    hits = await keyword_search(pg_db, tenant_id, "C-123457", agent=AGENT, limit=3)
+    assert hits[0][0]["data"]["claim"] == "C-123457" if isinstance(hits[0][0]["data"], dict) \
+        else "C-123457" in hits[0][0]["data"]
+
+
+async def test_events_with_every_word_come_before_prefix_matches(pg_db):
+    tenant_id = await _seed(pg_db)
+    hits = await keyword_search(pg_db, tenant_id, "refund", agent=AGENT, limit=10)
+    first = hits[0][0]["data"]
+    assert "refund for order" in str(first)  # the exact word, then "refunded"
+
+
+async def test_broad_queries_rank_only_the_newest_candidates(pg_db, monkeypatch):
+    from services import keyword_search as ks
+
+    monkeypatch.setattr(ks, "CANDIDATES", 5)
+    tenant_id = await _seed(pg_db)
+    for i in range(20):
+        await write_event(tenant_id=tenant_id, agent=AGENT, event="note", data={"text": f"common words {i}"})
+    hits = await keyword_search(pg_db, tenant_id, "common", agent=AGENT, limit=5)
+    numbers = sorted(int(str(r["data"]).split("common words ")[1].split("'")[0].split('"')[0]) for r, _ in hits)
+    assert numbers == [15, 16, 17, 18, 19]  # the five newest matches
+
+
+async def test_superseded_lookup_uses_its_index(pg_db):
+    async with pg_db.acquire() as conn:
+        await conn.execute("SET enable_seqscan = off")
+        plan = "\n".join(r[0] for r in await conn.fetch(
+            "EXPLAIN SELECT 1 FROM events n WHERE n.tenant_id = gen_random_uuid() "
+            "AND n.metadata ? 'supersedes' AND n.metadata->>'supersedes' = 'x'"))
+    assert "idx_events_supersedes" in plan
