@@ -38,6 +38,49 @@ def to_tsquery_text(query: str) -> str | None:
     return " | ".join(f"{t}:*" for t in terms)
 
 
+# At most this many of the newest matching events are ranked. A word that
+# appears in most events (a constant phrase, a letter of an id) would otherwise
+# make every query rank the whole history: seconds at a million events.
+CANDIDATES = 2000
+
+
+async def _matches(conn, tsquery_sql: str, args: list, limit: int, exclude_ids: list) -> list:
+    """Matches of one query ($3, read by ``tsquery_sql``), best first.
+
+    How many events a query matches decides how to find them, and the planner's
+    estimate for a tsquery can be far off. So: first look the matches up through
+    the full-text index, stopping after CANDIDATES + 1. If there are no more than
+    CANDIDATES, those are all of them, and they are ranked. If there are more,
+    the query is broad: walk the agent's newest events instead and rank the
+    newest CANDIDATES matches. Each step forces the plan it needs.
+    ``args`` are tenant, agent, query and the session to leave out.
+    """
+    doc = FTS_DOCUMENT.replace("event_type", "e.event_type").replace(" data,", " e.data,")
+    # A plain equality (not "$2 IS NULL OR ..."), so idx_events_agent_seq can be used.
+    agent_filter = "AND e.agent_id = $2" if args[1] is not None else "AND $2::text IS NULL"
+    select = f"""
+        SELECT e.event_id, e.agent_id, e.timestamp, e.event_type, e.data, e.parent_event_id,
+               e.session_id, e.sequence_no, e.metadata, ts_rank_cd({doc}, {tsquery_sql}) AS score
+        FROM events e
+        WHERE e.tenant_id = $1
+          {agent_filter}
+          AND ($4::text IS NULL OR e.session_id::text != $4)
+          AND NOT (e.event_id = ANY($5::uuid[]))
+          AND {doc} @@ {tsquery_sql}
+    """
+    await conn.execute("SET LOCAL enable_indexscan = off")
+    await conn.execute("SET LOCAL enable_seqscan = off")
+    rows = await conn.fetch(select + f" LIMIT {CANDIDATES + 1}", *args, exclude_ids)
+    await conn.execute("SET LOCAL enable_indexscan = on")
+    await conn.execute("SET LOCAL enable_seqscan = on")
+    if len(rows) > CANDIDATES:
+        await conn.execute("SET LOCAL enable_bitmapscan = off")
+        rows = await conn.fetch(select + f" ORDER BY e.sequence_no DESC LIMIT {CANDIDATES}", *args, exclude_ids)
+        await conn.execute("SET LOCAL enable_bitmapscan = on")
+    rows = sorted(rows, key=lambda r: (r["score"], r["timestamp"]), reverse=True)
+    return rows[:limit]
+
+
 async def keyword_search(
     pool,
     tenant_id: str,
@@ -47,30 +90,30 @@ async def keyword_search(
     limit: int,
     exclude_session: str | None = None,
 ) -> list[tuple[Any, float]]:
-    """(row, score) pairs, best first. Rows carry the usual event columns."""
-    tsquery = to_tsquery_text(query)
-    if tsquery is None:
+    """(row, score) pairs, best first. Rows carry the usual event columns.
+
+    First the events that contain every word of the query, parsed the way the
+    index parsed the events (so an identifier such as ``C-123457`` is matched
+    as stored); then, if that finds fewer than ``limit``, events that contain
+    any word as a prefix ("refund" finds "refunded"). Each pass ranks at most
+    the ``CANDIDATES`` newest matches.
+    """
+    prefix_query = to_tsquery_text(query)
+    if prefix_query is None:
         return []
-    rows = await pool.fetch(
-        f"""
-        SELECT event_id, agent_id, timestamp, event_type, data, parent_event_id,
-               session_id, sequence_no, metadata,
-               ts_rank_cd({FTS_DOCUMENT}, q) AS score
-        FROM events, to_tsquery('simple', $3) AS q
-        WHERE tenant_id = $1
-          AND ($2::text IS NULL OR agent_id = $2)
-          AND ($5::text IS NULL OR session_id::text != $5)
-          AND {FTS_DOCUMENT} @@ q
-        ORDER BY score DESC, timestamp DESC
-        LIMIT $4
-        """,
-        tenant_id,
-        agent,
-        tsquery,
-        limit,
-        exclude_session,
-    )
-    return [(r, float(r["score"])) for r in rows]
+    args = [tenant_id, agent, query, exclude_session]
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute("SET LOCAL plan_cache_mode = force_custom_plan")
+        hits = await _matches(conn, "plainto_tsquery('simple', $3)", args, limit, [])
+        seen = [r["event_id"] for r in hits]
+        more = [] if len(hits) >= limit else await _matches(
+            conn, "to_tsquery('simple', $3)", [tenant_id, agent, prefix_query, exclude_session],
+            limit - len(hits), seen)
+    if more:
+        # The prefix matches come after the events that contain every word.
+        hits = list(hits) + list(more)
+        return [(r, float(r["score"]) + (1.0 if i < len(seen) else 0.0)) for i, r in enumerate(hits)]
+    return [(r, float(r["score"]) + 1.0) for r in hits]
 
 
 def reciprocal_rank_fusion(*ranked_id_lists: list[str], k: int = RRF_K) -> dict[str, float]:
