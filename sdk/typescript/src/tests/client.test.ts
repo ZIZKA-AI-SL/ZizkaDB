@@ -608,6 +608,20 @@ describe('iterEvents() and logBatch()', () => {
 })
 
 describe('exportEvents() and importEvents()', () => {
+  it('yields no events on 204 No Content', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    const events: unknown[] = []
+    for await (const event of db.exportEvents('bot')) events.push(event)
+    expect(events).toEqual([])
+  })
+
+  it('throws AuthError on a 401 without a body', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    await expect(db.exportEvents('bot').next()).rejects.toThrow(AuthError)
+  })
+
   it('splits streamed NDJSON across chunk boundaries', async () => {
     const enc = new TextEncoder()
     const chunks = ['{"event_id":"a"}\n{"event_', 'id":"b"}\n']

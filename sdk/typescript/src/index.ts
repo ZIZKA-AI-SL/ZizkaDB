@@ -558,10 +558,11 @@ export class ZizkaDB {
   async *exportEvents(agent: string): AsyncGenerator<Record<string, unknown>> {
     const url = `${this.baseUrl}/v1/events/export?${new URLSearchParams({ agent })}`
     const res = await this.fetch(url, { method: 'GET', headers: this.headers })
-    if (!res.ok || !res.body) {
+    if (!res.ok) {
       await this.handle(res)
       return
     }
+    if (!res.body) return
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
