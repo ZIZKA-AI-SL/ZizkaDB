@@ -164,6 +164,10 @@ def _patch_all(monkeypatch, store):
         async def fetch(self, q, *a):
             return await fetch(q, *a)
 
+        async def fetchval(self, q, *a):
+            # Keyword search asks the planner for row estimates first.
+            return '[{"Plan": {"Plan Rows": 1}}]' if q.startswith("EXPLAIN") else None
+
     pool = AsyncMock()
     pool.fetchrow = AsyncMock(side_effect=fetchrow)
     pool.fetch = AsyncMock(side_effect=fetch)

@@ -12,6 +12,8 @@ the ``idx_events_fts`` index (schema.sql and init_db) or the index is not used.
 
 from __future__ import annotations
 
+import json
+import math
 import re
 from typing import Any
 
@@ -38,10 +40,34 @@ def to_tsquery_text(query: str) -> str | None:
     return " | ".join(f"{t}:*" for t in terms)
 
 
+# Shorter terms are not searched as prefixes: "c" (from an id like C-123457)
+# would match every word that starts with c, which is nearly every event.
+MIN_PREFIX_LEN = 3
+
+
+def fill_tsquery_text(query: str) -> str | None:
+    """The prefix query of the fill pass: like to_tsquery_text, without short terms."""
+    terms = [w.lower() for w in _WORD_RE.findall(query) if len(w) >= MIN_PREFIX_LEN]
+    terms = list(dict.fromkeys(terms))[:MAX_TERMS]
+    return " | ".join(f"{t}:*" for t in terms) or None
+
+
 # At most this many of the newest matching events are ranked. A word that
 # appears in most events (a constant phrase, a letter of an id) would otherwise
 # make every query rank the whole history: seconds at a million events.
 CANDIDATES = 2000
+
+# A query the planner expects to match a large share of the agent's events is
+# answered by reading the agent's newest events instead of the full-text index,
+# which would list every match first (a second at ten million events). The
+# window is twice what the estimate says is needed, and never more than this,
+# so a wrong estimate costs at most one bounded read before the index is used.
+WINDOW_MAX = 20000
+
+
+async def _plan_rows(conn, sql: str, *args) -> float:
+    plan = await conn.fetchval("EXPLAIN (FORMAT JSON) " + sql, *args)
+    return float((json.loads(plan) if isinstance(plan, str) else plan)[0]["Plan"]["Plan Rows"])
 
 
 async def _matches(conn, tsquery_sql: str, args: list, limit: int, exclude_ids: list) -> list:
@@ -68,6 +94,21 @@ async def _matches(conn, tsquery_sql: str, args: list, limit: int, exclude_ids: 
           AND NOT (e.event_id = ANY($5::uuid[]))
           AND {doc} @@ {tsquery_sql}
     """
+    if args[1] is not None:
+        matching = await _plan_rows(conn, select, *args, exclude_ids)
+        total = await _plan_rows(conn, "SELECT 1 FROM events WHERE tenant_id = $1 AND agent_id = $2",
+                                 args[0], args[1])
+        window = math.ceil(2 * CANDIDATES * total / matching) if matching >= 1 else WINDOW_MAX + 1
+        if window <= WINDOW_MAX:
+            newest = select.replace(
+                "FROM events e",
+                f"FROM (SELECT * FROM events WHERE tenant_id = $1 AND agent_id = $2 "
+                f"ORDER BY sequence_no DESC LIMIT {window}) e", 1)
+            rows = await conn.fetch(newest + f" ORDER BY e.sequence_no DESC LIMIT {CANDIDATES}",
+                                    *args, exclude_ids)
+            if len(rows) == CANDIDATES:  # the newest CANDIDATES matches
+                rows = sorted(rows, key=lambda r: (r["score"], r["timestamp"]), reverse=True)
+                return rows[:limit]
     await conn.execute("SET LOCAL enable_indexscan = off")
     await conn.execute("SET LOCAL enable_seqscan = off")
     rows = await conn.fetch(select + f" LIMIT {CANDIDATES + 1}", *args, exclude_ids)
@@ -95,18 +136,18 @@ async def keyword_search(
     First the events that contain every word of the query, parsed the way the
     index parsed the events (so an identifier such as ``C-123457`` is matched
     as stored); then, if that finds fewer than ``limit``, events that contain
-    any word as a prefix ("refund" finds "refunded"). Each pass ranks at most
+    any word of three or more letters as a prefix ("refund" finds "refunded"). Each pass ranks at most
     the ``CANDIDATES`` newest matches.
     """
-    prefix_query = to_tsquery_text(query)
-    if prefix_query is None:
+    if to_tsquery_text(query) is None:
         return []
+    prefix_query = fill_tsquery_text(query)
     args = [tenant_id, agent, query, exclude_session]
     async with pool.acquire() as conn, conn.transaction():
         await conn.execute("SET LOCAL plan_cache_mode = force_custom_plan")
         hits = await _matches(conn, "plainto_tsquery('simple', $3)", args, limit, [])
         seen = [r["event_id"] for r in hits]
-        more = [] if len(hits) >= limit else await _matches(
+        more = [] if len(hits) >= limit or prefix_query is None else await _matches(
             conn, "to_tsquery('simple', $3)", [tenant_id, agent, prefix_query, exclude_session],
             limit - len(hits), seen)
     if more:

@@ -125,3 +125,36 @@ async def test_superseded_lookup_uses_its_index(pg_db):
             "EXPLAIN SELECT 1 FROM events n WHERE n.tenant_id = gen_random_uuid() "
             "AND n.metadata ? 'supersedes' AND n.metadata->>'supersedes' = 'x'"))
     assert "idx_events_supersedes" in plan
+
+
+async def test_an_identifier_is_not_padded_with_events_that_only_share_a_letter(pg_db):
+    """The fill pass skips terms under three letters: "c" from C-123457 matches nearly everything."""
+    tenant_id = await _seed(pg_db)
+    for i in (123456, 123457, 223457):
+        await write_event(tenant_id=tenant_id, agent=AGENT, event="decision", data={"claim": f"C-{i}"})
+    hits = await keyword_search(pg_db, tenant_id, "C-123457", agent=AGENT, limit=10)
+    assert len(hits) == 1 and "C-123457" in str(hits[0][0]["data"])
+
+
+def test_the_fill_pass_leaves_out_short_terms():
+    from services.keyword_search import fill_tsquery_text
+
+    assert fill_tsquery_text("C-123457") == "123457:*"
+    assert fill_tsquery_text("an ai x") is None
+    assert fill_tsquery_text("refund order 12") == "refund:* | order:*"
+
+
+async def test_a_broad_query_reads_the_newest_events_and_matches_the_index_path(pg_db, monkeypatch):
+    """The window path returns the same newest matches as the index path."""
+    from services import keyword_search as ks
+
+    tenant_id = await _seed(pg_db)
+    for i in range(40):
+        await write_event(tenant_id=tenant_id, agent=AGENT, event="note", data={"text": f"common words {i}"})
+    await pg_db.execute("ANALYZE events")
+    monkeypatch.setattr(ks, "CANDIDATES", 5)
+    windowed = await keyword_search(pg_db, tenant_id, "common", agent=AGENT, limit=5)
+    monkeypatch.setattr(ks, "WINDOW_MAX", 0)  # index path only
+    indexed = await keyword_search(pg_db, tenant_id, "common", agent=AGENT, limit=5)
+    assert [r["event_id"] for r, _ in windowed] == [r["event_id"] for r, _ in indexed]
+    assert len(windowed) == 5
