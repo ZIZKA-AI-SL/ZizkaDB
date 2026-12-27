@@ -91,17 +91,22 @@ async def evidence_lines(
             cursor = 0
             while True:
                 rows = await conn.fetch(
+                    # Each side limited on its own index first (see verify_chain).
                     """
-                    SELECT 'event' AS kind, event_id, timestamp AS at, event_type, data, metadata,
-                           parent_event_id, session_id, sequence_no, checksum, chain_hash,
-                           NULL AS reason, NULL::uuid AS receipt_id, NULL::int AS erased_count
-                    FROM events
-                    WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+                    (SELECT 'event' AS kind, event_id, timestamp AS at, event_type, data, metadata,
+                            parent_event_id, session_id, sequence_no, checksum, chain_hash,
+                            NULL AS reason, NULL::uuid AS receipt_id, NULL::int AS erased_count
+                     FROM events
+                     WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+                     ORDER BY sequence_no
+                     LIMIT $4)
                     UNION ALL
-                    SELECT 'tombstone', event_id, deleted_at, NULL, NULL, NULL, NULL, NULL,
-                           sequence_no, checksum, chain_hash, reason, receipt_id, erased_count
-                    FROM event_tombstones
-                    WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+                    (SELECT 'tombstone', event_id, deleted_at, NULL, NULL, NULL, NULL, NULL,
+                            sequence_no, checksum, chain_hash, reason, receipt_id, erased_count
+                     FROM event_tombstones
+                     WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+                     ORDER BY sequence_no
+                     LIMIT $4)
                     ORDER BY sequence_no
                     LIMIT $4
                     """,
