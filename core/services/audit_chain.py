@@ -325,17 +325,25 @@ async def verify_chain(
 
     while True:
         rows = await pool.fetch(
+            # Each side is ordered and limited on its own index first: one
+            # ORDER BY ... LIMIT over the whole UNION made Postgres read and
+            # sort every remaining event for each page, so a full check grew
+            # with the square of the chain length.
             f"""
-            SELECT 'event' AS kind, {CHECKSUM_COLUMNS}, chain_hash, NULL AS reason,
-                   NULL::uuid AS receipt_id, NULL::int AS erased_count
-            FROM events
-            WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+            (SELECT 'event' AS kind, {CHECKSUM_COLUMNS}, chain_hash, NULL AS reason,
+                    NULL::uuid AS receipt_id, NULL::int AS erased_count
+             FROM events
+             WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+             ORDER BY sequence_no
+             LIMIT {CHAIN_PAGE_SIZE})
             UNION ALL
-            SELECT 'tombstone', event_id, tenant_id, agent_id, deleted_at, NULL, NULL,
-                   NULL, NULL, sequence_no, NULL, checksum, chain_hash, reason,
-                   receipt_id, erased_count
-            FROM event_tombstones
-            WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+            (SELECT 'tombstone', event_id, tenant_id, agent_id, deleted_at, NULL, NULL,
+                    NULL, NULL, sequence_no, NULL, checksum, chain_hash, reason,
+                    receipt_id, erased_count
+             FROM event_tombstones
+             WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+             ORDER BY sequence_no
+             LIMIT {CHAIN_PAGE_SIZE})
             ORDER BY sequence_no
             LIMIT {CHAIN_PAGE_SIZE}
             """,
