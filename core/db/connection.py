@@ -363,6 +363,23 @@ CREATE TABLE IF NOT EXISTS chain_anchor_leaves (
 
 # Any constant works; it only has to be the same in every worker.
 MIGRATION_LOCK_ID = 7_301_884_221
+MIGRATION_LOCK_POLL = 0.5  # seconds between tries
+
+
+async def _wait_for_migration_lock(conn) -> None:
+    """Take the migration lock, waiting while another worker migrates.
+
+    Retries pg_try_advisory_lock instead of blocking in pg_advisory_lock: a
+    blocked statement holds a snapshot, and the other worker's CREATE INDEX
+    CONCURRENTLY waits for every older snapshot, so both would wait forever.
+    There is no time limit, because an index build on a large table can be long.
+    """
+    waiting = False
+    while not await conn.fetchval("SELECT pg_try_advisory_lock($1)", MIGRATION_LOCK_ID):
+        if not waiting:
+            logger.info("Another worker is migrating the database; waiting for it")
+            waiting = True
+        await asyncio.sleep(MIGRATION_LOCK_POLL)
 
 
 async def _run_migrations():
@@ -835,7 +852,7 @@ async def init_db():
     # lets one worker migrate while the others wait, instead of racing on the
     # same DDL (which crashed a worker during start-up).
     async with _pg_pool.acquire() as lock_conn:
-        await lock_conn.execute("SELECT pg_advisory_lock($1)", MIGRATION_LOCK_ID)
+        await _wait_for_migration_lock(lock_conn)
         try:
             await _run_migrations()
         finally:

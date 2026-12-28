@@ -1,7 +1,9 @@
 """init_db() against a real Postgres: fresh install and restart behaviour."""
 
 import asyncio
+import os
 
+import asyncpg
 import pytest
 
 import db.connection as connection
@@ -147,3 +149,37 @@ async def test_old_install_gets_the_same_events_schema_as_a_new_one(pg_db):
     await connection._run_migrations()
 
     assert await _schema_snapshot(pg_db) == before
+
+
+async def test_waiting_worker_does_not_block_an_index_build(pg_db):
+    """While one worker migrates, a second one waits for the migration lock.
+
+    CREATE INDEX CONCURRENTLY waits for every older snapshot, so the waiting
+    worker must not hold one, or neither ever starts (#520).
+    """
+    await connection.close_db()
+    dsn = os.environ["DATABASE_URL"]
+    migrating = await asyncpg.connect(dsn)
+    building = await asyncpg.connect(dsn)
+    await migrating.execute("SELECT pg_advisory_lock($1)", connection.MIGRATION_LOCK_ID)
+    second_worker = asyncio.create_task(connection.init_db())
+    try:
+        async with asyncio.timeout(10):
+            while not await building.fetchval(
+                """
+                SELECT count(*) FROM pg_stat_activity
+                WHERE datname = current_database() AND query LIKE '%advisory_lock(%'
+                  AND pid <> ALL($1::int[])
+                """,
+                [migrating.get_server_pid(), building.get_server_pid()],
+            ):
+                await asyncio.sleep(0.05)
+
+        await building.execute(
+            "CREATE INDEX CONCURRENTLY idx_test_build ON events (event_type)", timeout=10
+        )
+        assert not second_worker.done()  # still waiting for its turn
+    finally:
+        await migrating.close()  # releases the lock
+        await building.close()
+        await asyncio.wait_for(second_worker, 20)
