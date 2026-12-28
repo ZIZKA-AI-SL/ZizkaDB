@@ -1,5 +1,7 @@
 """init_db() against a real Postgres: fresh install and restart behaviour."""
 
+import asyncio
+
 import pytest
 
 import db.connection as connection
@@ -117,3 +119,31 @@ async def test_leftover_qdrant_url_only_warns(pg_db, monkeypatch, caplog):
         await connection.init_db()
 
     assert "QDRANT_URL is set but no longer used" in caplog.text
+
+
+async def test_restart_does_not_wait_for_a_reader_of_events(pg_db):
+    """A normal start changes nothing on events, so it takes no exclusive lock.
+
+    An ALTER would wait for the reader, and every event write would queue
+    behind it (#327).
+    """
+    async with pg_db.acquire() as reader, reader.transaction():
+        await reader.execute("LOCK TABLE events IN ACCESS SHARE MODE")
+        await asyncio.wait_for(connection._run_migrations(), timeout=20)
+
+
+async def test_old_install_gets_the_same_events_schema_as_a_new_one(pg_db):
+    before = await _schema_snapshot(pg_db)
+    # Dropping a column also drops the indexes that use it.
+    await pg_db.execute("""
+        ALTER TABLE events
+            DROP COLUMN index_status, DROP COLUMN index_attempts, DROP COLUMN index_retry_at,
+            DROP COLUMN idempotency_key, DROP COLUMN chain_hash, DROP COLUMN embedding,
+            ADD CONSTRAINT events_parent_event_id_fkey
+                FOREIGN KEY (parent_event_id) REFERENCES events (event_id)
+    """)
+    assert await _schema_snapshot(pg_db) != before
+
+    await connection._run_migrations()
+
+    assert await _schema_snapshot(pg_db) == before

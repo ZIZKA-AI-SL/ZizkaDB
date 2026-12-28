@@ -103,7 +103,10 @@ ADD_COLUMN_RETRY_DELAY = 1.0  # seconds between tries
 
 
 async def _add_columns_once(table: str, columns: list[tuple[str, str]]) -> None:
-    """Add nullable columns to a table every event write touches, without stalling writes.
+    """Add columns to a table every event write touches, without stalling writes.
+
+    A column must be nullable or have a constant default, so adding it never
+    rewrites the table.
 
     For these columns, a normal start only reads information_schema and takes
     no lock. The first start after an upgrade adds whatever is missing in one
@@ -308,9 +311,7 @@ async def _ensure_vector_search() -> None:
         await _pg_pool.execute("ALTER EXTENSION vector UPDATE")
     except Exception as e:  # not the extension owner, or nothing newer installed
         logger.info("pgvector not updated: %s", e)
-    await _pg_pool.execute(
-        f"ALTER TABLE events ADD COLUMN IF NOT EXISTS embedding vector({VECTOR_SIZE})"
-    )
+    await _add_columns_once("events", [("embedding", f"vector({VECTOR_SIZE})")])
     await _ensure_index_concurrently(
         "idx_events_embedding",
         "ON events USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)",
@@ -459,19 +460,26 @@ async def _run_migrations():
         WHERE session_id IS NOT NULL;
     """)
 
+    # Columns older installs may lack, in one guarded ALTER (embedding is added
+    # in _ensure_vector_search, after its extension).
+    await _add_columns_once(
+        "events",
+        [
+            ("index_status", "VARCHAR(16) NOT NULL DEFAULT 'skipped'"),
+            # Embed worker retry state (workers/embed_worker.py): failed events
+            # back off, and become 'dead' after EMBED_MAX_ATTEMPTS.
+            ("index_attempts", "INTEGER NOT NULL DEFAULT 0"),
+            ("index_retry_at", "TIMESTAMPTZ"),
+            # Client-supplied: a retried write returns the first event.
+            ("idempotency_key", "VARCHAR(255)"),
+            # Per-agent hash chain (services/audit_chain.py).
+            ("chain_hash", "VARCHAR(64)"),
+        ],
+    )
     await _pg_pool.execute("""
-        ALTER TABLE events
-        ADD COLUMN IF NOT EXISTS index_status VARCHAR(16) NOT NULL DEFAULT 'skipped';
         CREATE INDEX IF NOT EXISTS idx_events_index_status
         ON events (index_status)
         WHERE index_status IN ('pending', 'failed');
-        -- Embed worker retry state (workers/embed_worker.py): failed events back
-        -- off, and become 'dead' after EMBED_MAX_ATTEMPTS. Constant default, so
-        -- no table rewrite.
-        ALTER TABLE events
-        ADD COLUMN IF NOT EXISTS index_attempts INTEGER NOT NULL DEFAULT 0;
-        ALTER TABLE events
-        ADD COLUMN IF NOT EXISTS index_retry_at TIMESTAMPTZ;
     """)
 
     # Event checksum v2 (services/checksum.py). The first start on v2 code
@@ -662,17 +670,15 @@ async def _run_migrations():
             ON email_suppressions (LOWER(email));
     """)
 
-    # Client-supplied idempotency key: a retried write returns the first event.
+    # One event per client-supplied idempotency key.
     await _pg_pool.execute("""
-        ALTER TABLE events ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(255);
         CREATE UNIQUE INDEX IF NOT EXISTS uq_events_idempotency
             ON events (tenant_id, agent_id, idempotency_key)
             WHERE idempotency_key IS NOT NULL;
     """)
 
-    # Per-agent hash chain (services/audit_chain.py) and the links of deleted rows.
+    # The chain links of deleted rows (services/audit_chain.py).
     await _pg_pool.execute("""
-        ALTER TABLE events ADD COLUMN IF NOT EXISTS chain_hash VARCHAR(64);
         CREATE TABLE IF NOT EXISTS event_tombstones (
             tenant_id   UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE CASCADE,
             agent_id    VARCHAR(255) NOT NULL,
@@ -698,10 +704,17 @@ async def _run_migrations():
     # parent_event_id is a soft reference: the write path checks the parent
     # exists in the same tenant, and retention / forget may later delete an
     # old parent. A foreign key would block that, and nulling the child's
-    # link would change its checksum.
-    await _pg_pool.execute("""
-        ALTER TABLE events DROP CONSTRAINT IF EXISTS events_parent_event_id_fkey;
-    """)
+    # link would change its checksum. DROP CONSTRAINT IF EXISTS locks events even
+    # when there is nothing to drop, so look first.
+    if await _pg_pool.fetchval("""
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'events_parent_event_id_fkey' AND conrelid = 'events'::regclass
+    """):
+        await _ddl_with_lock_timeout(
+            "events",
+            "ALTER TABLE events DROP CONSTRAINT IF EXISTS events_parent_event_id_fkey",
+            what="drop events_parent_event_id_fkey from events",
+        )
 
     # API key scope (read_write / read_only) and optional expiry.
     await _pg_pool.execute("""

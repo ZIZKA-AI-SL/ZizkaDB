@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The check that hides superseded facts now uses its index (`metadata ? 'supersedes'`). It was scanning every event for each result.
 
   At a million events, queries take 3 to 150 ms instead of 3 to 12 s.
+- **A restart no longer waits for readers of `events`.** Startup migrations ran `ALTER TABLE events` on every start, which takes an exclusive lock even when there is nothing to change. During a rolling restart, a long export made that `ALTER` wait, and every event write queued behind it. Migrations now look first, and an upgrade that has something to change waits at most 2 seconds per try (#327).
 ### Changed
 
 - **The offline verifier compares with an earlier export event by event.** `--previous` used to check only that the earlier export's newest link and timestamps were still in the chain. It now also checks every link it had, so it reports:
