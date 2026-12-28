@@ -98,4 +98,11 @@ MCP tests are also run in CI (`ci.yml` python job).
 
 ## Version
 
-Lives in `mcp/pyproject.toml`. Bump this together with `sdk/python/pyproject.toml`, `sdk/typescript/package.json`, and `core/main.py version=`. See `.cursor/skills/zizkadb-release/SKILL.md`.
+The MCP server has its own version line, separate from the SDKs. Maintainers bump it at release (not in feature PRs) if `mcp/` changed since the last one, in all four places:
+
+- `mcp/pyproject.toml`
+- `mcp/server.json` (both `version` fields; the top-level one is the registry listing's and can already be ahead)
+- `mcp/zizkadb_mcp/__init__.py`
+- the fallback in `mcp/zizkadb_mcp/server.py`
+
+See `.cursor/skills/zizkadb-release/SKILL.md`.
