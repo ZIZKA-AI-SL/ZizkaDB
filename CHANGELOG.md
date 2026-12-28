@@ -14,6 +14,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The check that hides superseded facts now uses its index (`metadata ? 'supersedes'`). It was scanning every event for each result.
 
   At a million events, queries take 3 to 150 ms instead of 3 to 12 s.
+- **Start-up no longer hangs when several workers start together.** If an index had to be built (a new database, or an upgrade that adds one), the worker building it and the workers waiting for it waited for each other forever (#520).
+
 ### Changed
 
 - **The offline verifier compares with an earlier export event by event.** `--previous` used to check only that the earlier export's newest link and timestamps were still in the chain. It now also checks every link it had, so it reports:
