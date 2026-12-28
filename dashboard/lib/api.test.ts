@@ -56,6 +56,25 @@ describe('apiFetch behavior', () => {
     expect(localStorage.getItem('zizkadb_token')).toBeNull()
     expect(window.location.href).toBe('/login')
   })
+
+  it('throws AuthRequestError with status 401 when the session expired', async () => {
+    vi.stubGlobal('location', { href: '' } as Location)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ detail: 'Invalid token' }),
+      })),
+    )
+
+    // Import the class with getAgents: resetModules() gives each test a new copy.
+    const { AuthRequestError, getAgents } = await import('./api')
+    const err = await getAgents('old').catch((e: unknown) => e)
+
+    expect(err).toBeInstanceOf(AuthRequestError)
+    expect(err).toMatchObject({ status: 401 })
+  })
 })
 
 describe('getToken cookie fallback', () => {
