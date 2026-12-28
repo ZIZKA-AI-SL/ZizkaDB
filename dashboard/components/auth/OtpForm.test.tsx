@@ -124,4 +124,32 @@ describe('OtpForm', () => {
       ).not.toBeDisabled(),
     )
   })
+
+  it('sends a refused code once, shows the error and clears the box', async () => {
+    const onVerified = vi.fn().mockRejectedValue(new AuthRequestError('Invalid OTP', 401))
+    render(<OtpForm intent="login" onVerified={onVerified} />)
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'you@company.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }))
+    const box = await screen.findByLabelText('Login code')
+    fireEvent.change(box, { target: { value: '123456' } })
+
+    expect(await screen.findByText('Invalid OTP')).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 100))
+    expect(onVerified).toHaveBeenCalledTimes(1)
+    expect(box).toHaveValue('')
+
+    fireEvent.change(box, { target: { value: '654321' } })
+    await waitFor(() => expect(onVerified).toHaveBeenCalledTimes(2))
+  })
+
+  it('does not retry a rate-limited code on its own', async () => {
+    const onVerified = vi.fn().mockRejectedValue(new AuthRequestError('Too many verification attempts.', 429))
+    render(<OtpForm intent="login" onVerified={onVerified} />)
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'you@company.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }))
+    fireEvent.change(await screen.findByLabelText('Login code'), { target: { value: '123456' } })
+    expect(await screen.findByText(/too many verification attempts/i)).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 100))
+    expect(onVerified).toHaveBeenCalledTimes(1)
+  })
 })

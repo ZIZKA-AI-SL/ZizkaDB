@@ -10,6 +10,7 @@ import {
   authTitle,
 } from '@/components/marketing/auth-styles'
 import { M } from '@/components/marketing/marketing-theme'
+import { useOtpEntry } from '@/hooks/useOtpEntry'
 import { useResendCooldown } from '@/hooks/useResendCooldown'
 import { requestOtp } from '@/lib/api'
 import {
@@ -37,33 +38,18 @@ export function OtpForm({
   const copy = COPY[intent]
   const styles = intent === 'signup' ? SIGNUP_STYLES : LOGIN_STYLES
   const [email, setEmail] = useState(initialEmail)
-  const [otp, setOtp] = useState('')
   const [step, setStep] = useState<'email' | 'otp'>('email')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [noAccount, setNoAccount] = useState(false)
   const [alreadyRegistered, setAlreadyRegistered] = useState(false)
-  const verifyLock = useRef(false)
-  const autoSubmitPaused = useRef(false)
-  const verifyFormRef = useRef<HTMLFormElement>(null)
+  const otpInputRef = useRef<HTMLInputElement>(null)
   const { cooldown, canResend, startCooldown } = useResendCooldown()
 
   useEffect(() => {
     if (initialEmail) setEmail(initialEmail)
   }, [initialEmail])
 
-  useEffect(() => {
-    if (
-      step !== 'otp' ||
-      otp.length !== OTP_LENGTH ||
-      loading ||
-      verifyLock.current ||
-      autoSubmitPaused.current
-    ) {
-      return
-    }
-    verifyFormRef.current?.requestSubmit()
-  }, [otp, step, loading])
 
   function clearFlags() {
     setError('')
@@ -110,32 +96,32 @@ export function OtpForm({
     }
   }
 
-  async function handleVerifyOtp(e: FormEvent) {
-    e.preventDefault()
-    if (verifyLock.current) return
-    verifyLock.current = true
+  // Sends a code once; a refused code is cleared from the box (hooks/useOtpEntry.ts).
+  async function verifyCode(code: string) {
     setLoading(true)
     clearFlags()
     try {
-      const result = await onVerified({ email, otp })
-      if (result === 'aborted') {
-        autoSubmitPaused.current = true
-        verifyLock.current = false
-        setLoading(false)
-      }
+      const result = await onVerified({ email, otp: code })
+      if (result === 'aborted') setLoading(false)
     } catch (err) {
-      verifyLock.current = false
       applyRequestError(err)
       setError(authErrorMessage(err, copy.verifyError))
       setLoading(false)
+      requestAnimationFrame(() => otpInputRef.current?.focus())
+      throw err
     }
+  }
+  const otpEntry = useOtpEntry(verifyCode)
+  const otp = otpEntry.code
+
+  function handleVerifyOtp(e: FormEvent) {
+    e.preventDefault()
+    void otpEntry.submitNow()
   }
 
   function handleUseDifferentEmail() {
-    verifyLock.current = false
-    autoSubmitPaused.current = false
     setStep('email')
-    setOtp('')
+    otpEntry.reset()
     clearFlags()
   }
 
@@ -212,7 +198,6 @@ export function OtpForm({
         <strong style={{ color: styles.emailStrong }}>{email}</strong>
       </p>
       <form
-        ref={verifyFormRef}
         onSubmit={handleVerifyOtp}
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
@@ -223,11 +208,11 @@ export function OtpForm({
           <input
             id="otp-form-code"
             type="text"
+            ref={otpInputRef}
             value={otp}
-            onChange={(e) => {
-              autoSubmitPaused.current = false
-              setOtp(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))
-            }}
+            onChange={(e) => otpEntry.onChange(e.target.value)}
+            inputMode="numeric"
+            autoComplete="one-time-code"
             placeholder="000000"
             required
             autoFocus
