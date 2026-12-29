@@ -11,7 +11,7 @@ def _attach_conn(pool):
     """Give ``pool`` an ``acquire()`` context yielding a transactional conn.
 
     Returns the conn so tests can inspect the statements that run inside the
-    write transaction (parent check, agent upsert, event insert).
+    write transaction (parent check, agent creation, event insert).
     """
     conn = AsyncMock()
     conn.transaction = MagicMock(return_value=AsyncMock())
@@ -273,11 +273,11 @@ async def test_unstorable_input_is_rejected_before_any_db_write(mock_pool, kwarg
 
 
 def _as_new_agent(mock_pool):
-    """The agents UPDATE matches no row, so the write creates the agent."""
+    """The locking SELECT finds no row, so the write creates the agent."""
     row = mock_pool.conn.fetchrow.return_value
 
     async def fetchrow(sql, *args):
-        return None if sql.lstrip().startswith("UPDATE agents") else row
+        return None if "FOR NO KEY UPDATE" in sql else row
 
     mock_pool.conn.fetchrow.side_effect = fetchrow
 
@@ -290,7 +290,7 @@ def _agent_sql(mock_pool) -> list[str]:
 
 
 @pytest.mark.asyncio
-async def test_agent_upsert_and_event_insert_share_one_transaction(mock_pool):
+async def test_agent_creation_and_event_insert_share_one_transaction(mock_pool):
     _as_new_agent(mock_pool)
     await write_event(
         tenant_id="tenant1",
@@ -302,29 +302,29 @@ async def test_agent_upsert_and_event_insert_share_one_transaction(mock_pool):
     conn = mock_pool.conn
     conn.transaction.assert_called_once()
     sql = [c.args[0] for c in conn.fetchrow.await_args_list]
-    update = next(i for i, q in enumerate(sql) if q.lstrip().startswith("UPDATE agents"))
-    upsert = next(i for i, q in enumerate(sql) if "INSERT INTO agents" in q)
+    lock = next(i for i, q in enumerate(sql) if "FOR NO KEY UPDATE" in q)
+    create = next(i for i, q in enumerate(sql) if "INSERT INTO agents" in q)
     canonical = next(i for i, q in enumerate(sql) if "nextval" in q)
     insert = next(i for i, q in enumerate(sql) if "INSERT INTO events" in q)
-    # the first event of a new agent must count itself (event_count = 1, not 0)
-    assert "VALUES ($1, $2, 1)" in sql[upsert]
-    assert update < upsert < canonical < insert
+    assert "DO NOTHING" in sql[create]
+    assert "event_count = agents.event_count + 1" in sql[insert]
+    assert lock < create < canonical < insert
     # nothing touches the agents table outside the transaction
     for call in mock_pool.execute.await_args_list:
         assert "INSERT INTO agents" not in call.args[0]
 
 
 @pytest.mark.asyncio
-async def test_existing_agent_is_updated_without_an_upsert(mock_pool):
+async def test_existing_agent_is_locked_without_an_upsert(mock_pool):
     await write_event(tenant_id="tenant1", agent="agent1", event="message", data={})
 
     agent_sql = _agent_sql(mock_pool)
-    assert len(agent_sql) == 1 and agent_sql[0].lstrip().startswith("UPDATE agents")
+    assert len(agent_sql) == 1 and "FOR NO KEY UPDATE" in agent_sql[0]
 
 
 @pytest.mark.asyncio
 async def test_failed_event_insert_propagates_so_the_transaction_rolls_back(mock_pool):
-    """The agent upsert and the event INSERT sit in one transaction, so an
+    """The agent creation and the event INSERT sit in one transaction, so an
     INSERT failure must propagate out of ``conn.transaction()`` (which then
     rolls the counter bump back) instead of being swallowed."""
     row = mock_pool.conn.fetchrow.return_value
@@ -477,8 +477,8 @@ async def test_new_agent_no_agent_route_can_reach_is_rejected_before_any_insert(
     assert exc.value.status_code == 400
     assert "letters, numbers, dots, dashes, underscores" in exc.value.detail
     mock_pool.conn.execute.assert_not_awaited()
-    # Only the UPDATE that found no agent ran; nothing was inserted.
-    assert [q.lstrip().split()[0] for q in _agent_sql(mock_pool)] == ["UPDATE"]
+    # Only the locking SELECT that found no agent ran; nothing was inserted.
+    assert [q.lstrip().split()[0] for q in _agent_sql(mock_pool)] == ["SELECT"]
 
 
 @pytest.mark.asyncio
@@ -497,7 +497,7 @@ async def test_new_agent_names_the_agent_routes_accept_are_written(mock_pool, ag
 
 @pytest.mark.asyncio
 async def test_agent_stored_before_the_rule_still_accepts_events(mock_pool):
-    # The default mock row: the agents UPDATE finds the stored agent.
+    # The default mock row: the locking SELECT finds the stored agent.
     await write_event(tenant_id="tenant1", agent="legacy bot", event="message", data={})
 
     assert any("INSERT INTO events" in c.args[0] for c in mock_pool.conn.fetchrow.await_args_list)
