@@ -86,6 +86,20 @@ export function isPeriodType(v: string | null | undefined): v is PeriodType {
   )
 }
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * End of a custom range, which the API treats as exclusive. A date without a
+ * time (what the date fields return) includes that whole UTC day, or the part
+ * of it up to `now` when it is today. A value with a time is used as it is.
+ */
+function customRangeEnd(to: string, now?: Date): Date {
+  const start = new Date(to)
+  if (!DATE_ONLY.test(to)) return start
+  const end = new Date(start.getTime() + DAY_MS)
+  return now && start < now && now < end ? now : end
+}
+
 /**
  * Resolve a period (+ optional custom from/to) to a concrete ISO range.
  * `now` is injectable for deterministic tests.
@@ -98,7 +112,7 @@ export function resolveRange(
   if (period === 'custom') {
     // Caller is responsible for having validated custom (see validateCustomRange).
     const from = custom?.from ? new Date(custom.from) : new Date(now.getTime() - 30 * DAY_MS)
-    const to = custom?.to ? new Date(custom.to) : now
+    const to = custom?.to ? customRangeEnd(custom.to, now) : now
     return {
       from: from.toISOString(),
       to: to.toISOString(),
@@ -127,7 +141,7 @@ export function resolveTokenUsageRange(
 ): ResolvedTokenUsageRange {
   if (period === 'custom') {
     const from = custom?.from ? new Date(custom.from) : new Date(now.getTime() - 30 * DAY_MS)
-    const to = custom?.to ? new Date(custom.to) : now
+    const to = custom?.to ? customRangeEnd(custom.to, now) : now
     return {
       from: from.toISOString(),
       to: to.toISOString(),
@@ -147,7 +161,7 @@ export function resolveTokenUsageRange(
 export function validateCustomRange(fromStr?: string, toStr?: string): string | null {
   if (!fromStr || !toStr) return 'Pick both a start and end date.'
   const from = new Date(fromStr)
-  const to = new Date(toStr)
+  const to = customRangeEnd(toStr)
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return 'Enter valid dates.'
   if (from >= to) return 'Start must be before end.'
   if ((to.getTime() - from.getTime()) / DAY_MS > 366) return 'Range is limited to 366 days.'
@@ -179,6 +193,8 @@ const UTC_MONTH_DAY_TIME = new Intl.DateTimeFormat('en-US', {
 })
 
 export const formatUtcDate = (iso: string) => UTC_DATE.format(new Date(iso))
+/** Last day of a range whose end is exclusive: midnight on Aug 1 reads "Jul 31". */
+export const formatUtcEndDate = (iso: string) => UTC_DATE.format(new Date(new Date(iso).getTime() - 1))
 export const formatUtcDateTime = (iso: string) => UTC_DATETIME.format(new Date(iso))
 export const formatUtcMonthDay = (iso: string) => UTC_MONTH_DAY.format(new Date(iso))
 export const formatUtcMonthDayTime = (iso: string) => UTC_MONTH_DAY_TIME.format(new Date(iso))

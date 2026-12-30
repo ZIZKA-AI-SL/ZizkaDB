@@ -3,6 +3,7 @@ import {
   computeDelta,
   formatDuration,
   formatNumber,
+  formatUtcEndDate,
   granularityForSpan,
   isPeriodType,
   resolveRange,
@@ -31,8 +32,45 @@ describe('resolveRange', () => {
   it('custom uses provided from/to', () => {
     const r = resolveRange('custom', { from: '2026-06-01', to: '2026-06-15' }, NOW)
     expect(r.from).toBe(new Date('2026-06-01').toISOString())
-    expect(r.to).toBe(new Date('2026-06-15').toISOString())
+    expect(r.to).toBe('2026-06-16T00:00:00.000Z')
     expect(r.granularity).toBe('day')
+  })
+})
+
+describe('custom range end (exclusive in the API)', () => {
+  const resolvers = [
+    ['resolveRange', resolveRange],
+    ['resolveTokenUsageRange', resolveTokenUsageRange],
+  ] as const
+
+  it.each(resolvers)('%s includes the whole "to" day', (_name, resolve) => {
+    const r = resolve('custom', { from: '2026-06-01', to: '2026-06-30' }, NOW)
+    expect(r.from).toBe('2026-06-01T00:00:00.000Z')
+    expect(r.to).toBe('2026-07-01T00:00:00.000Z')
+  })
+
+  it.each(resolvers)('%s covers one day when from and to are the same', (_name, resolve) => {
+    const r = resolve('custom', { from: '2026-06-15', to: '2026-06-15' }, NOW)
+    expect(r.from).toBe('2026-06-15T00:00:00.000Z')
+    expect(r.to).toBe('2026-06-16T00:00:00.000Z')
+  })
+
+  it.each(resolvers)('%s stops at now when "to" is today', (_name, resolve) => {
+    const r = resolve('custom', { from: '2026-07-24', to: '2026-07-24' }, NOW)
+    expect(r.from).toBe('2026-07-24T00:00:00.000Z')
+    expect(r.to).toBe(NOW.toISOString())
+  })
+
+  it.each(resolvers)('%s keeps a "to" that has a time', (_name, resolve) => {
+    const r = resolve('custom', { from: '2026-06-01', to: '2026-06-15T08:30:00Z' }, NOW)
+    expect(r.to).toBe('2026-06-15T08:30:00.000Z')
+  })
+})
+
+describe('formatUtcEndDate', () => {
+  it('shows the last day inside the range', () => {
+    expect(formatUtcEndDate('2026-08-01T00:00:00+00:00')).toBe('Jul 31, 2026')
+    expect(formatUtcEndDate('2026-07-31T15:30:00+00:00')).toBe('Jul 31, 2026')
   })
 })
 
@@ -50,6 +88,13 @@ describe('validateCustomRange', () => {
     expect(validateCustomRange('2024-01-01', '2026-01-01')).toMatch(/366/)
     expect(validateCustomRange('bad', '2026-01-01')).toMatch(/valid/i)
     expect(validateCustomRange('2026-01-01', '2026-01-08')).toBeNull()
+  })
+
+  it('accepts one day and counts both ends toward the 366-day limit', () => {
+    expect(validateCustomRange('2026-01-01', '2026-01-01')).toBeNull()
+    expect(validateCustomRange('2026-01-02', '2026-01-01')).toMatch(/before/i)
+    expect(validateCustomRange('2024-01-01', '2024-12-31')).toBeNull() // 366 days
+    expect(validateCustomRange('2024-01-01', '2025-01-01')).toMatch(/366/) // 367 days
   })
 })
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { colors } from '@/lib/design-tokens'
-import { formatUtcDate, formatUtcDateTime } from '@/lib/report'
+import { formatUtcDate, formatUtcDateTime, formatUtcEndDate } from '@/lib/report'
 import type { ReportPayload } from '@/lib/api'
 import { ReportCover } from './ReportCover'
 import { ExecutiveSummary } from './ExecutiveSummary'
@@ -36,7 +36,7 @@ export function ReportView({
           {report.agent}
         </h2>
         <p className="text-xs mt-0.5" style={{ color: colors.textFaint }}>
-          {periodLabel} · {formatUtcDate(p.from)} – {formatUtcDate(p.to)} (UTC) · generated{' '}
+          {periodLabel} · {formatUtcDate(p.from)} – {formatUtcEndDate(p.to)} (UTC) · generated{' '}
           {formatUtcDateTime(report.generated_at)} UTC
         </p>
       </div>

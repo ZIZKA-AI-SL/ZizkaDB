@@ -817,7 +817,9 @@ endpoint map and payload description) — not placeholders.
 
 Reports has two sub-tabs sharing one `ReportsSubTabs` strip (`components/dashboard/report/ReportsSubTabs.tsx`,
 built on `Tabs.tsx`) and one `ReportToolbar` (period `Select` + Regenerate + optional
-Print/Download PDF via `showExport`):
+Print/Download PDF via `showExport`). A custom range includes the whole "To" day (UTC),
+or the part of it up to now when it is today: the API's `to` is exclusive, so `lib/report.ts`
+sends the start of the next day and headers show the last included day (`formatUtcEndDate`):
 - **Overview** (`reports/page.tsx`) — `GET /v1/agents/{id}/report`, rendered by
   `components/dashboard/report/ReportView.tsx` (ExecutiveSummary/KPIs, TrendChart,
   DistributionBars, SessionsTable, ReliabilitySection, Recommendations).
