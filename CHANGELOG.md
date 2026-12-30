@@ -15,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
   At a million events, queries take 3 to 150 ms instead of 3 to 12 s.
 - **Start-up no longer hangs when several workers start together.** If an index had to be built (a new database, or an upgrade that adds one), the worker building it and the workers waiting for it waited for each other forever (#520).
+- **`context_for()` keeps events that have no session.** Passing `session_id` should leave out that session only, but every event logged without a `session_id` was left out too, from recent events, semantic matches and keyword matches. `GET /v1/memory/diff/{session_id}` had the same mistake and reported an event type as new when it had only been seen in events without a session.
 
 ### Changed
 

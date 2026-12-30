@@ -83,7 +83,7 @@ async def get_context(
         SELECT event_id, agent_id, timestamp, event_type, data, session_id, metadata
         FROM events
         WHERE tenant_id = $1 AND agent_id = $2
-          AND ($3::text IS NULL OR session_id::text != $3)
+          AND ($3::text IS NULL OR session_id::text IS DISTINCT FROM $3)
         ORDER BY timestamp DESC
         LIMIT $4
         """,
@@ -109,7 +109,7 @@ async def get_context(
             SELECT event_id, agent_id, timestamp, event_type, data, session_id, metadata
             FROM events
             WHERE event_id = ANY($1::uuid[]) AND tenant_id = $2
-              AND ($3::text IS NULL OR session_id::text != $3)
+              AND ($3::text IS NULL OR session_id::text IS DISTINCT FROM $3)
             """,
             list(score_map), tenant_id, body.session_id,
         )
@@ -295,7 +295,7 @@ async def session_diff(
         """
         SELECT event_type, COUNT(*) as cnt
         FROM events
-        WHERE tenant_id = $1 AND agent_id = $2 AND session_id::text != $3
+        WHERE tenant_id = $1 AND agent_id = $2 AND session_id::text IS DISTINCT FROM $3
         GROUP BY event_type ORDER BY cnt DESC LIMIT 1
         """,
         tenant_id, agent_id, session_id,
@@ -307,7 +307,7 @@ async def session_diff(
         prior_types_rows = await pool.fetch(
             """
             SELECT DISTINCT event_type FROM events
-            WHERE tenant_id = $1 AND agent_id = $2 AND session_id::text != $3
+            WHERE tenant_id = $1 AND agent_id = $2 AND session_id::text IS DISTINCT FROM $3
             """,
             tenant_id, agent_id, session_id,
         )

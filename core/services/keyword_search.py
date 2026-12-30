@@ -90,7 +90,7 @@ async def _matches(conn, tsquery_sql: str, args: list, limit: int, exclude_ids: 
         FROM events e
         WHERE e.tenant_id = $1
           {agent_filter}
-          AND ($4::text IS NULL OR e.session_id::text != $4)
+          AND ($4::text IS NULL OR e.session_id::text IS DISTINCT FROM $4)
           AND NOT (e.event_id = ANY($5::uuid[]))
           AND {doc} @@ {tsquery_sql}
     """
