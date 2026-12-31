@@ -31,6 +31,7 @@ async def test_fresh_chain_is_intact_and_head_is_last_event(pg_db):
     tenant_id, written = await _setup(pg_db)
     result = await verify_chain(pg_db, tenant_id, AGENT)
     assert result["intact"] is True
+    assert result["summary"]["agent_changed"] == 0
     assert result["summary"]["chained"] == 5
     assert result["chain_head"] == {
         "sequence_no": written[-1]["sequence_no"],
@@ -541,7 +542,8 @@ async def test_a_wrong_anchor_is_reported_once_not_as_a_missing_tail(pg_db):
 
 class _PoolThatActsDuringTheCheck:
     """Runs ``action`` once: when the walk asks for its first page of rows, or
-    with ``after_walk``, just before the head is read the second time."""
+    with ``after_walk``, just before the head is read again by the stored head
+    check (the third read after a walk of one page)."""
 
     def __init__(self, pool, action, *, after_walk=False):
         self._pool, self._action, self._after_walk = pool, action, after_walk
@@ -559,7 +561,7 @@ class _PoolThatActsDuringTheCheck:
 
     async def fetchrow(self, *args):
         self._fetchrows += 1
-        if self._after_walk and self._fetchrows == 2:
+        if self._after_walk and self._fetchrows == 3:
             await self._maybe_act()
         return await self._pool.fetchrow(*args)
 
@@ -576,6 +578,7 @@ async def test_a_write_during_the_check_is_not_a_missing_tail(pg_db):
     for after_walk in (False, True):
         pool = _PoolThatActsDuringTheCheck(pg_db, write, after_walk=after_walk)
         result = await verify_chain(pool, tenant_id, AGENT)
+        assert pool._done, after_walk
         assert result["intact"] is True, (after_walk, result["problems"])
         # Skipped because the head changed, not passed off as an older image's head.
         assert result["summary"]["stale_head"] == 0, after_walk

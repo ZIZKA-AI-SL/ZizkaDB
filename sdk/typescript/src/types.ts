@@ -138,7 +138,11 @@ export interface ChainHead {
 
 export interface ChainVerification {
   agent: string
-  intact: boolean
+  /**
+   * `null`: the agent was deleted during the check, so it could not finish on
+   * one chain. Run it again. It is not a pass and not proof of tampering.
+   */
+  intact: boolean | null
   summary: Record<string, number>
   problems: Record<string, unknown>[]
   chainHead: ChainHead | null

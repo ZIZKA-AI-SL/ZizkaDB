@@ -87,6 +87,7 @@ const check = await db.verifyChain('support-bot', { sequenceNo: seq, chainHash }
 ### Reading the result
 
 - **`intact: true`:** nothing up to the anchored head was removed or rewritten, and every newer event links back to it. `chain_head` is the new newest link; anchor it next. It is `null` when nothing was written since the anchor, so keep using the old one.
+- **`intact: null`:** the agent was deleted during the check, or deleted and created again under the same name (`summary.agent_changed` is 1). Run the check again. It is not a pass and not proof of tampering, and `chain_head` is `null`, so keep the old anchor.
 - **`anchor_mismatch`:** no event or tombstone at the anchored sequence number has the anchored hash. The anchored event was deleted outside ZizkaDB, or the chain was rewritten. Lawful deletions don't cause this: `forget()` and retention keep a tombstone with the same link.
 - **Any other problem:** see the problem list in [ADR-009](../adr/009-audit-hash-chain.md).
 

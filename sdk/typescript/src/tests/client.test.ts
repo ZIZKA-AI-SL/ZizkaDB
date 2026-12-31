@@ -569,6 +569,14 @@ describe('verifyChain()', () => {
     const [url] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string]
     expect(url).toContain('/v1/events/chain?agent=a&after_seq=5&anchor=h5')
   })
+
+  it('keeps a null result when the agent changed during the check', async () => {
+    mockFetch(200, { agent: 'a', intact: null, summary: { agent_changed: 1 }, problems: [], chain_head: null })
+    const db = new ZizkaDB({ apiKey: 'zizkadb_live_test' })
+    const r = await db.verifyChain('a')
+    expect(r.intact).toBeNull()
+    expect(r.chainHead).toBeNull()
+  })
 })
 
 describe('iterEvents() and logBatch()', () => {

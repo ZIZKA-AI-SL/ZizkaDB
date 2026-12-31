@@ -282,6 +282,10 @@ async def verify_chain(
 
     ``after_seq`` + ``anchor`` resume from a head recorded earlier: the walk
     starts after that sequence number and expects ``anchor`` as the previous link.
+
+    If the agent is deleted, or deleted and created again, during the check,
+    the walk stops and ``summary.agent_changed`` is 1: ``intact`` is then None
+    unless a break was already found, and ``chain_head`` is None.
     """
     summary = {
         "events": 0,
@@ -296,6 +300,7 @@ async def verify_chain(
         "recorded_head_breaks": 0,
         "checksum_mismatch": 0,
         "breaks": 0,
+        "agent_changed": 0,
     }
     problems: list[dict[str, Any]] = []
     prev: str | None = anchor
@@ -309,21 +314,26 @@ async def verify_chain(
     # Walked tombstones by the receipt they name, until that receipt is checked:
     # [count, first sequence_no, last sequence_no].
     awaiting: dict[Any, list[int]] = {}
-    # The recorded head is read before and after the walk (see _check_stored_head).
-    stored_head = await _stored_head(pool, tenant_id, agent_id)
+    # The agent row is read again after every page: rows of an agent created
+    # again under this name must not be checked against the old agent's links.
+    # One snapshot for the whole walk would hold a connection and block vacuum.
+    stored_head = agent_row = await _stored_head(pool, tenant_id, agent_id)
     anchor_ok = True
 
     if anchor is not None and after_seq is not None:
         if await _link_hash_at(pool, tenant_id, agent_id, after_seq) != anchor:
-            anchor_ok = False
-            summary["breaks"] += 1
-            problems.append({
-                "sequence_no": after_seq,
-                "problem": "anchor_mismatch",
-                "detail": "No event or tombstone at this sequence number has the anchor hash.",
-            })
+            if _agent_changed(stored_head, await _stored_head(pool, tenant_id, agent_id)):
+                summary["agent_changed"] = 1
+            else:
+                anchor_ok = False
+                summary["breaks"] += 1
+                problems.append({
+                    "sequence_no": after_seq,
+                    "problem": "anchor_mismatch",
+                    "detail": "No event or tombstone at this sequence number has the anchor hash.",
+                })
 
-    while True:
+    while not summary["agent_changed"]:
         rows = await pool.fetch(
             # Each side is ordered and limited on its own index first: one
             # ORDER BY ... LIMIT over the whole UNION made Postgres read and
@@ -349,6 +359,11 @@ async def verify_chain(
             """,
             tenant_id, agent_id, cursor,
         )
+        # Before any row is checked, and even when the page is empty.
+        previous_row, agent_row = agent_row, await _stored_head(pool, tenant_id, agent_id)
+        if _agent_changed(previous_row, agent_row):
+            summary["agent_changed"] = 1
+            break
         if not rows:
             break
         receipts = []
@@ -369,27 +384,31 @@ async def verify_chain(
         if len(rows) < CHAIN_PAGE_SIZE:
             break
 
-    # A receipt always comes after the tombstones it seals, so the walk has
-    # passed the receipt of every tombstone left here: it is missing, a break
-    # (see _expect_receipt). Unless the agent was deleted, or deleted and
-    # created again, during the walk: its receipts went with it, so a large
-    # erasure whose tombstones and receipt are on different pages leaves
-    # tombstones here without any tampering.
-    if awaiting and _same_agent(stored_head, await _stored_head(pool, tenant_id, agent_id)):
+    # After a change these would describe the new agent, or rows deleted with
+    # the old one (such as the receipt of an erasure split over two pages).
+    if not summary["agent_changed"]:
+        # A receipt always comes after the tombstones it seals, so the walk has
+        # passed the receipt of every tombstone left here: it is missing, a
+        # break (see _expect_receipt).
         _report_missing_receipts(awaiting, summary, problems)
 
-    last_link = head
-    if last_link is None and anchor is not None and after_seq is not None and anchor_ok:
-        last_link = {"sequence_no": after_seq, "chain_hash": anchor}
-    recorded = await _report_recorded_head_breaks(pool, tenant_id, agent_id, after_seq, summary, problems)
-    await _check_stored_head(pool, tenant_id, agent_id, stored_head, last_link, recorded, summary, problems)
+        last_link = head
+        if last_link is None and anchor is not None and after_seq is not None and anchor_ok:
+            last_link = {"sequence_no": after_seq, "chain_hash": anchor}
+        recorded = await _report_recorded_head_breaks(pool, tenant_id, agent_id, after_seq, summary, problems)
+        await _check_stored_head(pool, tenant_id, agent_id, stored_head, last_link, recorded, summary, problems)
+
+    intact: bool | None = summary["breaks"] == 0 and summary["checksum_mismatch"] == 0
+    if intact and summary["agent_changed"]:
+        intact = None
 
     return {
         "agent": agent_id,
-        "intact": summary["breaks"] == 0 and summary["checksum_mismatch"] == 0,
+        "intact": intact,
         "summary": summary,
         "problems": problems[:100],
-        "chain_head": head,
+        # A deleted agent's head must not be stored as an anchor.
+        "chain_head": None if summary["agent_changed"] else head,
     }
 
 
@@ -504,13 +523,11 @@ def _expect_receipt(
         summary["unsealed_tombstones"] += 1
 
 
-def _same_agent(before: tuple | None, after: tuple | None) -> bool:
-    """Whether the agent row read before the walk (``_stored_head``) is still
-    there and is the same one: not deleted, or deleted and created again (a
-    new ``first_seen``), during the check."""
-    if before is None or after is None:
-        return before is None and after is None
-    return before[2] == after[2]
+def _agent_changed(before: tuple | None, after: tuple | None) -> bool:
+    """Whether the agent row read earlier (``_stored_head``) was since deleted,
+    or deleted and created again (a new ``first_seen``). An agent that had no
+    row then is new, not changed."""
+    return before is not None and (after is None or after[2] != before[2])
 
 
 def _report_missing_receipts(awaiting: dict, summary: dict, problems: list) -> None:
@@ -663,7 +680,7 @@ async def _check_stored_head(
     seq, expected = before[0], before[1]
     found = await _link_hash_at(pool, tenant_id, agent_id, seq)
     after = await _stored_head(pool, tenant_id, agent_id)
-    if after is None or after[2] != before[2]:
+    if _agent_changed(before, after):
         return  # The agent was deleted or re-created during the check.
     summary["head_checked"] = 1
     if found != expected:

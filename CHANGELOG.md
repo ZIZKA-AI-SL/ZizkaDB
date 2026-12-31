@@ -34,6 +34,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **Erasures also clear cached vectors.** The Redis embedding cache kept the vector of each embedded text, including search queries, for up to 24 hours after the text was erased, and a vector can reveal part of its text. Cache keys are now per account. `forget`, agent delete and account delete clear that account's cache, and report `cache_cleared` (false if Redis could not be reached, in which case entries expire within 24 hours). Old cache entries, which were shared between accounts, are removed at startup. Retention deletes are not affected: events old enough to be retained are not in a 24-hour cache.
+- **The chain check no longer reports a break when an agent is deleted during the check.** If an agent was deleted and written to again while `GET /v1/events/chain` ran, the first new event was reported as `chain_break`. The check now stops and returns `intact: null`, `chain_head: null` and the new `summary.agent_changed: 1`: run it again. A break found before that still returns `intact: false`. Code that treats `intact` as a boolean must handle `null`, and the TypeScript type is now `boolean | null`. `scripts/verify_anchor.py` reports this case and does not pass it. (#378)
 
 ## [1.1.0] - 2026-12-23
 
