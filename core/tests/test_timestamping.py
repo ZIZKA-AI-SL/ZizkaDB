@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib.util
+import json
 from datetime import timezone
 from pathlib import Path
 
@@ -42,6 +43,42 @@ def test_a_changed_leaf_does_not_reach_the_root():
 def test_leaf_hash_is_the_same_in_the_verifier():
     args = ("8f1c0f4e-0000-4000-8000-000000000001", "bot", 42, "ab" * 32)
     assert anchoring.leaf_hash(*args) == _verifier().leaf_hash(*args)
+
+
+_INTACT = {"intact": True, "chain_head": {"sequence_no": 2, "chain_hash": "newer"}}
+_AGENT_CHANGED = {"intact": None, "summary": {"agent_changed": 1}, "problems": [], "chain_head": None}
+
+
+@pytest.mark.parametrize(
+    ("full", "since", "code", "message"),
+    [
+        (_INTACT, _INTACT, 0, "the chain is intact"),
+        (_AGENT_CHANGED, None, 2, "run it again"),
+        (_INTACT, _AGENT_CHANGED, 2, "run it again"),
+        ({"intact": False, "problems": [{"problem": "chain_break"}], "chain_head": None}, None, 2, "the chain is broken"),
+    ],
+    ids=["intact", "changed-full", "changed-anchored", "broken"],
+)
+def test_the_verifier_does_not_call_a_changed_agent_broken_or_verified(monkeypatch, capsys, full, since, code, message):
+    verifier = _verifier()
+    anchors = {"anchoring": "on", "tenant_id": "t", "anchors": [{
+        "anchor_id": "x", "sequence_no": 1, "chain_hash": "stamped", "gen_time": "now", "tsa_url": "tsa",
+        "proof": [], "root": verifier.leaf_hash("t", "bot", 1, "stamped").hex(),
+    }]}
+
+    def get(base, key, path, params):
+        if path.endswith("/token"):
+            return b""
+        if path == "/compliance/anchors":
+            return json.dumps(anchors).encode()
+        return json.dumps(since if "after_seq" in params else full).encode()
+
+    monkeypatch.setattr(verifier, "_get", get)
+    monkeypatch.setattr("sys.argv", ["verify_anchor.py", "--agent", "bot", "--key", "k"])
+    assert verifier.main() == code
+    out = capsys.readouterr().out
+    assert message in out
+    assert ("Not verified." in out) == (code != 0)
 
 
 def test_request_is_well_formed_der():

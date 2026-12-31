@@ -690,6 +690,10 @@ async def verify_event_chain(
     problems and ``chain_head``. Store ``chain_head`` outside ZizkaDB; later pass
     its ``sequence_no`` as ``after_seq`` and its ``chain_hash`` as ``anchor`` to
     check only newer events and prove nothing before the head was rewritten.
+
+    If the agent is deleted during the check, ``summary.agent_changed`` is 1,
+    ``chain_head`` is null and ``intact`` is null (false if a break was found
+    before that). Run the check again.
     """
     await assert_agent_allowed(tenant, agent)
     if (after_seq is None) != (anchor is None):

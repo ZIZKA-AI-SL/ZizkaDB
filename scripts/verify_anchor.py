@@ -108,7 +108,11 @@ def main() -> int:
     # 3. Today's chain runs through the stamped link
     full = json.loads(_get(a.url, a.key, "/events/chain", {"agent": a.agent}))
     head = full.get("chain_head") or {}
-    if not full.get("intact"):
+    changed = "  [FAIL] the agent changed during the check: run it again"
+    if full.get("intact") is None:
+        print(changed)
+        ok = False
+    elif not full["intact"]:
         print(f"  [FAIL] the chain is broken: {full.get('problems', [])[:3]}")
         ok = False
     elif head.get("sequence_no") == seq:
@@ -120,7 +124,10 @@ def main() -> int:
     else:
         since = json.loads(_get(a.url, a.key, "/events/chain",
                                 {"agent": a.agent, "after_seq": seq, "anchor": link}))
-        if since.get("intact"):
+        if since.get("intact") is None:
+            print(changed)
+            ok = False
+        elif since["intact"]:
             print(f"  [ok]   the chain is intact and runs through the stamped link (head #{head.get('sequence_no')})")
         else:
             print("  [FAIL] the events after the stamped link do not follow from it")

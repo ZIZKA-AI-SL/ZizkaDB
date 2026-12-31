@@ -282,6 +282,10 @@ async def verify_chain(agent: str) -> dict:
     deletions show up as tombstones, not breaks). Keep "chain_head" as proof
     of the history at this moment.
 
+    "intact": null means the agent was deleted during the check, so the check
+    did not finish. Run it again. Do not report tampering, and do not report
+    a pass.
+
     Args:
         agent: The agent whose history to check
 

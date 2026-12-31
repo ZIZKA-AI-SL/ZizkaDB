@@ -733,6 +733,9 @@ class ZizkaDB:
         Returns a dict with ``intact``, ``summary``, ``problems`` and
         ``chain_head``. Store ``chain_head`` outside ZizkaDB; later pass its
         ``sequence_no`` as ``after_seq`` and ``chain_hash`` as ``anchor``.
+
+        ``intact`` is ``None`` when the agent was deleted during the check.
+        Run it again: this is not a pass and not proof of tampering.
         """
         params: dict[str, Any] = {"agent": agent}
         if after_seq is not None or anchor is not None:

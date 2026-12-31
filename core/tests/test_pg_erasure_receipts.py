@@ -443,7 +443,7 @@ async def test_an_agent_deleted_between_the_pages_of_an_erasure_is_not_reported(
     pool = _PoolThatActsBefore(pg_db, delete_agent, lambda query, n: n == 2)   # after the first page
     result = await verify_chain(pool, tenant_id, AGENT)
     assert result["summary"]["tombstones"] == 2
-    assert result["intact"] is True, result["problems"]
+    _assert_agent_changed(result)
 
 
 async def test_an_agent_re_created_between_the_pages_of_an_erasure_is_not_reported(pg_db, monkeypatch):
@@ -458,7 +458,93 @@ async def test_an_agent_re_created_between_the_pages_of_an_erasure_is_not_report
 
     pool = _PoolThatActsBefore(pg_db, delete_and_write_again, lambda query, n: n == 2)
     result = await verify_chain(pool, tenant_id, AGENT)
-    assert "receipt_missing" not in _problems(result)
+    _assert_agent_changed(result)
+
+
+def _assert_agent_changed(result: dict) -> None:
+    """Nothing to report, but not intact either: the check did not see one chain."""
+    assert result["problems"] == []
+    assert result["intact"] is None
+    assert result["summary"]["agent_changed"] == 1
+    assert result["chain_head"] is None
+
+
+async def test_a_break_found_before_the_agent_was_re_created_is_still_reported(pg_db, monkeypatch):
+    monkeypatch.setattr(audit_chain, "CHAIN_PAGE_SIZE", 2)
+    tenant_id = await _tenant(pg_db)
+    written = [await _write(tenant_id, "kept") for _ in range(5)]
+    await pg_db.execute("DELETE FROM events WHERE event_id = $1", written[1]["event_id"])
+
+    async def delete_and_write_again():
+        await _delete_agent(pg_db, tenant_id)
+        await _write(tenant_id, "new")
+
+    pool = _PoolThatActsBefore(pg_db, delete_and_write_again, lambda query, n: n == 2)
+    result = await verify_chain(pool, tenant_id, AGENT)
+    assert result["intact"] is False
+    assert [(p["problem"], p["sequence_no"]) for p in result["problems"]] == [
+        ("chain_break", written[2]["sequence_no"])
+    ]
+    assert result["summary"]["agent_changed"] == 1
+    assert result["chain_head"] is None
+
+
+class _PoolThatActsBeforeTheAnchorLookup(_PoolThatActsBefore):
+    async def fetchval(self, query, *args):
+        if not self._done and "sequence_no = $3" in query:
+            self._done = True
+            await self._action()
+        return await self._pool.fetchval(query, *args)
+
+
+@pytest.mark.parametrize("pool_class, when", [
+    (_PoolThatActsBeforeTheAnchorLookup, lambda query, n: False),
+    (_PoolThatActsBefore, lambda query, n: n == 1),   # after the anchor lookup
+])
+async def test_an_agent_re_created_during_a_resumed_check_is_not_reported(pg_db, pool_class, when):
+    tenant_id = await _tenant(pg_db)
+    anchor = await _write(tenant_id, "kept")
+    await _write(tenant_id, "kept")
+
+    async def delete_and_write_again():
+        await _delete_agent(pg_db, tenant_id)
+        await _write(tenant_id, "new")
+
+    pool = pool_class(pg_db, delete_and_write_again, when)
+    result = await verify_chain(pool, tenant_id, AGENT, after_seq=anchor["sequence_no"],
+                                anchor=anchor["chain_hash"])
+    _assert_agent_changed(result)
+
+
+async def test_a_new_agents_first_event_during_the_check_is_not_a_change(pg_db):
+    tenant_id = await _tenant(pg_db)
+
+    async def first_write():
+        await _write(tenant_id, "new")
+
+    pool = _PoolThatActsBefore(pg_db, first_write, lambda query, n: n == 1)
+    result = await verify_chain(pool, tenant_id, AGENT)
+    assert result["intact"] is True, result["problems"]
+    assert result["summary"]["agent_changed"] == 0
+    assert result["chain_head"] is not None
+
+
+async def test_an_agent_created_and_re_created_during_the_check_is_not_reported(pg_db, monkeypatch):
+    """No agent row before the walk: the one seen with the first page counts."""
+    tenant_id = await _tenant(pg_db)
+
+    async def create():
+        await _erasure_split_over_two_pages(tenant_id, monkeypatch)
+
+    async def delete_and_write_again():
+        await _delete_agent(pg_db, tenant_id)
+        await _write(tenant_id, "new")
+
+    pool = _PoolThatActsBefore(pg_db, create, lambda query, n: n == 1)
+    pool = _PoolThatActsBefore(pool, delete_and_write_again, lambda query, n: n == 2)
+    result = await verify_chain(pool, tenant_id, AGENT)
+    assert result["summary"]["tombstones"] == 2
+    _assert_agent_changed(result)
 
 
 async def test_a_receipt_removed_after_a_split_erasure_is_still_caught(pg_db, monkeypatch):

@@ -780,7 +780,7 @@ export class ZizkaDB {
     }
     const res = await this.get('/v1/events/chain', params) as {
       agent: string
-      intact: boolean
+      intact: boolean | null
       summary: Record<string, number>
       problems: Record<string, unknown>[]
       chain_head: { sequence_no: number, chain_hash: string } | null
