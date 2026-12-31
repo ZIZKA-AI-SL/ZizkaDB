@@ -76,8 +76,9 @@ async def main() -> None:
         print(result)
 
         # The payoff — explain WHY the crew produced its output.
-        print("\n=== ZizkaDB — why did this output happen? ===")
-        (await db.why(logger.last_event_id)).print()
+        if logger.last_event_id:
+            print("\n=== ZizkaDB — why did this output happen? ===")
+            (await db.why(logger.last_event_id)).print()
 
 
 if __name__ == "__main__":

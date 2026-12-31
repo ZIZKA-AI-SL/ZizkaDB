@@ -362,3 +362,34 @@ describe('network failures', () => {
     expect(err.message).toContain('timed out')
   })
 })
+
+
+describe('URL path parameters', () => {
+  const raw = 'a/b?c#d 50%off'
+  const encoded = 'a%2Fb%3Fc%23d%2050%25off'
+  const range = { agent: raw, from: '2026-06-01', to: '2026-06-08' }
+  const cases = {
+    why: [(db) => db.why(raw), `/v1/events/${encoded}/why`, { event_id: raw, chain_length: 0, chain: [] }],
+    memoryDiff: [(db) => db.memoryDiff(raw), `/v1/memory/diff/${encoded}`],
+    baseline: [(db) => db.baseline({ agent: raw }), `/v1/agents/${encoded}/baseline`],
+    tokenUsage: [(db) => db.tokenUsage(range), `/v1/agents/${encoded}/token-usage`],
+    tokenOptimization: [(db) => db.tokenOptimization(range), `/v1/agents/${encoded}/token-optimization`],
+    suggestions: [(db) => db.suggestions(range), `/v1/agents/${encoded}/suggestions`],
+    report: [(db) => db.report(range), `/v1/agents/${encoded}/report`],
+    behaviorChange: [(db) => db.behaviorChange({ agent: raw }), `/v1/agents/${encoded}/behavior-change`],
+  }
+
+  it.each(Object.keys(cases))('%s encodes its path parameter once', async (name) => {
+    const [call, path, body = {}] = cases[name]
+    const urls = []
+    globalThis.fetch = async (url) => {
+      urls.push(url)
+      return jsonResponse(body)
+    }
+
+    await call(new ZizkaDB({ apiKey: 'zizkadb_live_test', host: 'https://example.test' }))
+
+    expect(urls).toHaveLength(1)
+    expect(urls[0].split('?')[0]).toBe(`https://example.test${path}`)
+  })
+})
