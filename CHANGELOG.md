@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **TypeScript SDK** — `exportEvents()` now yields zero events instead of throwing on an empty 2xx response ([#384](https://github.com/ZIZKA-AI-SL/ZizkaDB/issues/384)).
 - **Keyword search finds identifiers and stays fast at scale.** Found by the second paper's cost experiment:
   - A hyphenated identifier such as `C-123457` is indexed by Postgres as `c` and `-123457`. The query side dropped the sign, so the id itself never matched: at a million events, searching it took 12 s and returned other claims. Events containing every word of the query, parsed the way the index parsed them, now come first; prefix matches fill up after them.
   - Only the 2,000 newest matching events are ranked. A word found in most events no longer makes a query rank the whole history.
