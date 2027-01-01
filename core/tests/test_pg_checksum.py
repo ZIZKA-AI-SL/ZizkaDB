@@ -307,3 +307,23 @@ async def test_a_later_start_neither_lowers_nor_raises_the_cutoff(pg_db, tenant)
 
     after = await connection.get_pool().fetchval("SELECT legacy_until_seq FROM checksum_v2_cutoff")
     assert after == before
+
+
+async def test_the_diagnostic_lists_only_the_v1_row_above_the_cutoff(pg_db, tenant):
+    """``scripts/check_checksum_cutoff.py``: the upgrade artifact, not a v2 row."""
+    from services.checksum import find_legacy_above_cutoff
+
+    legacy = await write_event(tenant_id=tenant["tenant_id"], agent=AGENT, event="e", data={"x": 1})
+    modern = await write_event(tenant_id=tenant["tenant_id"], agent=AGENT, event="e", data={"y": 2})
+    await pg_db.execute(
+        "UPDATE events SET checksum = $1 WHERE event_id = $2",
+        compute_legacy_checksum("e", {"x": 1}),
+        legacy["event_id"],
+    )
+    # The cutoff was recorded after these rows were written, which is the
+    # upgrade window the diagnostic looks at.
+    await pg_db.execute("UPDATE checksum_v2_cutoff SET recorded_at = NOW() + interval '1 second'")
+
+    statuses = {row["event_id"]: row["status"] for row in await find_legacy_above_cutoff(pg_db)}
+    assert statuses[str(legacy["event_id"])] == "legacy_above_cutoff"
+    assert statuses[str(modern["event_id"])] == "valid"
