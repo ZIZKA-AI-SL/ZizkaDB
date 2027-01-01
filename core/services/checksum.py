@@ -137,6 +137,61 @@ async def fetch_legacy_cutoff(conn) -> int | None:
     return await conn.fetchval("SELECT legacy_until_seq FROM checksum_v2_cutoff")
 
 
+async def find_legacy_above_cutoff(conn) -> list[dict[str, Any]]:
+    """Rows written before the cutoff was recorded but numbered above it (#307).
+
+    One read-only query. Rows above the cutoff are normally written by v2 code;
+    the exception is a write from the previous image that had taken its
+    sequence number before ``init_db()`` recorded the cutoff and committed
+    after it. Such a row's timestamp is at or before ``recorded_at``, which is
+    what the query selects, so it only looks at the rows the previous image
+    could have written rather than at everything written since the upgrade.
+
+    Each result carries ``status``: ``valid`` (v2 checksum, nothing to do),
+    ``legacy_above_cutoff`` (the upgrade artifact: v1 accepted nowhere else) or
+    ``mismatch`` (neither checksum matches, which this does not explain).
+
+    The timestamp is client-supplied, so a v2 row backdated across the upgrade
+    is listed as ``valid`` rather than missed, and a v1 row whose clock ran
+    ahead of the server is missed. This is a diagnostic for an operator, not a
+    check the verifier relies on.
+    """
+    rows = await conn.fetch(
+        """
+        SELECT e.event_id, e.tenant_id, e.agent_id, e.event_type, e.data,
+               e.parent_event_id, e.session_id, e.timestamp, e.sequence_no,
+               e.metadata, e.checksum
+        FROM events e
+        JOIN checksum_v2_cutoff c ON e.sequence_no > c.legacy_until_seq
+        WHERE e.timestamp <= c.recorded_at
+        ORDER BY e.sequence_no
+        """
+    )
+
+    found: list[dict[str, Any]] = []
+    for raw in rows:
+        row = dict(raw)
+        stored = row["checksum"]
+        if stored and stored == compute_row_checksum_v2(row):
+            status = "valid"
+        elif stored and stored == compute_legacy_checksum(
+            row["event_type"], _json_value(row["data"])
+        ):
+            status = "legacy_above_cutoff"
+        else:
+            status = "mismatch"
+        found.append(
+            {
+                "event_id": str(row["event_id"]),
+                "agent_id": row["agent_id"],
+                "sequence_no": row["sequence_no"],
+                "timestamp": row["timestamp"],
+                "status": status,
+            }
+        )
+    return found
+
+
 def verify_stored_checksum(row: Mapping[str, Any], legacy_until_seq: int | None) -> dict:
     """Recompute a row's checksum and compare against the stored value.
 
