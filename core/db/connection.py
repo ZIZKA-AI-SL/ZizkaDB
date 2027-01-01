@@ -495,6 +495,14 @@ async def _run_migrations():
     # records the newest event that may still carry a v1 checksum; v1 is never
     # accepted above it, so a v2 row cannot be downgraded. Later starts keep
     # the original value (ON CONFLICT DO NOTHING).
+    #
+    # The cutoff is the sequence's high-water mark, not MAX(sequence_no): a
+    # previous-image write that took its number before this statement ran and
+    # committed after it is absent from the rows, so a cutoff derived from them
+    # would sit below a real v1 row and the verifier would report it as
+    # tampered for good (#307). last_value covers every number handed out,
+    # including that one, and every number after it is written by v2 code.
+    # NULL until the sequence is first used, so a fresh install still records 0.
     await _pg_pool.execute("""
         CREATE TABLE IF NOT EXISTS checksum_v2_cutoff (
             singleton        BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
@@ -502,7 +510,9 @@ async def _run_migrations():
             recorded_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         INSERT INTO checksum_v2_cutoff (legacy_until_seq)
-        SELECT COALESCE(MAX(sequence_no), 0) FROM events
+        SELECT COALESCE(
+            pg_sequence_last_value(pg_get_serial_sequence('events', 'sequence_no')), 0
+        )
         ON CONFLICT (singleton) DO NOTHING;
         CREATE INDEX IF NOT EXISTS idx_events_agent_seq
         ON events (tenant_id, agent_id, sequence_no DESC);

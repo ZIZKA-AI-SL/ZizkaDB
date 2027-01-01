@@ -2,6 +2,9 @@
 verify as ``valid`` after the JSONB / UUID / TIMESTAMPTZ round trip, and any
 rewrite of an audit field must verify as ``mismatch``."""
 
+import json
+import os
+
 import pytest
 
 from api.events import verify_event, verify_events
@@ -138,3 +141,169 @@ async def test_verify_pages_cover_rows_sharing_a_timestamp(pg_db, tenant):
         if before_seq is None:
             break
     assert seen == 5
+
+
+# ── checksum_v2_cutoff (#307) ──────────────────────────────────────────────
+#
+# The cutoff says which rows may still carry the payload-only v1 checksum.
+# ``pg_db`` has already run init_db() by the time a test sees it, so the
+# upgrade itself needs its own throwaway database: schema applied, no
+# init_db() yet.
+
+
+@pytest.fixture
+async def pg_before_init_db(monkeypatch):
+    """A throwaway database as the previous image left it.
+
+    ``db/schema.sql`` is applied (what Docker runs on first boot), then
+    ``checksum_v2_cutoff`` is dropped: a database created before v2 has events
+    and no cutoff yet, so the first v2 start is what records it.
+    """
+    import uuid
+    from pathlib import Path
+    from urllib.parse import urlsplit, urlunsplit
+
+    import asyncpg
+    import db.connection as connection
+
+    root = Path(__file__).resolve().parents[1]
+    admin_dsn = os.environ["ZIZKADB_TEST_DATABASE_URL"]
+    database = f"zizkadb_test_{uuid.uuid4().hex[:12]}"
+    parts = urlsplit(admin_dsn)
+    dsn = urlunsplit(parts._replace(path=f"/{database}"))
+
+    admin = await asyncpg.connect(admin_dsn)
+    try:
+        await admin.execute(f'CREATE DATABASE "{database}"')
+        conn = await asyncpg.connect(dsn)
+        try:
+            await conn.execute((root / "db" / "schema.sql").read_text())
+            await conn.execute("DROP TABLE checksum_v2_cutoff")
+        finally:
+            await conn.close()
+
+        monkeypatch.setenv("DATABASE_URL", dsn)
+        monkeypatch.setenv("DEPLOYMENT_MODE", "self_hosted")
+        monkeypatch.setenv("EMBEDDINGS_ENABLED", "false")
+        monkeypatch.setattr(connection, "_pg_pool", None)
+        monkeypatch.setattr(connection, "_redis", None)
+        yield dsn, connection
+    finally:
+        await connection.close_db()
+        await admin.execute(f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)')
+        await admin.close()
+
+
+async def _seed_v1_rows(dsn, count):
+    """Committed rows as the previous (v1) image wrote them: payload-only checksum."""
+    import asyncpg
+
+    conn = await asyncpg.connect(dsn)
+    try:
+        tenant_id = await conn.fetchval(
+            "INSERT INTO tenants (name) VALUES ('acme') RETURNING tenant_id"
+        )
+        await conn.execute(
+            "INSERT INTO agents (agent_id, tenant_id) VALUES ($1, $2)", AGENT, tenant_id
+        )
+        for n in range(count):
+            await conn.execute(
+                "INSERT INTO events (tenant_id, agent_id, event_type, data, checksum) "
+                "VALUES ($1, $2, 'e', $3::jsonb, $4)",
+                tenant_id,
+                AGENT,
+                json.dumps({"n": n}),
+                compute_legacy_checksum("e", {"n": n}),
+            )
+        return tenant_id
+    finally:
+        await conn.close()
+
+
+async def test_a_sequence_number_taken_before_init_db_verifies_as_legacy(pg_before_init_db):
+    """#307: the cutoff must cover a write that had taken its sequence_no.
+
+    The upgrade records the cutoff while an old-image write is between
+    ``nextval`` and its commit. That row is invisible to the rows already in
+    the table, so a cutoff derived from them lands below it and the verifier
+    calls the row tampered for the life of the database.
+
+    The row itself cannot be held open across ``init_db()`` here: its index
+    build waits for any open transaction, so the test would deadlock rather
+    than observe the upgrade. ``nextval`` is not transactional, so taking the
+    number and committing the row after ``init_db()`` is the same state the
+    sequence is in during a real in-flight write.
+    """
+    import asyncpg
+    from services.checksum import verify_stored_checksum
+
+    dsn, connection = pg_before_init_db
+    tenant_id = await _seed_v1_rows(dsn, 3)
+
+    allocator = await asyncpg.connect(dsn)
+    try:
+        sequence_no = await allocator.fetchval(
+            "SELECT nextval(pg_get_serial_sequence('events', 'sequence_no'))"
+        )
+    finally:
+        await allocator.close()
+
+    await connection.init_db()
+
+    writer = await asyncpg.connect(dsn)
+    try:
+        await writer.execute(
+            "INSERT INTO events (tenant_id, agent_id, event_type, data, checksum, sequence_no) "
+            "VALUES ($1, $2, 'e', $3::jsonb, $4, $5)",
+            tenant_id,
+            AGENT,
+            json.dumps({"late": True}),
+            compute_legacy_checksum("e", {"late": True}),
+            sequence_no,
+        )
+    finally:
+        await writer.close()
+
+    pool = connection.get_pool()
+    cutoff = await pool.fetchval("SELECT legacy_until_seq FROM checksum_v2_cutoff")
+    row = await pool.fetchrow("SELECT * FROM events WHERE sequence_no = $1", sequence_no)
+
+    assert cutoff >= sequence_no
+    assert verify_stored_checksum(row, cutoff)["status"] == "valid_legacy"
+
+
+async def test_the_cutoff_predicate_accepts_v1_at_the_cutoff_and_not_above(pg_db, tenant):
+    """Pin both sides of ``sequence_no <= legacy_until_seq``."""
+    from services.checksum import verify_stored_checksum
+
+    rows = []
+    for n in range(2):
+        written = await write_event(
+            tenant_id=tenant["tenant_id"], agent=AGENT, event="e", data={"n": n}
+        )
+        await pg_db.execute(
+            "UPDATE events SET checksum = $1 WHERE event_id = $2",
+            compute_legacy_checksum("e", {"n": n}),
+            written["event_id"],
+        )
+        rows.append(
+            await pg_db.fetchrow("SELECT * FROM events WHERE event_id = $1", written["event_id"])
+        )
+
+    at_cutoff, above = sorted(rows, key=lambda r: r["sequence_no"])
+    assert verify_stored_checksum(at_cutoff, at_cutoff["sequence_no"])["status"] == "valid_legacy"
+    assert verify_stored_checksum(above, at_cutoff["sequence_no"])["status"] == "mismatch"
+
+
+async def test_a_later_start_neither_lowers_nor_raises_the_cutoff(pg_db, tenant):
+    """The cutoff is recorded once: a restart must not move it either way."""
+    import db.connection as connection
+
+    before = await pg_db.fetchval("SELECT legacy_until_seq FROM checksum_v2_cutoff")
+    for n in range(3):
+        await write_event(tenant_id=tenant["tenant_id"], agent=AGENT, event="e", data={"n": n})
+
+    await connection.init_db()
+
+    after = await connection.get_pool().fetchval("SELECT legacy_until_seq FROM checksum_v2_cutoff")
+    assert after == before
