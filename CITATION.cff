@@ -40,3 +40,20 @@ preferred-citation:
     name: "Zenodo"
   doi: "10.5281/zenodo.25532384"
   url: "https://doi.org/10.5281/zenodo.25532384"
+references:
+  - type: article
+    title: "An Agent-Native Compliance Database: Verifiable Records, Erasure and Oversight for AI Agents under the EU AI Act, DORA and GDPR"
+    authors:
+      - family-names: "Talpur"
+        given-names: "Mir Arshad Ali"
+        affiliation: "ZIZKA AI S.L."
+    year: 2026
+    month: 12
+    publisher:
+      name: "Zenodo"
+    doi: "10.5281/zenodo.25772018"
+    url: "https://doi.org/10.5281/zenodo.25772018"
+    identifiers:
+      - type: other
+        value: "arXiv:2612.49247"
+        description: "arXiv preprint"
