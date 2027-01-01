@@ -308,6 +308,49 @@ class TestWhy:
         assert "evt+with+spaces" in captured["path"] or "evt%20with%20spaces" in captured["path"]
 
 
+# ── impact ─────────────────────────────────────────────────────────────────
+
+class TestImpact:
+    @pytest.mark.asyncio
+    async def test_returns_impact_tree(self):
+        expected = {
+            "event_id": "evt-5",
+            "node_count": 2,
+            "truncated": False,
+            "depth_truncated": False,
+            "nodes": [],
+        }
+        with _patch_api(expected) as api:
+            from zizkadb_mcp.server import impact
+            result = await impact(event_id="evt-5")
+        assert result["node_count"] == 2
+        assert api.await_args.args == ("GET", "/events/evt-5/impact?depth=10")
+
+    @pytest.mark.asyncio
+    async def test_custom_depth_and_url_encodes_event_id(self):
+        captured = {}
+
+        async def capture(method, path, body=None):
+            captured["method"] = method
+            captured["path"] = path
+            return {}
+
+        with patch("zizkadb_mcp.server._api", new=capture):
+            from zizkadb_mcp.server import impact
+            await impact(event_id="a/b?c#d%e f", depth=25)
+
+        assert captured["method"] == "GET"
+        assert captured["path"] == "/events/a%2Fb%3Fc%23d%25e%20f/impact?depth=25"
+
+    @pytest.mark.asyncio
+    async def test_propagates_error_dict(self):
+        with _patch_api("Event not found", status=404):
+            from zizkadb_mcp.server import impact
+            result = await impact(event_id="missing")
+        assert result["status"] == 404
+        assert "error" in result
+
+
 # ── forget ─────────────────────────────────────────────────────────────────
 
 class TestForget:

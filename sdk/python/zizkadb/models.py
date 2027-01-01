@@ -131,6 +131,94 @@ class CausalChain:
 
 
 @dataclass
+class ImpactNode(Event):
+    """Represents an event in a downstream impact tree with its distance from the anchor."""
+
+    depth: int = 0
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "ImpactNode":
+        """Create an ImpactNode instance from a dictionary payload."""
+        return cls(
+            event_id=d["event_id"],
+            agent=d["agent"],
+            timestamp=datetime.fromisoformat(d["timestamp"]),
+            event=d["event"],
+            data=d["data"],
+            parent_id=d.get("parent_id"),
+            session_id=d.get("session_id"),
+            sequence_no=d.get("sequence_no", 0),
+            score=d.get("score"),
+            depth=d.get("depth", 0),
+        )
+
+
+@dataclass
+class ImpactTree:
+    """Represents the downstream events caused by an anchor event."""
+
+    event_id: str
+    node_count: int
+    nodes: list[ImpactNode]
+    truncated: bool = False
+    depth_truncated: bool = False
+
+    def print(self) -> None:
+        """Pretty-print the downstream impact tree using parent_id links."""
+        if not self.nodes:
+            _safe_print("(empty impact tree)")
+            return
+
+        if self.truncated or self.depth_truncated:
+            warnings = []
+            if self.truncated:
+                warnings.append("node limit reached — some downstream events omitted")
+            if self.depth_truncated:
+                warnings.append("depth limit reached — downstream events continue beyond max depth")
+            _safe_print("⚠ Incomplete impact tree: " + "; ".join(warnings))
+
+        by_id = {n.event_id: n for n in self.nodes}
+        children: dict[str, list[ImpactNode]] = {}
+        roots: list[ImpactNode] = []
+        for node in self.nodes:
+            if node.depth == 0 or not node.parent_id or node.parent_id not in by_id:
+                roots.append(node)
+            else:
+                children.setdefault(node.parent_id, []).append(node)
+
+        visited: set[str] = set()
+
+        def format_node(node: ImpactNode) -> str:
+            return (
+                f"{node.event}: {_truncate(str(node.data), 60)}"
+                f"  [{node.timestamp.strftime('%H:%M:%S')}]"
+            )
+
+        def render_children(parent_id: str, prefix: str) -> None:
+            kids = children.get(parent_id, [])
+            for idx, child in enumerate(kids):
+                if child.event_id in visited:
+                    continue
+                visited.add(child.event_id)
+                is_last = idx == len(kids) - 1
+                connector = "└── " if is_last else "├── "
+                _safe_print(f"{prefix}{connector}{format_node(child)}")
+                next_prefix = prefix + ("    " if is_last else "│   ")
+                render_children(child.event_id, next_prefix)
+
+        for root in roots:
+            if root.event_id in visited:
+                continue
+            visited.add(root.event_id)
+            _safe_print(format_node(root))
+            render_children(root.event_id, "")
+
+    def __repr__(self) -> str:
+        """Return a string representation of the ImpactTree."""
+        return f"ImpactTree(nodes={self.node_count})"
+
+
+@dataclass
 class AgentState:
     """Represents the reconstructed state of an agent at a specific timestamp."""
 

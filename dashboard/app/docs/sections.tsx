@@ -1366,6 +1366,7 @@ export function McpSection() {
             desc: "Formatted memory block for system prompts",
           },
           { tool: "why", desc: "Causal chain for an event_id" },
+          { tool: "impact", desc: "Downstream impact tree for an event_id" },
           { tool: "query_events", desc: "List/filter recent events" },
           { tool: "time_travel", desc: "Logged state at a past timestamp" },
           { tool: "get_report", desc: "Health, checks, reviews, suspension and thresholds for a period" },

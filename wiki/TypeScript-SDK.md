@@ -21,6 +21,9 @@ const result = await db.log({
 
 const chain = await db.why(result.eventId)
 chain.print()
+
+const tree = await db.impact(result.eventId)
+tree.print()
 ```
 
 ## Auto-capture LLM calls

@@ -356,6 +356,27 @@ async def why(event_id: str, depth: int = 10) -> dict:
 
 
 @mcp.tool()
+async def impact(event_id: str, depth: int = 10) -> dict:
+    """
+    Trace downstream events caused by an event.
+
+    Walks forward through parent_id links from the given event and returns the
+    anchor and its descendants, each with its depth, plus truncation flags.
+
+    Args:
+        event_id: The anchor event ID
+        depth:    Maximum number of levels to walk forward (0-50, default 10)
+
+    Returns:
+        event_id, node_count, truncated, depth_truncated, and nodes
+    """
+    return await _api(
+        "GET",
+        f"/events/{quote(event_id, safe='')}/impact?{urlencode({'depth': depth})}",
+    )
+
+
+@mcp.tool()
 async def query_events(
     agent: str,
     limit: int = 20,

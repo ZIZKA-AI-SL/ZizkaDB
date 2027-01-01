@@ -126,6 +126,7 @@ If your app logs to **different agent ids** per user (e.g. `conv-alice`, `conv-b
 |---|---|
 | `log({ ..., idempotencyKey, supersedes, importance })` | Safe retries; replace an outdated fact; weight it in memory |
 | `logBatch(events)` | Up to 500 events in one request |
+| `impact(eventId, depth?)` | Downstream causal tree — what an event caused |
 | `search({ query, mode })` | Keyword out of the box, hybrid with embeddings |
 | `verifyChain(agent, after?)` | Prove no event was edited, removed or reordered |
 | `iterEvents(agent)` | Every event, cursor-paged (`for await`) |

@@ -155,6 +155,19 @@ export interface CausalChain {
   print(): void
 }
 
+export interface ImpactNode extends AgentEvent {
+  depth: number
+}
+
+export interface ImpactTree {
+  eventId: string
+  nodeCount: number
+  truncated: boolean
+  depthTruncated: boolean
+  nodes: ImpactNode[]
+  print(): void
+}
+
 export interface AgentState {
   agent: string
   at: Date

@@ -33,6 +33,8 @@ import type {
   CausalChain,
   ChainHead,
   ChainVerification,
+  ImpactNode,
+  ImpactTree,
   LogForkOptions,
   LogOptions,
   LogToolOptions,
@@ -744,6 +746,86 @@ export class ZizkaDB {
           const time = event.timestamp.toTimeString().slice(0, 8)
           console.log(`${indent}${connector}${event.event}: ${data}  [${time}]`)
         })
+      },
+    }
+  }
+
+  // ─────────────────────────────────────────
+  // IMPACT
+  // ─────────────────────────────────────────
+
+  async impact(eventId: string, depth = 10): Promise<ImpactTree> {
+    if (typeof eventId !== 'string' || !eventId.trim()) {
+      throw new ZizkaDBError('eventId must be a non-empty string')
+    }
+    const res = await this.get(`/v1/events/${encodeURIComponent(eventId)}/impact`, {
+      depth: String(depth),
+    }) as {
+      event_id: string
+      node_count: number
+      truncated?: boolean
+      depth_truncated?: boolean
+      nodes: Record<string, unknown>[]
+    }
+    const nodes: ImpactNode[] = res.nodes.map((n) => ({
+      ...parseEvent(n),
+      depth: Number(n.depth ?? 0),
+    }))
+    const truncated = res.truncated ?? false
+    const depthTruncated = res.depth_truncated ?? false
+
+    return {
+      eventId: res.event_id,
+      nodeCount: res.node_count,
+      truncated,
+      depthTruncated,
+      nodes,
+      print() {
+        if (nodes.length === 0) {
+          console.log('(empty impact tree)')
+          return
+        }
+        if (truncated || depthTruncated) {
+          const parts: string[] = []
+          if (truncated) parts.push('node limit reached — some downstream events omitted')
+          if (depthTruncated) parts.push('depth limit reached — downstream events continue beyond max depth')
+          console.warn(`⚠ Incomplete impact tree: ${parts.join('; ')}`)
+        }
+        const byId = new Set(nodes.map((n) => n.eventId))
+        const children = new Map<string, ImpactNode[]>()
+        const roots: ImpactNode[] = []
+        for (const node of nodes) {
+          if (node.depth === 0 || !node.parentId || !byId.has(node.parentId)) {
+            roots.push(node)
+          } else {
+            const list = children.get(node.parentId) ?? []
+            list.push(node)
+            children.set(node.parentId, list)
+          }
+        }
+        const visited = new Set<string>()
+        const formatNode = (node: ImpactNode): string => {
+          const data = JSON.stringify(node.data).slice(0, 60)
+          const time = node.timestamp.toTimeString().slice(0, 8)
+          return `${node.event}: ${data}  [${time}]`
+        }
+        const renderChildren = (parentId: string, prefix: string): void => {
+          const kids = children.get(parentId) ?? []
+          kids.forEach((child, idx) => {
+            if (visited.has(child.eventId)) return
+            visited.add(child.eventId)
+            const isLast = idx === kids.length - 1
+            const connector = isLast ? '└── ' : '├── '
+            console.log(`${prefix}${connector}${formatNode(child)}`)
+            renderChildren(child.eventId, prefix + (isLast ? '    ' : '│   '))
+          })
+        }
+        for (const root of roots) {
+          if (visited.has(root.eventId)) continue
+          visited.add(root.eventId)
+          console.log(formatNode(root))
+          renderChildren(root.eventId, '')
+        }
       },
     }
   }

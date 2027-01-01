@@ -45,6 +45,7 @@ The server exposes 11 tools over stdio transport:
 | `search_memory` | `db.search()` |
 | `get_context` | `db.context_for()` |
 | `why` | `db.why()` |
+| `impact` | `db.impact()` |
 | `query_events` | `db.query()` |
 | `time_travel` | `db.at()` |
 | `get_baseline` | `db.baseline()` |

@@ -88,6 +88,14 @@ def cmd_why(args: argparse.Namespace) -> None:
     asyncio.run(run())
 
 
+def cmd_impact(args: argparse.Namespace) -> None:
+    async def run() -> None:
+        async with _client_from_env() as db:
+            (await db.impact(args.event_id, depth=args.depth)).print()
+
+    asyncio.run(run())
+
+
 def cmd_test_from_session(args: argparse.Namespace) -> None:
     """Turn a recorded session into a pytest regression test."""
     from zizkadb.session_tests import build_snapshot, write_files
@@ -276,6 +284,11 @@ def main(argv: list[str] | None = None) -> None:
     why_p.add_argument("event_id", help="Event UUID")
     why_p.add_argument("--depth", type=int, default=10, help="Max chain depth")
     why_p.set_defaults(func=cmd_why)
+
+    impact_p = sub.add_parser("impact", help="Print downstream impact tree for an event")
+    impact_p.add_argument("event_id", help="Event UUID")
+    impact_p.add_argument("--depth", type=int, default=10, help="Max tree depth")
+    impact_p.set_defaults(func=cmd_impact)
 
     baseline_p = sub.add_parser("baseline", help="Behavioral baseline for an agent")
     baseline_p.add_argument("agent", help="Agent id")

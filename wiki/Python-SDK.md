@@ -51,6 +51,7 @@ zizkadb init my-agent --template mcp-cursor
 | `log(agent, event, data, ...)` | Append event (embeds when tenant embeddings are configured) |
 | `query(agent, ...)` | List events |
 | `why(event_id)` | Causal chain via `parent_id` |
+| `impact(event_id, depth=10)` | Downstream impact tree — events caused via `parent_id` (CLI: `zizkadb impact <event_id>`) |
 | `search(query, agent?)` | Semantic search |
 | `at(agent, timestamp)` | Time-travel state |
 | `context_for(agent, task)` | Prompt-ready memory block |
