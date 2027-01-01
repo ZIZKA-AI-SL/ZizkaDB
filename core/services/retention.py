@@ -70,17 +70,11 @@ async def purge_expired(pool, *, batch: int = PURGE_BATCH) -> int:
                     # any row lock, in forget()'s order, so a forget or the
                     # embed worker makes this pass wait instead of deadlocking.
                     # A row a concurrent forget deleted meanwhile is simply not
-                    # counted by delete_and_tombstone().
+                    # counted by delete_and_tombstone(), which also lowers the
+                    # agent's event_count by what it deleted.
                     await lock_events(conn, ids)
                     deleted = await delete_and_tombstone(
                         conn, str(agent["tenant_id"]), ids, "retention"
-                    )
-                    await conn.execute(
-                        """
-                        UPDATE agents SET event_count = GREATEST(event_count - $3, 0)
-                        WHERE tenant_id = $1 AND agent_id = $2
-                        """,
-                        agent["tenant_id"], agent["agent_id"], deleted,
                     )
             total += deleted
             if len(ids) < batch:

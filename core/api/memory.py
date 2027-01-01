@@ -28,6 +28,11 @@ from services.entitlements import embeddings_enabled, is_self_hosted_deployment
 router = APIRouter()
 log = logging.getLogger(__name__)
 
+# Events a forget erases per transaction (#324): each takes one advisory lock, and
+# the shared lock table holds about max_locks_per_transaction * max_connections
+# (6,400 on defaults) for every session. Retention uses the same size (PURGE_BATCH).
+FORGET_BATCH = 1000
+
 
 # ─────────────────────────────────────────
 # MODELS
@@ -366,48 +371,65 @@ async def forget(
     scoped_agent = tenant.get("agent_id")
 
     async with pool.acquire() as conn:
-        async with conn.transaction():
-            # Find matching event IDs
-            # Whitelisted by the request model (data | metadata), safe to interpolate.
-            column = "metadata" if body.field == "metadata" else "data"
-            rows = await conn.fetch(
-                f"""
-                SELECT event_id
-                FROM events
-                WHERE tenant_id = $1
-                  AND {column}->$2 = to_jsonb($3::text)
-                  AND ($4::text IS NULL OR agent_id = $4)
-                """,
-                tenant_id,
-                body.filter_key,
-                body.filter_value,
-                scoped_agent,
-            )
+        # Find matching event IDs
+        # Whitelisted by the request model (data | metadata), safe to interpolate.
+        column = "metadata" if body.field == "metadata" else "data"
+        rows = await conn.fetch(
+            f"""
+            SELECT event_id
+            FROM events
+            WHERE tenant_id = $1
+              AND {column}->$2 = to_jsonb($3::text)
+              AND ($4::text IS NULL OR agent_id = $4)
+            """,
+            tenant_id,
+            body.filter_key,
+            body.filter_value,
+            scoped_agent,
+        )
 
-            if not rows:
-                return {
-                    "deleted_events": 0,
-                    "filter": {
-                        "key": body.filter_key,
-                        "value": body.filter_value,
-                    },
-                    "message": "No matching events found",
-                }
+        if not rows:
+            return {
+                "deleted_events": 0,
+                "filter": {
+                    "key": body.filter_key,
+                    "value": body.filter_value,
+                },
+                "message": "No matching events found",
+            }
 
-            event_ids = [r["event_id"] for r in rows]
+        # In the order lock_events() takes them (byte-wise), so batches split the
+        # same way across concurrent forgets.
+        event_ids = sorted((r["event_id"] for r in rows), key=str)
 
-            # Serialize against the embedding worker (#234): take the
-            # per-event advisory lock (the codebase's pattern, cf.
-            # services/api_keys) before deleting rows, so a worker that
-            # already selected one of these events waits, then finds the
-            # row gone. Locks are taken in sorted order so concurrent
-            # forgets cannot deadlock, and released when the transaction ends.
-            await lock_events(conn, event_ids)
+        # Erase in batches of FORGET_BATCH, one transaction each (#324), as
+        # retention does: one transaction for every match takes one advisory lock
+        # per event and runs out of shared memory past a few thousand, on every
+        # retry. Each batch is a complete erasure: its locks, deletes, tombstones,
+        # receipt and event_count changes commit together. If a batch fails, the
+        # ones before it stay erased and a retry selects only what is left.
+        deleted = 0
+        try:
+            for start in range(0, len(event_ids), FORGET_BATCH):
+                batch = event_ids[start:start + FORGET_BATCH]
+                async with conn.transaction():
+                    # Serialize against the embedding worker (#234): take the
+                    # per-event advisory lock (the codebase's pattern, cf.
+                    # services/api_keys) before deleting rows, so a worker that
+                    # already selected one of these events waits, then finds the
+                    # row gone. Locks are taken in sorted order so concurrent
+                    # forgets cannot deadlock, and released when the batch commits.
+                    await lock_events(conn, batch)
 
-            # Delete and keep tombstones in one statement, so the chain still
-            # verifies and the count is what this call deleted: an overlapping
-            # forget may already have removed some of the selected rows.
-            deleted = await delete_and_tombstone(conn, tenant_id, event_ids, "forget")
+                    # Delete and keep tombstones in one statement, so the chain still
+                    # verifies and the count is what this call deleted: an overlapping
+                    # forget may already have removed some of the selected rows.
+                    deleted += await delete_and_tombstone(conn, tenant_id, batch, "forget")
+        except BaseException:
+            # Batches already committed erased their rows: their cached vectors go too.
+            if deleted:
+                await forget_embedding_cache(tenant_id)
+            raise
 
     # Cached vectors of the erased text (and of searches) go too: see
     # forget_embedding_cache. After the commit, so a failure cannot undo it.

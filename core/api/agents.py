@@ -315,7 +315,7 @@ async def delete_agent(
             )
             if not exists:
                 raise not_found("Agent not found")
-            # The rows actually deleted: event_count is not lowered by forget.
+            # The rows actually deleted, which is exact even if event_count drifted.
             status = await conn.execute(
                 "DELETE FROM events WHERE tenant_id = $1 AND agent_id = $2",
                 tenant_id, agent_id,
