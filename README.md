@@ -375,7 +375,7 @@ ZizkaDB produces the records these regulations ask for. It **supports** your obl
 
 Step-by-step compliance guides for legal and compliance teams: [db.zizka.ai/compliance-guide](https://db.zizka.ai/compliance-guide). How ZizkaDB maps to each article: [db.zizka.ai/compliance-mapping](https://db.zizka.ai/compliance-mapping).
 
-How erasure and tamper evidence fit together, with a provision-by-provision mapping and 2,400 attack trials: the paper [Tamper-Evident Causal Records for LLM Agents: Reconciling Audit Logging with the Right to Erasure](https://doi.org/10.5281/zenodo.25532384) (Zenodo, 2026). Eleven experiments on every core feature, from 17 classes of tampering and erasure in every storage layer to a record of ten million events verified offline: the paper [An Agent-Native Compliance Database: Verifiable Records, Erasure and Oversight for AI Agents under the EU AI Act, DORA and GDPR](https://doi.org/10.5281/zenodo.25772018) (Zenodo, 2026). See [Cite](#cite).
+How erasure and tamper evidence fit together, with a provision-by-provision mapping and 2,400 attack trials: the paper [Tamper-Evident Causal Records for LLM Agents: Reconciling Audit Logging with the Right to Erasure](https://doi.org/10.5281/zenodo.25532384) (Zenodo, 2026). Eleven experiments on every core feature, from 17 classes of tampering and erasure in every storage layer to a record of ten million events verified offline: the paper [An Agent-Native Compliance Database: Verifiable Records, Erasure and Oversight for AI Agents under the EU AI Act, DORA and GDPR](https://arxiv.org/abs/2612.49247) (arXiv:2612.49247, also Zenodo [doi:10.5281/zenodo.25772018](https://doi.org/10.5281/zenodo.25772018), 2026). See [Cite](#cite).
 
 ---
 
@@ -552,7 +552,7 @@ If you use ZizkaDB or its record model in research, please cite the paper:
 
 For the evaluation of its compliance features, cite the second paper:
 
-> Talpur, M. A. A. (2026). *An Agent-Native Compliance Database: Verifiable Records, Erasure and Oversight for AI Agents under the EU AI Act, DORA and GDPR* (Version 1.0). Zenodo. [https://doi.org/10.5281/zenodo.25772018](https://doi.org/10.5281/zenodo.25772018)
+> Talpur, M. A. A. (2026). *An Agent-Native Compliance Database: Verifiable Records, Erasure and Oversight for AI Agents under the EU AI Act, DORA and GDPR* (Version 1.0). Zenodo. [https://doi.org/10.5281/zenodo.25772018](https://doi.org/10.5281/zenodo.25772018). arXiv: [2612.49247](https://arxiv.org/abs/2612.49247)
 
 ```bibtex
 @misc{talpur2026agentnative,
@@ -562,7 +562,10 @@ For the evaluation of its compliance features, cite the second paper:
   publisher = {Zenodo},
   version   = {1.0},
   doi       = {10.5281/zenodo.25772018},
-  url       = {https://doi.org/10.5281/zenodo.25772018}
+  url       = {https://doi.org/10.5281/zenodo.25772018},
+  eprint    = {2612.49247},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI}
 }
 ```
 

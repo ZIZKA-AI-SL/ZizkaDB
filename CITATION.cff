@@ -53,3 +53,7 @@ references:
       name: "Zenodo"
     doi: "10.5281/zenodo.25772018"
     url: "https://doi.org/10.5281/zenodo.25772018"
+    identifiers:
+      - type: other
+        value: "arXiv:2612.49247"
+        description: "arXiv preprint"
