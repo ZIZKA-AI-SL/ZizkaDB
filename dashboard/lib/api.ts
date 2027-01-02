@@ -59,7 +59,7 @@ async function apiFetch<T = any>(path: string, token: string, options: RequestIn
       clearToken()
       window.location.href = '/login'
     }
-    throw new Error('Session expired. Please sign in again.')
+    throw new AuthRequestError('Session expired. Please sign in again.', 401)
   }
 
   if (!res.ok) {
