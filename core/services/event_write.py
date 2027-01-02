@@ -310,21 +310,21 @@ async def _insert_event(
                         f"parent_id '{parent_id}' does not exist or belongs to a different tenant"
                     )
 
-            # Both statements return the head this agent recorded so far
-            # (neither changes it), checked against the chain below.
-            # An existing agent: a plain UPDATE, not an upsert. If an agent
-            # delete holds the row, this waits for it, then matches nothing,
-            # and the agent is created below like any new one.
-            stored_head = await conn.fetchrow(
-                """
-                UPDATE agents SET last_seen = NOW(), event_count = event_count + 1
-                WHERE tenant_id = $1 AND agent_id = $2
-                RETURNING chain_head_seq, chain_head_hash
-                """,
-                tenant_id,
-                agent,
-            )
-            if stored_head is None:
+            # Lock before allocating a sequence number. Use the same lock mode
+            # as the counter update, without writing an intermediate row version.
+            while True:
+                stored_head = await conn.fetchrow(
+                    """
+                    SELECT chain_head_seq, chain_head_hash FROM agents
+                    WHERE tenant_id = $1 AND agent_id = $2
+                    FOR NO KEY UPDATE
+                    """,
+                    tenant_id,
+                    agent,
+                )
+                if stored_head is not None:
+                    break
+
                 # A new agent name creates an agent: check the plan has room for
                 # it. Inside the transaction so a failed event insert leaves no
                 # agent row. A new agent must be reachable through
@@ -336,10 +336,9 @@ async def _insert_event(
                 try:
                     stored_head = await conn.fetchrow(
                         """
-                        INSERT INTO agents (agent_id, tenant_id, event_count)
-                        VALUES ($1, $2, 1)
-                        ON CONFLICT (agent_id, tenant_id)
-                        DO UPDATE SET last_seen = NOW(), event_count = agents.event_count + 1
+                        INSERT INTO agents (agent_id, tenant_id)
+                        VALUES ($1, $2)
+                        ON CONFLICT (agent_id, tenant_id) DO NOTHING
                         RETURNING chain_head_seq, chain_head_hash
                         """,
                         agent,
@@ -348,6 +347,11 @@ async def _insert_event(
                 except asyncpg.ForeignKeyViolationError:
                     # The account was deleted while this write waited.
                     raise not_found("Account not found") from None
+
+                if stored_head is not None:
+                    break
+                # Another writer created the agent while we waited for the
+                # tenant lock. Lock its row and read its head in a fresh snapshot.
 
             # The v2 checksum covers timestamp and sequence_no, so take both
             # from Postgres up front, along with the JSONB / UUID values in the
@@ -380,7 +384,7 @@ async def _insert_event(
                 "sequence_no": canonical["sequence_no"],
                 "metadata": canonical["metadata"],
             })
-            # The agents upsert above holds this agent's row lock until commit,
+            # We hold this agent's row lock until commit,
             # so no other write for the agent can take the same previous link.
             # If the newest events were removed outside an erasure, this event
             # would link past the gap: keep the evidence first.
@@ -388,8 +392,7 @@ async def _insert_event(
             await record_head_break(conn, tenant_id, agent, stored_head, latest)
             chain_hash = compute_chain_hash(latest[1] if latest else None, checksum)
 
-            # The same statement records the agent's newest link for the
-            # verifier, on the row the upsert above already holds. Only a real
+            # Advance the counter and chain head in one row update. Only a real
             # insert gets there: an idempotent duplicate returns before the
             # transaction or rolls it back. The head is never read to compute
             # a link.
@@ -405,7 +408,8 @@ async def _insert_event(
                     RETURNING event_id, timestamp, sequence_no, chain_hash
                 ), head AS (
                     UPDATE agents
-                    SET chain_head_seq = ins.sequence_no, chain_head_hash = ins.chain_hash
+                    SET event_count = agents.event_count + 1, last_seen = NOW(),
+                        chain_head_seq = ins.sequence_no, chain_head_hash = ins.chain_hash
                     FROM ins
                     WHERE agents.tenant_id = $1 AND agents.agent_id = $2
                 )

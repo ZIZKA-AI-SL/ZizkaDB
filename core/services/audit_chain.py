@@ -25,7 +25,7 @@ gone (``receipt_missing``, one per receipt). A tombstone without a receipt, dele
 ``summary.unsealed_tombstones`` (ADR-009 H3).
 
 Writes for one agent are serialised by the ``agents`` row lock the write path
-takes (``INSERT ... ON CONFLICT DO UPDATE``), so the previous link read here is
+takes before allocating a sequence number, so the previous link read here is
 the one the new event follows.
 
 Threat model: like the checksum, the chain is unkeyed. Someone with write

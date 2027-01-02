@@ -87,6 +87,8 @@ def _patch_all(monkeypatch, store):
 
     async def fetchrow(query, *args):
         q = " ".join(query.split())
+        if "INSERT INTO agents" in q:
+            return {"chain_head_seq": None, "chain_head_hash": None}
         if "INSERT INTO events" in q:
             event_id = str(uuid.uuid4())
             row = _make_row(event_id, args[0], args[1], args[2], args[3])

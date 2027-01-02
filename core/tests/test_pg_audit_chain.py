@@ -604,12 +604,30 @@ async def test_racing_duplicates_record_the_head_of_the_one_insert(pg_db):
     assert (await verify_chain(pg_db, tenant_id, AGENT))["intact"] is True
 
 
-async def test_concurrent_writers_leave_the_head_on_the_last_link(pg_db):
-    tenant_id, _ = await _setup(pg_db, n=1)
+@pytest.mark.parametrize("initial_events", [0, 1])
+async def test_concurrent_writers_advance_count_and_head_together(pg_db, initial_events):
+    tenant_id, _ = await _setup(pg_db, n=initial_events)
+    # Observe every row version, including intermediate updates in one transaction.
+    await pg_db.execute("""
+        CREATE TABLE agent_updates (event_count bigint, head bigint);
+        CREATE FUNCTION capture_agent_update() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            INSERT INTO agent_updates VALUES (NEW.event_count, NEW.chain_head_seq);
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER capture_update AFTER UPDATE ON agents
+        FOR EACH ROW EXECUTE FUNCTION capture_agent_update();
+    """)
     await asyncio.gather(*[
         write_event(tenant_id=tenant_id, agent=AGENT, event="burst", data={"n": n})
         for n in range(20)
     ])
+    updates = await pg_db.fetch("SELECT event_count, head FROM agent_updates ORDER BY event_count")
+    events = await pg_db.fetch("SELECT sequence_no FROM events ORDER BY sequence_no")
+    assert len(events) == initial_events + 20
+    assert [tuple(row) for row in updates] == [
+        (i, row["sequence_no"]) for i, row in enumerate(events, 1) if i > initial_events
+    ]
     result = await verify_chain(pg_db, tenant_id, AGENT)
     assert result["intact"] is True and result["summary"]["stale_head"] == 0
     assert await _stored_head(pg_db, tenant_id) == (

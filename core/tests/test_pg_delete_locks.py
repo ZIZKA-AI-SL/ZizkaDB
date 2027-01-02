@@ -43,7 +43,7 @@ async def _log(tenant_id: str, agent: str) -> dict:
 @pytest.fixture
 async def pause_write(pg_db, monkeypatch):
     """``pause_write()`` holds the next write_event after it has locked its
-    agents row (UPDATE or insert) and taken its sequence number.
+    agents row (row lock or insert) and taken its sequence number.
 
     Teardown releases it even when a test fails, so the database can be dropped.
     """
