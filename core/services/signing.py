@@ -1,5 +1,15 @@
 """Authenticity for events and erasures: signatures a DB-access party can't forge.
 
+EXPERIMENTAL / opt-in, off by default. This closes the two attacks (A7, A10)
+that only matter against an adversary who can already write the database. For
+most deployments the hash chain plus anchoring (services/anchoring.py, enable
+with TSA_URL) is the proportionate defence; turn that on first. These
+signatures are server-side only so far: the SDK does not yet generate agent
+keys or sign events, and the check is additive (attest.verify_agent_events),
+not folded into the default /events/verify path. Do not build the SDK-signing
+and verifier-integration rollout without a concrete driver (a paper claim or a
+customer/regulator needing per-agent non-repudiation).
+
 The hash chain (services/audit_chain.py) shows that nothing was changed after a
 recorded head, and anchoring (services/anchoring.py) binds heads to a time. But
 a party who can write the database can still do two things the chain alone does

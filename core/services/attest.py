@@ -1,5 +1,9 @@
 """Verify event and erasure authenticity against registered public keys.
 
+EXPERIMENTAL / opt-in (see services/signing.py). Default off; when off the write
+and erase paths are unchanged. Prefer enabling anchoring (TSA_URL) first, which
+is the proportionate defence for most deployments.
+
 Sits on top of services/signing.py and the key tables (db/connection.py):
 
 - An agent registers an Ed25519 public key. Once it has one, every event of
