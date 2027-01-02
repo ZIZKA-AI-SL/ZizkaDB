@@ -23,6 +23,7 @@ from api.search import vector_search
 from services.embeddings import forget_embedding_cache, generate_embedding
 from services.keyword_search import keyword_search
 from services.subject_keys import get_key_provider, reveal
+from services import pii_index
 from services.memory_rank import superseded_ids, weighted_score
 from services.entitlements import embeddings_enabled, is_self_hosted_deployment
 
@@ -52,6 +53,10 @@ class ForgetRequest(BaseModel):
     # Where the key is: in the event's data (default) or its metadata, e.g.
     # metadata.subject_id for the person a decision is about.
     field: Literal["data", "metadata"] = "data"
+    # Optional names to also look for when erasing a whole subject: untagged
+    # mentions of them in other events are reported for review (names collide,
+    # so they are never deleted automatically).
+    also_forget_names: list[str] = []
 
 
 # ─────────────────────────────────────────
@@ -421,8 +426,15 @@ async def forget(
     # across the subject's agents, so an agent-scoped forget must not destroy
     # it. Harmless when nothing was sealed (no key yet): destroy returns False.
     key_shredded = False
+    residual_mentions: list[dict] = []
     if scoped_agent is None and body.field == "metadata" and body.filter_key == "subject_id":
         key_shredded = await get_key_provider().destroy(tenant_id, body.filter_value)
+        # The subject's own events are gone now; find their personal data still
+        # present in other events (untagged mentions), then drop the index. Use
+        # ?names= to also look for names, which are reported for review.
+        residual_mentions = await pii_index.residual_mentions(
+            tenant_id, body.filter_value, names=body.also_forget_names)
+        await pii_index.forget(tenant_id, body.filter_value)
 
     # Never log the forgotten value itself (it is usually personal data).
     log.info(
@@ -444,6 +456,10 @@ async def forget(
         # True when a per-subject data key was destroyed (crypto-shred). False
         # when this was not a whole-subject erasure or nothing was sealed.
         "key_shredded": key_shredded,
+        # The subject's personal data found in other (retained) events, missed
+        # by the subject_id filter. "auto" = strong identifier; "review" = a
+        # name, for a human to confirm. Empty unless a whole-subject erasure.
+        "residual_mentions": residual_mentions,
         "filter": {
             "key": body.filter_key,
             "value": body.filter_value,

@@ -405,6 +405,20 @@ async def _run_migrations():
             created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             PRIMARY KEY (tenant_id, subject_id)
         );
+
+        -- Hashes of each subject's personal data (services/pii_index.py), learnt
+        -- from events tagged with their subject_id, so an erasure can find that
+        -- subject's data in events that were never tagged with them. Hashes
+        -- only: the index is not itself a plaintext store of personal data.
+        CREATE TABLE IF NOT EXISTS subject_pii (
+            tenant_id  UUID NOT NULL,
+            value_hash TEXT NOT NULL,
+            subject_id TEXT NOT NULL,
+            kind       TEXT NOT NULL,
+            PRIMARY KEY (tenant_id, value_hash, subject_id)
+        );
+        CREATE INDEX IF NOT EXISTS subject_pii_by_subject
+            ON subject_pii (tenant_id, subject_id);
     """)
 
     await _pg_pool.execute("""

@@ -22,7 +22,7 @@ from services.checksum import compute_row_checksum_v2
 from services.entitlements import embeddings_enabled
 from services.exceptions import bad_request, not_found, payload_too_large
 from services.redaction import redact
-from services import subject_crypto
+from services import pii_index, subject_crypto
 from services.subject_keys import get_key_provider
 
 logger = logging.getLogger(__name__)
@@ -163,6 +163,9 @@ async def write_event(
     sealed = False
     subject_id = (metadata or {}).get("subject_id") if metadata else None
     if subject_id and subject_crypto.seal_enabled():
+        # Learn the subject's identifiers (from the cleartext, before sealing)
+        # so a later erasure can find them in events not tagged with them.
+        await pii_index.learn(tenant_id, str(subject_id), data)
         dek = await get_key_provider().data_key(tenant_id, str(subject_id))
         data = subject_crypto.seal(dek, json.dumps(data), tenant_id, str(subject_id))
         sealed = True
