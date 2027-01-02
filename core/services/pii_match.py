@@ -76,13 +76,16 @@ def detect_identifiers(text: str) -> list[tuple[str, str, int, int]]:
     out: list[tuple[str, str, int, int]] = []
     for kind in _AUTO_KINDS:
         pat = _PATTERNS[kind]
+        # Newer redactor patterns carry a leading capture group (an optional "@"
+        # for email, a UUID guard for phone/card); older ones have none. Read
+        # group 1 only when the pattern actually has it, so this works with both.
+        has_group = pat.groups >= 1
         for m in pat.finditer(text):
-            # Patterns for email/phone/card carry an optional leading group that,
-            # when set, means "this is a UUID / not really this kind": skip it.
-            if kind == "email" and not m.group(1):
-                continue
-            if kind in ("phone", "card") and m.group(1):
-                continue
+            g1 = m.group(1) if has_group else None
+            if kind == "email" and has_group and not g1:
+                continue  # a bare token, not an address
+            if kind in ("phone", "card") and g1:
+                continue  # a UUID, not a phone/card number
             literal = m.group(0)
             if kind == "card" and not _luhn_ok(re.sub(r"\D", "", literal)):
                 continue
