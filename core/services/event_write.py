@@ -22,7 +22,7 @@ from services.checksum import compute_row_checksum_v2
 from services.entitlements import embeddings_enabled
 from services.exceptions import bad_request, not_found, payload_too_large
 from services.redaction import redact
-from services import attest, pii_index, subject_crypto
+from services import attest, pii_index, signing, subject_crypto
 from services.subject_keys import get_key_provider
 
 logger = logging.getLogger(__name__)
@@ -141,7 +141,9 @@ async def write_event(
     client-supplied value, so the checksum seals who wrote the event."""
     # Ingest-time signature check: over exactly what the SDK signed (the raw
     # content, before the server augments metadata or redacts). Reject a bad
-    # signature, and a missing one when this agent requires signing.
+    # signature, and a missing one when this agent requires signing. When valid,
+    # keep the exact signed bytes so the signature re-verifies offline.
+    signed_payload: bytes | None = None
     if signature is not None or attest.require_event_signatures():
         outcome = await attest.verify_ingest(
             tenant_id, agent=agent, event=event, data=data,
@@ -151,6 +153,10 @@ async def write_event(
             raise bad_request("event signature does not verify against the agent's registered key")
         if outcome == "missing" and attest.require_event_signatures():
             raise bad_request("this agent requires a signed event, but none was provided")
+        if outcome == "ok":
+            signed_payload = signing.event_message(
+                agent=agent, event=event, data=data,
+                parent_id=parent_id, session_id=session_id, metadata=metadata)
 
     metadata = _memory_metadata(metadata, supersedes, importance)
     metadata = seal_writer(metadata, written_by, keep_original=keep_original_writer)
@@ -225,6 +231,7 @@ async def write_event(
             idempotency_key=idempotency_key,
             occurred_at=occurred_at,
             signature=signature,
+            signed_payload=signed_payload,
         )
     except asyncpg.UniqueViolationError:
         # A concurrent retry with the same key won the race; answer with its event.
@@ -307,6 +314,7 @@ async def _insert_event(
     idempotency_key: str | None,
     occurred_at: datetime | None = None,
     signature: bytes | None = None,
+    signed_payload: bytes | None = None,
 ):
 
     # The agent counter and the event row commit together: if the INSERT
@@ -412,9 +420,9 @@ async def _insert_event(
                     INSERT INTO events (
                         tenant_id, agent_id, event_type, data, parent_event_id, session_id,
                         metadata, index_status, sequence_no, timestamp, checksum,
-                        idempotency_key, chain_hash, signature
+                        idempotency_key, chain_hash, signature, signed_payload
                     )
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
                     RETURNING event_id, timestamp, sequence_no, chain_hash
                 ), head AS (
                     UPDATE agents
@@ -438,6 +446,7 @@ async def _insert_event(
                 idempotency_key,
                 chain_hash,
                 signature,
+                signed_payload,
             )
     return row, checksum
 

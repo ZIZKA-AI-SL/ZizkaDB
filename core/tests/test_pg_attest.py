@@ -123,3 +123,19 @@ async def test_sdk_signer_interops_with_server(pg_db):
 
     v = await attest.verify_agent_events(tenant, "bot")
     assert v["verified"] == 1 and v["signature_invalid"] == []
+
+
+async def test_offline_detects_data_changed_after_signing(pg_db):
+    """A DB-access attacker edits a signed event's data but keeps the signature.
+    Offline verification binds the signed payload to the row, so it is caught."""
+    tenant = await _tenant(pg_db)
+    priv, pub = signing.generate_keypair()
+    await attest.register_agent_key(tenant, "bot", pub)
+    data = {"amount": 100}
+    res = await write_event(tenant_id=tenant, agent="bot", event="decision", data=data,
+                            signature=_sign_event(priv, agent="bot", event="decision", data=data))
+    await pg_db.execute(
+        "UPDATE events SET data = '{\"amount\": 1000000}'::jsonb WHERE event_id = $1", res["event_id"])
+
+    v = await attest.verify_agent_events(tenant, "bot")
+    assert v["verified"] == 0 and v["payload_mismatch"] == [res["event_id"]]

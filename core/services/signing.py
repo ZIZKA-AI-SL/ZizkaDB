@@ -78,6 +78,21 @@ def _canonical(obj: Any) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
 
 
+_EVENT_PREFIX = b"zizkadb-event-v1\n"
+
+
+def parse_event_message(payload: bytes) -> dict | None:
+    """Recover the content dict from a stored signed payload, or None if it is
+    not a valid event message."""
+    if not payload.startswith(_EVENT_PREFIX):
+        return None
+    try:
+        obj = json.loads(payload[len(_EVENT_PREFIX):].decode("utf-8"))
+        return obj if isinstance(obj, dict) else None
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
 def event_message(
     *,
     agent: str,
@@ -94,7 +109,7 @@ def event_message(
     timestamp) are covered by the hash chain and anchoring, not by this
     signature, since the agent does not know them at signing time. The SDK and
     the server build this identically (json, sorted keys, no spaces)."""
-    return b"zizkadb-event-v1\n" + _canonical({
+    return _EVENT_PREFIX + _canonical({
         "agent": agent,
         "event": event,
         "data": data,

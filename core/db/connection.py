@@ -424,6 +424,10 @@ async def _run_migrations():
         -- Ed25519 public key; events carry a signature the server cannot forge,
         -- so a fabricated appended event fails verification (A10).
         ALTER TABLE events ADD COLUMN IF NOT EXISTS signature BYTEA;
+        -- The exact bytes the agent signed (services/signing.py event_message),
+        -- kept so the signature re-verifies offline without depending on how
+        -- jsonb normalises the stored data.
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS signed_payload BYTEA;
         CREATE TABLE IF NOT EXISTS agent_signing_keys (
             tenant_id  UUID NOT NULL,
             agent_id   TEXT NOT NULL,

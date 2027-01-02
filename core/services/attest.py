@@ -84,42 +84,83 @@ def _obj(v):
     return v
 
 
+def _binds_to_row(content: dict, agent_id: str, r) -> bool:
+    """Whether the signed content matches the stored row, so a valid signature
+    cannot be kept while the row's data is changed. Server-added metadata keys
+    (written_by, supersedes, importance) are a superset, so the signed metadata
+    only has to be contained in the row's. Sealed data is ciphertext and cannot
+    be compared, so for it the signature alone is trusted."""
+    from services import subject_crypto
+
+    if content.get("agent") != agent_id or content.get("event") != r["event_type"]:
+        return False
+    row_parent = str(r["parent_event_id"]) if r["parent_event_id"] else None
+    if content.get("parent_id") != row_parent or content.get("session_id") != r["session_id"]:
+        return False
+    row_data = _obj(r["data"])
+    if not subject_crypto.is_envelope(row_data) and content.get("data") != row_data:
+        return False
+    row_meta = _obj(r["metadata"]) or {}
+    for k, v in (content.get("metadata") or {}).items():
+        if row_meta.get(k) != v:
+            return False
+    return True
+
+
 async def verify_agent_events(tenant_id: str, agent_id: str) -> dict:
-    """Check every event of an agent that has a registered key. Returns a
-    summary with the ids of events whose signature is missing or invalid."""
+    """Offline-verify every event of an agent that has a registered key. A
+    signature is checked against the exact bytes the agent signed (stored in
+    signed_payload), then those bytes are bound to the stored row. Returns a
+    summary: signature_missing (no signature), signature_invalid (bad
+    signature), payload_mismatch (valid signature but the row's content was
+    changed since)."""
     key = await agent_public_key(tenant_id, agent_id)
     if key is None:
         return {"enforced": False, "checked": 0, "verified": 0,
-                "signature_missing": [], "signature_invalid": []}
+                "signature_missing": [], "signature_invalid": [], "payload_mismatch": []}
 
     rows = await get_pool().fetch(
         """
-        SELECT event_id, event_type, data, parent_event_id, session_id, metadata, signature
+        SELECT event_id, event_type, data, parent_event_id, session_id, metadata,
+               signature, signed_payload
         FROM events
         WHERE tenant_id = $1 AND agent_id = $2
         ORDER BY sequence_no
         """,
         tenant_id, agent_id)
 
-    missing, invalid, verified = [], [], 0
+    missing, invalid, mismatch, verified = [], [], [], 0
     for r in rows:
         eid = str(r["event_id"])
         if r["signature"] is None:
             missing.append(eid)
             continue
-        msg = signing.event_message(
-            agent=agent_id, event=r["event_type"],
-            data=_obj(r["data"]),
-            parent_id=str(r["parent_event_id"]) if r["parent_event_id"] else None,
-            session_id=r["session_id"], metadata=_obj(r["metadata"]),
-        )
-        if signing.verify(key, msg, bytes(r["signature"])):
+        sig = bytes(r["signature"])
+        if r["signed_payload"] is not None:
+            payload = bytes(r["signed_payload"])
+            if not signing.verify(key, payload, sig):
+                invalid.append(eid)
+                continue
+            content = signing.parse_event_message(payload)
+            if content is None or not _binds_to_row(content, agent_id, r):
+                mismatch.append(eid)  # signature valid, but the row no longer matches it
+                continue
             verified += 1
         else:
-            invalid.append(eid)
+            # Legacy signed event with no stored payload: best-effort recompute
+            # from the row (can drift with jsonb normalisation).
+            msg = signing.event_message(
+                agent=agent_id, event=r["event_type"], data=_obj(r["data"]),
+                parent_id=str(r["parent_event_id"]) if r["parent_event_id"] else None,
+                session_id=r["session_id"], metadata=_obj(r["metadata"]))
+            if signing.verify(key, msg, sig):
+                verified += 1
+            else:
+                invalid.append(eid)
 
     return {"enforced": True, "checked": len(rows), "verified": verified,
-            "signature_missing": missing, "signature_invalid": invalid}
+            "signature_missing": missing, "signature_invalid": invalid,
+            "payload_mismatch": mismatch}
 
 
 # --- erasure authorisation (A7) ---------------------------------------------
