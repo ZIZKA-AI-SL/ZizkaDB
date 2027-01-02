@@ -394,6 +394,64 @@ async def _run_migrations():
         ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_consent_at TIMESTAMPTZ;
 
         ALTER TABLE auth_otps ADD COLUMN IF NOT EXISTS attempts INT NOT NULL DEFAULT 0;
+
+        -- Per-subject wrapped data keys for crypto-shredding erasure
+        -- (services/subject_crypto.py). Destroying a row makes every copy of
+        -- that subject's ciphertext unreadable, so erasure needs no VACUUM FULL.
+        CREATE TABLE IF NOT EXISTS subject_keys (
+            tenant_id   UUID NOT NULL,
+            subject_id  TEXT NOT NULL,
+            wrapped_key BYTEA NOT NULL,
+            created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (tenant_id, subject_id)
+        );
+
+        -- Hashes of each subject's personal data (services/pii_index.py), learnt
+        -- from events tagged with their subject_id, so an erasure can find that
+        -- subject's data in events that were never tagged with them. Hashes
+        -- only: the index is not itself a plaintext store of personal data.
+        CREATE TABLE IF NOT EXISTS subject_pii (
+            tenant_id  UUID NOT NULL,
+            value_hash TEXT NOT NULL,
+            subject_id TEXT NOT NULL,
+            kind       TEXT NOT NULL,
+            PRIMARY KEY (tenant_id, value_hash, subject_id)
+        );
+        CREATE INDEX IF NOT EXISTS subject_pii_by_subject
+            ON subject_pii (tenant_id, subject_id);
+
+        -- Authenticity (services/signing.py, services/attest.py). An agent's
+        -- Ed25519 public key; events carry a signature the server cannot forge,
+        -- so a fabricated appended event fails verification (A10).
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS signature BYTEA;
+        CREATE TABLE IF NOT EXISTS agent_signing_keys (
+            tenant_id  UUID NOT NULL,
+            agent_id   TEXT NOT NULL,
+            public_key BYTEA NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (tenant_id, agent_id)
+        );
+        -- Erasure authorisers (e.g. a DPO) and the signed authorisations they
+        -- issue, so a forged erasure has no valid authorisation (A7).
+        CREATE TABLE IF NOT EXISTS erasure_authorizers (
+            tenant_id  UUID NOT NULL,
+            label      TEXT NOT NULL,
+            public_key BYTEA NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (tenant_id, label)
+        );
+        CREATE TABLE IF NOT EXISTS erasure_authorizations (
+            tenant_id  UUID NOT NULL,
+            subject_id TEXT NOT NULL,
+            -- The exact issued_at string the authoriser signed, kept verbatim so
+            -- the signature re-verifies without timezone normalisation.
+            issued_at  TEXT NOT NULL,
+            reason     TEXT NOT NULL,
+            public_key BYTEA NOT NULL,
+            signature  BYTEA NOT NULL,
+            recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (tenant_id, subject_id, issued_at)
+        );
     """)
 
     await _pg_pool.execute("""

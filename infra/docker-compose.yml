@@ -98,6 +98,11 @@ services:
       # RFC 3161 Time-Stamping Authority for hourly chain anchors; empty = off.
       TSA_URL: ${TSA_URL:-}
       ANCHOR_INTERVAL_SECONDS: ${ANCHOR_INTERVAL_SECONDS:-3600}
+      # Crypto-shredding erasure (opt-in). Master key base64; keep it out of DB backups.
+      SUBJECT_CRYPTO_SEAL: ${SUBJECT_CRYPTO_SEAL:-false}
+      ZIZKADB_MASTER_KEY: ${ZIZKADB_MASTER_KEY:-}
+      # Require a signed erasure authorisation (experimental).
+      REQUIRE_ERASURE_AUTH: ${REQUIRE_ERASURE_AUTH:-false}
       # Self-hosted dashboard sign-in when ENV=production (empty = login disabled).
       SELFHOST_ADMIN_TOKEN: ${SELFHOST_ADMIN_TOKEN:-}
       # Self-hosted semantic search / context_for (needs OPENAI_API_KEY and the

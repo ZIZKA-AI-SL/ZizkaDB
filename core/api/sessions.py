@@ -124,7 +124,7 @@ async def session_events(
 
     return {
         "session_id": session_id,
-        "events": [_format_event(r) for r in rows],
+        "events": [await _format_event(r, tenant_id) for r in rows],
     }
 
 
@@ -211,6 +211,6 @@ async def session_why(
         "session_id": session_id,
         "event_id": event_id,
         "chain_length": len(rows),
-        "chain": [_format_event(r) for r in rows],
+        "chain": [await _format_event(r, tenant_id) for r in rows],
         **completeness,
     }

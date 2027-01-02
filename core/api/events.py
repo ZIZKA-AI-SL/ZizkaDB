@@ -14,6 +14,7 @@ from services.checksum import CHECKSUM_COLUMNS, fetch_legacy_cutoff, verify_stor
 from services.audit_chain import verify_chain
 from services.event_write import write_event
 from services.why_analysis import analyze_why_chain, foreign_continuation
+from services.subject_keys import reveal
 
 router = APIRouter()
 
@@ -359,7 +360,7 @@ async def query_events(
     if response is not None and len(rows) == limit:
         last = rows[-1]
         response.headers["X-Next-Cursor"] = f"{last['timestamp'].isoformat()}|{last['sequence_no']}"
-    return [_format_event(r) for r in rows]
+    return [await _format_event(r, tenant_id) for r in rows]
 
 
 # ─────────────────────────────────────────
@@ -461,7 +462,7 @@ async def why(
     return {
         "event_id": event_id,
         "chain_length": len(rows),
-        "chain": [_format_event(r) for r in rows],
+        "chain": [await _format_event(r, tenant_id) for r in rows],
         **completeness,
     }
 
@@ -561,7 +562,7 @@ async def impact(
         "node_count": len(rows),
         "truncated": truncated,
         "depth_truncated": depth_truncated,
-        "nodes": [{**_format_event(r), "depth": r["depth"]} for r in rows],
+        "nodes": [{**await _format_event(r, tenant_id), "depth": r["depth"]} for r in rows],
     }
 
 
@@ -820,8 +821,9 @@ async def verify_event(
 # HELPERS
 # ─────────────────────────────────────────
 
-def _format_event(row) -> dict:
-    data = row["data"]
+async def _format_event(row, tenant_id) -> dict:
+    meta = row["metadata"] if "metadata" in row.keys() else None
+    data = await reveal(tenant_id, row["data"], meta)
     if isinstance(data, str):
         data = json.loads(data)
 
@@ -830,7 +832,7 @@ def _format_event(row) -> dict:
         "agent": row["agent_id"],
         "timestamp": row["timestamp"].isoformat(),
         "event": row["event_type"],
-        "data": dict(data),
+        "data": dict(data) if isinstance(data, dict) else data,
         "parent_id": str(row["parent_event_id"]) if row["parent_event_id"] else None,
         "session_id": row["session_id"],
         "sequence_no": row["sequence_no"],

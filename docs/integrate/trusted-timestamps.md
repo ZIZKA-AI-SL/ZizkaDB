@@ -9,7 +9,10 @@ ZizkaDB does this for you every hour when `TSA_URL` is set.
 In `infra/.env`:
 
 ```bash
-TSA_URL=https://freetsa.org/tsr      # try it; use a qualified TSA for evidence
+# Production: a qualified eIDAS TSA from a QTSP on the EU Trusted List
+TSA_URL=https://<your-qualified-eidas-qtsp-endpoint>/tsr
+# FreeTSA is for trying it out only and is NOT eIDAS qualified:
+# TSA_URL=https://freetsa.org/tsr
 ANCHOR_INTERVAL_SECONDS=3600         # optional, default one hour, minimum 60
 ```
 

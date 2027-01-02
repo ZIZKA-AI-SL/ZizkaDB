@@ -8,7 +8,7 @@ replacement for LLM-provided memory:
 """
 
 from fastapi import APIRouter, Depends
-from services.exceptions import bad_request, not_found, service_unavailable
+from services.exceptions import bad_request, forbidden, not_found, service_unavailable
 from pydantic import BaseModel, Field
 from typing import Any, Literal
 import asyncio
@@ -22,6 +22,8 @@ from services.audit_chain import delete_and_tombstone, lock_events
 from api.search import vector_search
 from services.embeddings import forget_embedding_cache, generate_embedding
 from services.keyword_search import keyword_search
+from services.subject_keys import get_key_provider, reveal
+from services import attest, pii_index
 from services.memory_rank import superseded_ids, weighted_score
 from services.entitlements import embeddings_enabled, is_self_hosted_deployment
 
@@ -51,6 +53,10 @@ class ForgetRequest(BaseModel):
     # Where the key is: in the event's data (default) or its metadata, e.g.
     # metadata.subject_id for the person a decision is about.
     field: Literal["data", "metadata"] = "data"
+    # Optional names to also look for when erasing a whole subject: untagged
+    # mentions of them in other events are reported for review (names collide,
+    # so they are never deleted automatically).
+    also_forget_names: list[str] = []
 
 
 # ─────────────────────────────────────────
@@ -171,7 +177,7 @@ async def get_context(
 
     for item in merged:
         row = item["row"]
-        data = row["data"]
+        data = await reveal(tenant["tenant_id"], row["data"], row.get("metadata"))
         if isinstance(data, str):
             try:
                 data = json.loads(data)
@@ -243,7 +249,7 @@ async def session_diff(
     # Events in this session; a scoped key only ever sees its own agent's rows.
     rows = await pool.fetch(
         """
-        SELECT event_id, agent_id, event_type, data, timestamp, parent_event_id
+        SELECT event_id, agent_id, event_type, data, timestamp, parent_event_id, metadata
         FROM events
         WHERE tenant_id = $1 AND session_id = $2
           AND ($3::text IS NULL OR agent_id = $3)
@@ -262,7 +268,7 @@ async def session_diff(
     has_error = False
 
     for row in rows:
-        data = row["data"]
+        data = await reveal(tenant_id, row["data"], row.get("metadata"))
         if isinstance(data, str):
             try:
                 data = json.loads(data)
@@ -365,6 +371,15 @@ async def forget(
     # constraining the SELECT is sufficient.
     scoped_agent = tenant.get("agent_id")
 
+    # A7: when erasure authorisation is required, a whole-subject erasure needs
+    # a signed authorisation from a registered authoriser on record first, so a
+    # forged erasure cannot be made through the API.
+    whole_subject = scoped_agent is None and body.field == "metadata" and body.filter_key == "subject_id"
+    if attest.require_erasure_auth() and whole_subject:
+        if not await attest.has_valid_authorization(tenant_id, body.filter_value):
+            raise forbidden(
+                "erasing a subject requires a signed authorisation from a registered erasure authoriser")
+
     async with pool.acquire() as conn:
         async with conn.transaction():
             # Find matching event IDs
@@ -413,6 +428,23 @@ async def forget(
     # forget_embedding_cache. After the commit, so a failure cannot undo it.
     cache_cleared = await forget_embedding_cache(tenant_id) is not None
 
+    # Crypto-shred the subject: destroy the per-subject data key so any of its
+    # ciphertext that still lingers physically (dead tuples, WAL, old backups)
+    # becomes unreadable without a VACUUM FULL. Only on a tenant-wide erasure of
+    # a whole subject (a full key, not an agent-scoped one): the key is shared
+    # across the subject's agents, so an agent-scoped forget must not destroy
+    # it. Harmless when nothing was sealed (no key yet): destroy returns False.
+    key_shredded = False
+    residual_mentions: list[dict] = []
+    if whole_subject:
+        key_shredded = await get_key_provider().destroy(tenant_id, body.filter_value)
+        # The subject's own events are gone now; find their personal data still
+        # present in other events (untagged mentions), then drop the index. Use
+        # ?names= to also look for names, which are reported for review.
+        residual_mentions = await pii_index.residual_mentions(
+            tenant_id, body.filter_value, names=body.also_forget_names)
+        await pii_index.forget(tenant_id, body.filter_value)
+
     # Never log the forgotten value itself (it is usually personal data).
     log.info(
         "GDPR forget: tenant=%s key=%s value_sha256=%s deleted=%s",
@@ -430,6 +462,13 @@ async def forget(
         # False when Redis could not be reached: cached vectors then expire
         # within 24 hours.
         "cache_cleared": cache_cleared,
+        # True when a per-subject data key was destroyed (crypto-shred). False
+        # when this was not a whole-subject erasure or nothing was sealed.
+        "key_shredded": key_shredded,
+        # The subject's personal data found in other (retained) events, missed
+        # by the subject_id filter. "auto" = strong identifier; "review" = a
+        # name, for a human to confirm. Empty unless a whole-subject erasure.
+        "residual_mentions": residual_mentions,
         "filter": {
             "key": body.filter_key,
             "value": body.filter_value,
