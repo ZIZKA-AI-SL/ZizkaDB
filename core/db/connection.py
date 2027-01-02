@@ -394,6 +394,17 @@ async def _run_migrations():
         ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_consent_at TIMESTAMPTZ;
 
         ALTER TABLE auth_otps ADD COLUMN IF NOT EXISTS attempts INT NOT NULL DEFAULT 0;
+
+        -- Per-subject wrapped data keys for crypto-shredding erasure
+        -- (services/subject_crypto.py). Destroying a row makes every copy of
+        -- that subject's ciphertext unreadable, so erasure needs no VACUUM FULL.
+        CREATE TABLE IF NOT EXISTS subject_keys (
+            tenant_id   UUID NOT NULL,
+            subject_id  TEXT NOT NULL,
+            wrapped_key BYTEA NOT NULL,
+            created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (tenant_id, subject_id)
+        );
     """)
 
     await _pg_pool.execute("""

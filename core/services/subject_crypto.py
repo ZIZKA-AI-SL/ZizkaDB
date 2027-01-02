@@ -141,7 +141,10 @@ class InMemoryWrappedKeyStore:
         return self._keys.get((tenant_id, subject_id))
 
     async def put(self, tenant_id: str, subject_id: str, wrapped: bytes) -> None:
-        self._keys[(tenant_id, subject_id)] = wrapped
+        # A subject's key is written once and never overwritten, so a racing
+        # creator cannot replace a key already in use (matches the Postgres
+        # store's ON CONFLICT DO NOTHING).
+        self._keys.setdefault((tenant_id, subject_id), wrapped)
 
     async def delete(self, tenant_id: str, subject_id: str) -> bool:
         return self._keys.pop((tenant_id, subject_id), None) is not None
@@ -172,13 +175,18 @@ class LocalKeyProvider:
 
     async def data_key(self, tenant_id: str, subject_id: str, *, create: bool = True) -> bytes | None:
         wrapped = await self._store.get(tenant_id, subject_id)
-        if wrapped is not None:
-            return unwrap_key(self._master, wrapped, tenant_id, subject_id)
-        if not create:
-            return None
-        dek = new_data_key()
-        await self._store.put(tenant_id, subject_id, wrap_key(self._master, dek, tenant_id, subject_id))
-        return dek
+        if wrapped is None:
+            if not create:
+                return None
+            dek = new_data_key()
+            await self._store.put(tenant_id, subject_id, wrap_key(self._master, dek, tenant_id, subject_id))
+            # Re-read so a racing creator's key wins for everyone (the store
+            # does not overwrite), rather than returning a key that was never
+            # stored and could not open rows the winner sealed.
+            wrapped = await self._store.get(tenant_id, subject_id)
+            if wrapped is None:
+                return None
+        return unwrap_key(self._master, wrapped, tenant_id, subject_id)
 
     async def destroy(self, tenant_id: str, subject_id: str) -> bool:
         """Crypto-shred: drop the wrapped DEK. After this, no copy of the

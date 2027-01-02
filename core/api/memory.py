@@ -22,6 +22,7 @@ from services.audit_chain import delete_and_tombstone, lock_events
 from api.search import vector_search
 from services.embeddings import forget_embedding_cache, generate_embedding
 from services.keyword_search import keyword_search
+from services.subject_keys import get_key_provider
 from services.memory_rank import superseded_ids, weighted_score
 from services.entitlements import embeddings_enabled, is_self_hosted_deployment
 
@@ -413,6 +414,16 @@ async def forget(
     # forget_embedding_cache. After the commit, so a failure cannot undo it.
     cache_cleared = await forget_embedding_cache(tenant_id) is not None
 
+    # Crypto-shred the subject: destroy the per-subject data key so any of its
+    # ciphertext that still lingers physically (dead tuples, WAL, old backups)
+    # becomes unreadable without a VACUUM FULL. Only on a tenant-wide erasure of
+    # a whole subject (a full key, not an agent-scoped one): the key is shared
+    # across the subject's agents, so an agent-scoped forget must not destroy
+    # it. Harmless when nothing was sealed (no key yet): destroy returns False.
+    key_shredded = False
+    if scoped_agent is None and body.field == "metadata" and body.filter_key == "subject_id":
+        key_shredded = await get_key_provider().destroy(tenant_id, body.filter_value)
+
     # Never log the forgotten value itself (it is usually personal data).
     log.info(
         "GDPR forget: tenant=%s key=%s value_sha256=%s deleted=%s",
@@ -430,6 +441,9 @@ async def forget(
         # False when Redis could not be reached: cached vectors then expire
         # within 24 hours.
         "cache_cleared": cache_cleared,
+        # True when a per-subject data key was destroyed (crypto-shred). False
+        # when this was not a whole-subject erasure or nothing was sealed.
+        "key_shredded": key_shredded,
         "filter": {
             "key": body.filter_key,
             "value": body.filter_value,
