@@ -15,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
   At a million events, queries take 3 to 150 ms instead of 3 to 12 s.
 - **Start-up no longer hangs when several workers start together.** If an index had to be built (a new database, or an upgrade that adds one), the worker building it and the workers waiting for it waited for each other forever (#520).
+- **Custom date ranges include the last day.** In Reports, Token Usage, Suggestions and Token Optimization, a custom range ended at midnight at the start of its "To" day, so that day was missing and a one-day range was rejected. The whole day (UTC) now counts, and the link from a token suggestion to its Token Usage report opens the same days (#526).
 
 ### Changed
 

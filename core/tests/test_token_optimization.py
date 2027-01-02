@@ -471,6 +471,18 @@ def test_related_report_link_url_encodes_special_characters():
     assert "agent=" in link
 
 
+@pytest.mark.parametrize(
+    ("to_dt", "last_day"),
+    [
+        (datetime(2026, 8, 1), "2026-07-31"),  # exclusive end: nothing on Aug 1 is in the period
+        (datetime(2026, 7, 31, 15, 30), "2026-07-31"),
+    ],
+)
+def test_related_report_link_ends_on_the_last_day_of_the_period(to_dt, last_day):
+    link = token_optimization._related_report_link("agent-a", datetime(2026, 7, 1), to_dt)
+    assert link.endswith(f"&from=2026-07-01&to={last_day}")
+
+
 @pytest.mark.asyncio
 async def test_every_suggestion_has_a_related_report_link_and_agent_affected():
     """Every detector must populate related_report_link and the `agent` key

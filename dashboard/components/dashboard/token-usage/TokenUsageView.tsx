@@ -1,7 +1,7 @@
 'use client'
 
 import { colors } from '@/lib/design-tokens'
-import { formatUtcDate, formatUtcDateTime } from '@/lib/report'
+import { formatUtcDate, formatUtcDateTime, formatUtcEndDate } from '@/lib/report'
 import type { TokenUsagePayload } from '@/lib/api'
 import { TokenUsageSummary } from './TokenUsageSummary'
 import { TokenUsageTrendChart } from './TokenUsageTrendChart'
@@ -29,7 +29,7 @@ export function TokenUsageView({
           {usage.agent}
         </h2>
         <p className="text-xs mt-0.5" style={{ color: colors.textFaint }}>
-          {periodLabel} · {formatUtcDate(p.from)} – {formatUtcDate(p.to)} (UTC) · generated{' '}
+          {periodLabel} · {formatUtcDate(p.from)} – {formatUtcEndDate(p.to)} (UTC) · generated{' '}
           {formatUtcDateTime(usage.generated_at)} UTC
         </p>
       </div>

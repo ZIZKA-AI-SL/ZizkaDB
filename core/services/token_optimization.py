@@ -24,7 +24,7 @@ final list — do not "fix" this into an under-count.
 from __future__ import annotations
 
 import statistics
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from services import pricing, token_usage
@@ -149,12 +149,14 @@ def _related_report_link(agent_id: str, from_dt: datetime, to_dt: datetime) -> s
     """Deep link into the Token Usage tab, pre-filtered to this agent/period."""
     from urllib.parse import urlencode
 
+    # to_dt is exclusive, but the dashboard includes the whole "to" day.
+    last_day = (to_dt - timedelta(microseconds=1)).date()
     qs = urlencode(
         {
             "agent": agent_id,
             "period": "custom",
             "from": from_dt.date().isoformat(),
-            "to": to_dt.date().isoformat(),
+            "to": last_day.isoformat(),
         }
     )
     return f"/dashboard/reports/token-usage?{qs}"

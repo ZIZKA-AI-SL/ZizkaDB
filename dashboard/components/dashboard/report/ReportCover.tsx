@@ -1,6 +1,6 @@
 'use client'
 
-import { formatUtcDate, formatUtcDateTime } from '@/lib/report'
+import { formatUtcDate, formatUtcDateTime, formatUtcEndDate } from '@/lib/report'
 import type { ReportPayload } from '@/lib/api'
 
 /**
@@ -22,7 +22,7 @@ export function ReportCover({ report, periodLabel }: { report: ReportPayload; pe
         <div>
           <dt>Range (UTC)</dt>
           <dd>
-            {formatUtcDate(p.from)} — {formatUtcDate(p.to)}
+            {formatUtcDate(p.from)} — {formatUtcEndDate(p.to)}
           </dd>
         </div>
         <div>
