@@ -80,7 +80,6 @@ def _canonical(obj: Any) -> bytes:
 
 def event_message(
     *,
-    tenant_id: str,
     agent: str,
     event: str,
     data: Any,
@@ -89,11 +88,13 @@ def event_message(
     metadata: Any,
 ) -> bytes:
     """The bytes an agent signs for an event: its client-supplied content, in a
-    canonical form. Server-assigned fields (sequence_no, timestamp) are covered
-    by the hash chain and anchoring, not by this signature, since the agent does
-    not know them at signing time."""
+    canonical form. No tenant_id: the agent's key is registered per (tenant,
+    agent), so the tenant is bound by which key verifies, and the SDK only has
+    an API key, not the tenant UUID. Server-assigned fields (sequence_no,
+    timestamp) are covered by the hash chain and anchoring, not by this
+    signature, since the agent does not know them at signing time. The SDK and
+    the server build this identically (json, sorted keys, no spaces)."""
     return b"zizkadb-event-v1\n" + _canonical({
-        "tenant_id": tenant_id,
         "agent": agent,
         "event": event,
         "data": data,

@@ -27,9 +27,12 @@ Usage:
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import sys
 import httpx
+
+logger = logging.getLogger("zizkadb")
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, AsyncIterator
 from urllib.parse import quote
@@ -158,6 +161,7 @@ class ZizkaDB:
         agent_version: str | None = None,
         redact: list[str] | None = None,
         redact_keys: list[str] | None = None,
+        sign_events: bool | None = None,
     ):
         # Recorded on every event as metadata.agent_version (the prompt or
         # config version that was running), so an audit can tell which version
@@ -211,6 +215,18 @@ class ZizkaDB:
         self._client_loop: asyncio.AbstractEventLoop | None = None
         self._telemetry_mode = "self-hosted" if host else "cloud"
         _telemetry_ping(mode=self._telemetry_mode, sdk="python")
+
+        # Optional Ed25519 event signing (zizkadb/signing.py). Off unless asked;
+        # needs the `cryptography` extra. The server verifies and, if the agent
+        # requires it, rejects unsigned/forged events.
+        from . import signing as _signing
+        want_sign = sign_events if sign_events is not None else (
+            (os.getenv("ZIZKADB_SIGN_EVENTS") or "").lower() in ("1", "true", "yes", "on"))
+        self._signer = _signing.Signer.load_or_create() if (want_sign and _signing.available()) else None
+        if want_sign and self._signer is None:
+            logger.warning("ZizkaDB event signing requested but the 'cryptography' package is not installed; "
+                           "install zizkadb-sdk[signing]. Continuing without signatures.")
+        self._registered_agents: set[str] = set()
 
     def _stamp(self, metadata: dict[str, Any] | None) -> dict[str, Any] | None:
         """Add agent_version to event metadata (an explicit value wins)."""
@@ -297,6 +313,9 @@ class ZizkaDB:
             body["supersedes"] = supersedes
         if importance is not None:
             body["importance"] = importance
+        await self._maybe_sign(
+            body, agent=agent, event=event, data=payload_data,
+            parent_id=parent_id, session_id=session_id, metadata=payload_meta)
         response = await self._post("/v1/events", body)
         result = LogResult.from_dict(response)
         record_log_result(agent, result)
@@ -1274,6 +1293,23 @@ class ZizkaDB:
         if isinstance(e, httpx.ConnectError):
             return ZizkaDBError(f"Could not connect to ZizkaDB at {self._base_url}: {reason}")
         return ZizkaDBError(f"Connection to ZizkaDB at {self._base_url} failed: {reason}")
+
+    async def _maybe_sign(self, body: dict, **content: Any) -> None:
+        """Register the agent's public key (once) and sign the event. Best-effort:
+        any failure logs a warning and the event is sent unsigned."""
+        if self._signer is None:
+            return
+        try:
+            await self._ensure_agent_key(content["agent"])
+            body["signature"] = self._signer.sign_event(**content)
+        except Exception as exc:  # never let signing break logging
+            logger.warning("ZizkaDB event signing skipped: %s", exc)
+
+    async def _ensure_agent_key(self, agent: str) -> None:
+        if agent in self._registered_agents:
+            return
+        await self._put(f"/v1/agents/{agent}/signing-key", {"public_key": self._signer.public_key_b64()})
+        self._registered_agents.add(agent)
 
     async def _post(self, path: str, body: dict) -> dict:
         return await self._request("POST", path, json=body)

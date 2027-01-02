@@ -13,47 +13,59 @@ async def _tenant(pg_db):
     return str(await pg_db.fetchval("INSERT INTO tenants (name) VALUES ('acme') RETURNING tenant_id"))
 
 
-def _sign_event(priv, *, tenant_id, agent, event, data, parent_id=None, session_id=None, metadata=None):
+def _sign_event(priv, *, agent, event, data, parent_id=None, session_id=None, metadata=None):
     return signing.sign(priv, signing.event_message(
-        tenant_id=tenant_id, agent=agent, event=event, data=data,
+        agent=agent, event=event, data=data,
         parent_id=parent_id, session_id=session_id, metadata=metadata))
 
 
-async def test_a10_signed_events_verify_and_a_forged_one_is_caught(pg_db):
+async def test_ingest_accepts_signed_and_rejects_forged(pg_db):
     tenant = await _tenant(pg_db)
     priv, pub = signing.generate_keypair()
     await attest.register_agent_key(tenant, "bot", pub)
 
     data = {"outcome": "approved", "amount": 1830.5}
-    sig = _sign_event(priv, tenant_id=tenant, agent="bot", event="decision", data=data)
-    await write_event(tenant_id=tenant, agent="bot", event="decision", data=data, signature=sig)
+    res = await write_event(tenant_id=tenant, agent="bot", event="decision", data=data,
+                            signature=_sign_event(priv, agent="bot", event="decision", data=data))
+    assert res["event_id"]
 
-    res = await attest.verify_agent_events(tenant, "bot")
-    assert res["enforced"] and res["verified"] == 1
-    assert res["signature_missing"] == [] and res["signature_invalid"] == []
+    v = await attest.verify_agent_events(tenant, "bot")
+    assert v["enforced"] and v["verified"] == 1 and v["signature_invalid"] == []
 
-    # A forger appends a fabricated event signed with their own key.
+    # A forger (a different key) cannot get an event accepted: rejected at ingest.
     forger_priv, _ = signing.generate_keypair()
-    bad_data = {"outcome": "approved", "amount": 1_000_000}
-    bad_sig = _sign_event(forger_priv, tenant_id=tenant, agent="bot", event="payout", data=bad_data)
-    fabricated = await write_event(tenant_id=tenant, agent="bot", event="payout",
-                                   data=bad_data, signature=bad_sig)
-
-    res = await attest.verify_agent_events(tenant, "bot")
-    assert res["verified"] == 1
-    assert res["signature_invalid"] == [fabricated["event_id"]]  # A10 caught
+    bad = {"outcome": "approved", "amount": 1_000_000}
+    with pytest.raises(Exception) as ei:
+        await write_event(tenant_id=tenant, agent="bot", event="payout", data=bad,
+                          signature=_sign_event(forger_priv, agent="bot", event="payout", data=bad))
+    assert getattr(ei.value, "status_code", None) == 400
 
 
-async def test_unsigned_event_is_flagged_once_the_agent_has_a_key(pg_db):
+async def test_offline_flags_a_directly_inserted_event(pg_db):
+    # A row inserted straight into the database (bypassing write_event) has no
+    # valid signature for the agent's key, so offline verification flags it (A10).
     tenant = await _tenant(pg_db)
-    unsigned = await write_event(tenant_id=tenant, agent="bot", event="step", data={"x": 1})
-    # No key yet: nothing enforced.
-    assert (await attest.verify_agent_events(tenant, "bot"))["enforced"] is False
+    priv, pub = signing.generate_keypair()
+    await attest.register_agent_key(tenant, "bot", pub)
+    data = {"ok": True}
+    await write_event(tenant_id=tenant, agent="bot", event="step", data=data,
+                      signature=_sign_event(priv, agent="bot", event="step", data=data))
+    await pg_db.execute(
+        "INSERT INTO events (tenant_id, agent_id, event_type, data) "
+        "VALUES ($1, 'bot', 'payout', '{\"amount\": 999}'::jsonb)", tenant)
 
+    v = await attest.verify_agent_events(tenant, "bot")
+    assert v["enforced"] and v["verified"] == 1 and len(v["signature_missing"]) == 1
+
+
+async def test_require_signatures_rejects_unsigned(pg_db, monkeypatch):
+    monkeypatch.setenv("REQUIRE_EVENT_SIGNATURES", "1")
+    tenant = await _tenant(pg_db)
     _, pub = signing.generate_keypair()
     await attest.register_agent_key(tenant, "bot", pub)
-    res = await attest.verify_agent_events(tenant, "bot")
-    assert res["enforced"] and res["signature_missing"] == [unsigned["event_id"]]
+    with pytest.raises(Exception) as ei:
+        await write_event(tenant_id=tenant, agent="bot", event="step", data={"x": 1})
+    assert getattr(ei.value, "status_code", None) == 400
 
 
 async def test_a7_erasure_requires_a_valid_authorisation(pg_db, monkeypatch):
@@ -89,3 +101,25 @@ async def test_a7_erasure_requires_a_valid_authorisation(pg_db, monkeypatch):
 
     out = await forget(req, tenant={"tenant_id": tenant})
     assert out["deleted_events"] == 1
+
+
+async def test_sdk_signer_interops_with_server(pg_db):
+    """The published SDK's signer and the server agree byte-for-byte: an event
+    signed by the SDK is accepted and verifies (covers floats and non-ascii)."""
+    import base64
+
+    from zizkadb import signing as sdk_signing
+
+    tenant = await _tenant(pg_db)
+    signer = sdk_signing.Signer.load_or_create()
+    await attest.register_agent_key(tenant, "bot", base64.b64decode(signer.public_key_b64()))
+
+    data = {"amount": 1830.5, "note": "héllo", "n": 900}
+    sig = signer.sign_event(agent="bot", event="decision", data=data,
+                            parent_id=None, session_id=None, metadata={"subject_id": "anna.berg"})
+    res = await write_event(tenant_id=tenant, agent="bot", event="decision", data=data,
+                            metadata={"subject_id": "anna.berg"}, signature=base64.b64decode(sig))
+    assert res["event_id"]
+
+    v = await attest.verify_agent_events(tenant, "bot")
+    assert v["verified"] == 1 and v["signature_invalid"] == []

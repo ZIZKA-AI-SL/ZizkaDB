@@ -8,7 +8,7 @@ TENANT = "11111111-1111-1111-1111-111111111111"
 
 
 def _event(**over):
-    base = dict(tenant_id=TENANT, agent="bot", event="decision",
+    base = dict(agent="bot", event="decision",
                 data={"amount": 1830.5, "outcome": "approved"},
                 parent_id=None, session_id="s1", metadata={"subject_id": "anna.berg"})
     base.update(over)

@@ -22,7 +22,7 @@ from services.checksum import compute_row_checksum_v2
 from services.entitlements import embeddings_enabled
 from services.exceptions import bad_request, not_found, payload_too_large
 from services.redaction import redact
-from services import pii_index, subject_crypto
+from services import attest, pii_index, subject_crypto
 from services.subject_keys import get_key_provider
 
 logger = logging.getLogger(__name__)
@@ -139,6 +139,19 @@ async def write_event(
     steer context_for() / search (services/memory_rank.py). ``written_by``
     (services/writer.py) is the credential behind the request; it replaces any
     client-supplied value, so the checksum seals who wrote the event."""
+    # Ingest-time signature check: over exactly what the SDK signed (the raw
+    # content, before the server augments metadata or redacts). Reject a bad
+    # signature, and a missing one when this agent requires signing.
+    if signature is not None or attest.require_event_signatures():
+        outcome = await attest.verify_ingest(
+            tenant_id, agent=agent, event=event, data=data,
+            parent_id=parent_id, session_id=session_id, metadata=metadata,
+            signature=signature)
+        if outcome == "invalid":
+            raise bad_request("event signature does not verify against the agent's registered key")
+        if outcome == "missing" and attest.require_event_signatures():
+            raise bad_request("this agent requires a signed event, but none was provided")
+
     metadata = _memory_metadata(metadata, supersedes, importance)
     metadata = seal_writer(metadata, written_by, keep_original=keep_original_writer)
     validate_event_payload(

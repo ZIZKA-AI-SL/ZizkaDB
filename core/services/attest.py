@@ -56,6 +56,25 @@ async def agent_public_key(tenant_id: str, agent_id: str) -> bytes | None:
     return bytes(row) if row is not None else None
 
 
+async def verify_ingest(
+    tenant_id: str, *, agent: str, event: str, data, parent_id, session_id, metadata,
+    signature: bytes | None,
+) -> str:
+    """Check an incoming event's signature at write time, over exactly the
+    content the SDK signed (before the server augments metadata or redacts).
+    Returns: 'no_key' (agent has registered none), 'missing' (key but no
+    signature), 'invalid', or 'ok'."""
+    key = await agent_public_key(tenant_id, agent)
+    if key is None:
+        return "no_key"
+    if signature is None:
+        return "missing"
+    msg = signing.event_message(
+        agent=agent, event=event, data=data,
+        parent_id=parent_id, session_id=session_id, metadata=metadata)
+    return "ok" if signing.verify(key, msg, signature) else "invalid"
+
+
 def _obj(v):
     if isinstance(v, str):
         try:
@@ -89,7 +108,7 @@ async def verify_agent_events(tenant_id: str, agent_id: str) -> dict:
             missing.append(eid)
             continue
         msg = signing.event_message(
-            tenant_id=tenant_id, agent=agent_id, event=r["event_type"],
+            agent=agent_id, event=r["event_type"],
             data=_obj(r["data"]),
             parent_id=str(r["parent_event_id"]) if r["parent_event_id"] else None,
             session_id=r["session_id"], metadata=_obj(r["metadata"]),

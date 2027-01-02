@@ -378,6 +378,36 @@ async def test_agent_event(
     }
 
 
+class SigningKeyBody(BaseModel):
+    # Base64 of the agent's 32-byte Ed25519 public key. The private key stays on
+    # the client and never reaches the server.
+    public_key: str = Field(..., min_length=1, max_length=128)
+
+
+@router.put("/{agent_id}/signing-key", status_code=200)
+async def register_signing_key(
+    agent_id: str,
+    body: SigningKeyBody,
+    tenant: dict = Depends(get_writer_tenant),
+):
+    """Register (or rotate) the agent's event-signing public key. The agent's
+    own API key authorises this; thereafter the server can verify that events
+    for this agent were signed by the matching private key (services/attest.py)."""
+    import base64
+    from services import attest
+
+    agent_id = _validate_agent_id(agent_id)
+    await assert_agent_allowed(tenant, agent_id)
+    try:
+        public_key = base64.b64decode(body.public_key, validate=True)
+    except (ValueError, TypeError):
+        raise bad_request("public_key must be valid base64")
+    if len(public_key) != 32:
+        raise bad_request("public_key must be a 32-byte Ed25519 public key")
+    await attest.register_agent_key(tenant["tenant_id"], agent_id, public_key)
+    return {"agent_id": agent_id, "registered": True}
+
+
 @router.get("/{agent_id}/api-keys")
 async def list_agent_api_keys(
     agent_id: str,

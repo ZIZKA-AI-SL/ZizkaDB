@@ -16,7 +16,19 @@ from services.event_write import write_event
 from services.why_analysis import analyze_why_chain, foreign_continuation
 from services.subject_keys import reveal
 
+import base64
+
 router = APIRouter()
+
+
+def _decode_signature(sig_b64: str | None) -> bytes | None:
+    """Decode the base64 Ed25519 signature from the request, or None."""
+    if not sig_b64:
+        return None
+    try:
+        return base64.b64decode(sig_b64, validate=True)
+    except (ValueError, TypeError):
+        raise bad_request("signature must be valid base64")
 
 
 # ─────────────────────────────────────────
@@ -36,6 +48,9 @@ class LogEventRequest(BaseModel):
     supersedes: str | None = None
     # 0..1, weights the event in context_for() ranking (unset = 0.5).
     importance: float | None = Field(default=None, ge=0, le=1)
+    # Base64 Ed25519 signature over the event content, made by the agent's key
+    # (SDK-side signing). Optional unless the agent requires signing.
+    signature: str | None = Field(default=None, max_length=128)
 
 
 # ─────────────────────────────────────────
@@ -61,6 +76,7 @@ async def log_event(
         supersedes=body.supersedes,
         importance=body.importance,
         written_by=writer_of(tenant),
+        signature=_decode_signature(body.signature),
     )
 
 
@@ -120,6 +136,7 @@ async def log_events_batch(
                 supersedes=item.supersedes,
                 importance=item.importance,
                 written_by=writer_of(tenant),
+                signature=_decode_signature(item.signature),
             )
         except HTTPException as exc:
             results.append({"index": index, "ok": False, "status": exc.status_code, "error": exc.detail})
