@@ -27,6 +27,11 @@ from db.connection import get_pool
 from services import pii_match
 from services.subject_keys import reveal
 
+# Stream the residual scan in batches (keyset by sequence_no) and cap the number
+# of reported matches, so a scan over a very large tenant stays in bounded memory.
+_SCAN_BATCH = 5000
+_MAX_RESIDUAL = 1000
+
 
 async def learn(tenant_id: str, subject_id: str, data: Any) -> int:
     """Index the strong identifiers found in a tagged event's data. Returns how
@@ -74,31 +79,45 @@ async def residual_mentions(
     if not hashes and not wanted_names:
         return []
 
-    events = await pool.fetch(
-        "SELECT event_id, data, metadata FROM events WHERE tenant_id = $1", tenant_id)
     found: list[dict] = []
     seen: set[tuple[str, str]] = set()
 
     def add(event_id: str, kind: str, confidence: str) -> None:
         key = (event_id, kind)
-        if key not in seen:
+        if key not in seen and len(found) < _MAX_RESIDUAL:
             seen.add(key)
             found.append({"event_id": event_id, "kind": kind, "confidence": confidence})
 
-    for e in events:
-        eid = str(e["event_id"])
-        # Open a sealed event so a mention inside it is scanned: while the
-        # holding subject's key lives, that mention is still recoverable. An
-        # event whose key is gone reveals the erased marker, so it is skipped.
-        data = await reveal(tenant_id, e["data"], e["metadata"])
-        text = data if isinstance(data, str) else json.dumps(data, default=str)
-        for kind, literal, _s, _e in pii_match.detect_identifiers(text):
-            if pii_match.value_hash(literal, identifier=True) in hashes:
-                add(eid, kind, "auto")
-        low = text.lower()
-        for name in wanted_names:
-            # Whole-word, so "anna" does not hit "annabelle".
-            if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", low):
-                add(eid, "name", "review")
+    # Stream the tenant's events in batches (keyset by sequence_no) so a scan at
+    # any scale runs in bounded memory instead of loading every row at once.
+    after = 0
+    while len(found) < _MAX_RESIDUAL:
+        events = await pool.fetch(
+            """
+            SELECT event_id, data, metadata, sequence_no FROM events
+            WHERE tenant_id = $1 AND sequence_no > $2
+            ORDER BY sequence_no LIMIT $3
+            """,
+            tenant_id, after, _SCAN_BATCH)
+        if not events:
+            break
+        for e in events:
+            eid = str(e["event_id"])
+            # Open a sealed event so a mention inside it is scanned: while the
+            # holding subject's key lives, that mention is still recoverable. An
+            # event whose key is gone reveals the erased marker, so it is skipped.
+            data = await reveal(tenant_id, e["data"], e["metadata"])
+            text = data if isinstance(data, str) else json.dumps(data, default=str)
+            for kind, literal, _s, _e in pii_match.detect_identifiers(text):
+                if pii_match.value_hash(literal, identifier=True) in hashes:
+                    add(eid, kind, "auto")
+            low = text.lower()
+            for name in wanted_names:
+                # Whole-word, so "anna" does not hit "annabelle".
+                if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", low):
+                    add(eid, "name", "review")
+        after = events[-1]["sequence_no"]
+        if len(events) < _SCAN_BATCH:
+            break
 
     return found

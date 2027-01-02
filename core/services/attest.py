@@ -107,60 +107,90 @@ def _binds_to_row(content: dict, agent_id: str, r) -> bool:
     return True
 
 
+# How many rows to hold in memory at once, and how many ids to keep as a sample
+# for each problem category (the counts are exact; the id lists are bounded so a
+# 100M-event agent cannot blow memory through the result).
+_VERIFY_BATCH = 5000
+_SAMPLE_CAP = 1000
+
+
 async def verify_agent_events(tenant_id: str, agent_id: str) -> dict:
     """Offline-verify every event of an agent that has a registered key. A
     signature is checked against the exact bytes the agent signed (stored in
-    signed_payload), then those bytes are bound to the stored row. Returns a
-    summary: signature_missing (no signature), signature_invalid (bad
-    signature), payload_mismatch (valid signature but the row's content was
-    changed since)."""
+    signed_payload), then those bytes are bound to the stored row. Streams the
+    events in batches (keyset by sequence_no) so it runs in bounded memory at any
+    scale. Returns exact counts plus a bounded sample of ids per category:
+    signature_missing (no signature), signature_invalid (bad signature),
+    payload_mismatch (valid signature but the row's content was changed since)."""
     key = await agent_public_key(tenant_id, agent_id)
     if key is None:
         return {"enforced": False, "checked": 0, "verified": 0,
-                "signature_missing": [], "signature_invalid": [], "payload_mismatch": []}
+                "signature_missing": [], "signature_invalid": [], "payload_mismatch": [],
+                "signature_missing_count": 0, "signature_invalid_count": 0,
+                "payload_mismatch_count": 0}
 
-    rows = await get_pool().fetch(
-        """
-        SELECT event_id, event_type, data, parent_event_id, session_id, metadata,
-               signature, signed_payload
-        FROM events
-        WHERE tenant_id = $1 AND agent_id = $2
-        ORDER BY sequence_no
-        """,
-        tenant_id, agent_id)
+    missing: list[str] = []
+    invalid: list[str] = []
+    mismatch: list[str] = []
+    n_missing = n_invalid = n_mismatch = verified = checked = 0
+    pool = get_pool()
+    after = 0
 
-    missing, invalid, mismatch, verified = [], [], [], 0
-    for r in rows:
-        eid = str(r["event_id"])
-        if r["signature"] is None:
-            missing.append(eid)
-            continue
-        sig = bytes(r["signature"])
-        if r["signed_payload"] is not None:
-            payload = bytes(r["signed_payload"])
-            if not signing.verify(key, payload, sig):
-                invalid.append(eid)
+    def _flag(bucket: list[str], count: int, eid: str) -> int:
+        if count < _SAMPLE_CAP:
+            bucket.append(eid)
+        return count + 1
+
+    while True:
+        rows = await pool.fetch(
+            """
+            SELECT event_id, event_type, data, parent_event_id, session_id, metadata,
+                   signature, signed_payload, sequence_no
+            FROM events
+            WHERE tenant_id = $1 AND agent_id = $2 AND sequence_no > $3
+            ORDER BY sequence_no
+            LIMIT $4
+            """,
+            tenant_id, agent_id, after, _VERIFY_BATCH)
+        if not rows:
+            break
+        for r in rows:
+            checked += 1
+            eid = str(r["event_id"])
+            if r["signature"] is None:
+                n_missing = _flag(missing, n_missing, eid)
                 continue
-            content = signing.parse_event_message(payload)
-            if content is None or not _binds_to_row(content, agent_id, r):
-                mismatch.append(eid)  # signature valid, but the row no longer matches it
-                continue
-            verified += 1
-        else:
-            # Legacy signed event with no stored payload: best-effort recompute
-            # from the row (can drift with jsonb normalisation).
-            msg = signing.event_message(
-                agent=agent_id, event=r["event_type"], data=_obj(r["data"]),
-                parent_id=str(r["parent_event_id"]) if r["parent_event_id"] else None,
-                session_id=r["session_id"], metadata=_obj(r["metadata"]))
-            if signing.verify(key, msg, sig):
+            sig = bytes(r["signature"])
+            if r["signed_payload"] is not None:
+                payload = bytes(r["signed_payload"])
+                if not signing.verify(key, payload, sig):
+                    n_invalid = _flag(invalid, n_invalid, eid)
+                    continue
+                content = signing.parse_event_message(payload)
+                if content is None or not _binds_to_row(content, agent_id, r):
+                    n_mismatch = _flag(mismatch, n_mismatch, eid)
+                    continue
                 verified += 1
             else:
-                invalid.append(eid)
+                # Legacy signed event with no stored payload: best-effort recompute
+                # from the row (can drift with jsonb normalisation).
+                msg = signing.event_message(
+                    agent=agent_id, event=r["event_type"], data=_obj(r["data"]),
+                    parent_id=str(r["parent_event_id"]) if r["parent_event_id"] else None,
+                    session_id=r["session_id"], metadata=_obj(r["metadata"]))
+                if signing.verify(key, msg, sig):
+                    verified += 1
+                else:
+                    n_invalid = _flag(invalid, n_invalid, eid)
+        after = rows[-1]["sequence_no"]
+        if len(rows) < _VERIFY_BATCH:
+            break
 
-    return {"enforced": True, "checked": len(rows), "verified": verified,
+    return {"enforced": True, "checked": checked, "verified": verified,
             "signature_missing": missing, "signature_invalid": invalid,
-            "payload_mismatch": mismatch}
+            "payload_mismatch": mismatch,
+            "signature_missing_count": n_missing, "signature_invalid_count": n_invalid,
+            "payload_mismatch_count": n_mismatch}
 
 
 # --- erasure authorisation (A7) ---------------------------------------------

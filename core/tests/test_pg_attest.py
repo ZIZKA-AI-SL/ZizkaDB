@@ -139,3 +139,26 @@ async def test_offline_detects_data_changed_after_signing(pg_db):
 
     v = await attest.verify_agent_events(tenant, "bot")
     assert v["verified"] == 0 and v["payload_mismatch"] == [res["event_id"]]
+
+
+async def test_verify_streams_across_batches(pg_db, monkeypatch):
+    """Verification pages through events in batches; a tiny batch size must not
+    miss, duplicate, or mis-flag any event across the boundaries."""
+    monkeypatch.setattr(attest, "_VERIFY_BATCH", 2)
+    tenant = await _tenant(pg_db)
+    priv, pub = signing.generate_keypair()
+    await attest.register_agent_key(tenant, "bot", pub)
+    ids = []
+    for i in range(5):
+        d = {"i": i}
+        r = await write_event(tenant_id=tenant, agent="bot", event="step", data=d,
+                              signature=_sign_event(priv, agent="bot", event="step", data=d))
+        ids.append(r["event_id"])
+
+    v = await attest.verify_agent_events(tenant, "bot")
+    assert v["checked"] == 5 and v["verified"] == 5
+
+    # Tamper with an event in the first batch.
+    await pg_db.execute("UPDATE events SET data='{\"i\": 99}'::jsonb WHERE event_id=$1", ids[0])
+    v = await attest.verify_agent_events(tenant, "bot")
+    assert v["checked"] == 5 and v["verified"] == 4 and v["payload_mismatch"] == [ids[0]]
