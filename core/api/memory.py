@@ -22,7 +22,7 @@ from services.audit_chain import delete_and_tombstone, lock_events
 from api.search import vector_search
 from services.embeddings import forget_embedding_cache, generate_embedding
 from services.keyword_search import keyword_search
-from services.subject_keys import get_key_provider
+from services.subject_keys import get_key_provider, reveal
 from services.memory_rank import superseded_ids, weighted_score
 from services.entitlements import embeddings_enabled, is_self_hosted_deployment
 
@@ -172,7 +172,7 @@ async def get_context(
 
     for item in merged:
         row = item["row"]
-        data = row["data"]
+        data = await reveal(tenant["tenant_id"], row["data"], row.get("metadata"))
         if isinstance(data, str):
             try:
                 data = json.loads(data)
@@ -244,7 +244,7 @@ async def session_diff(
     # Events in this session; a scoped key only ever sees its own agent's rows.
     rows = await pool.fetch(
         """
-        SELECT event_id, agent_id, event_type, data, timestamp, parent_event_id
+        SELECT event_id, agent_id, event_type, data, timestamp, parent_event_id, metadata
         FROM events
         WHERE tenant_id = $1 AND session_id = $2
           AND ($3::text IS NULL OR agent_id = $3)
@@ -263,7 +263,7 @@ async def session_diff(
     has_error = False
 
     for row in rows:
-        data = row["data"]
+        data = await reveal(tenant_id, row["data"], row.get("metadata"))
         if isinstance(data, str):
             try:
                 data = json.loads(data)

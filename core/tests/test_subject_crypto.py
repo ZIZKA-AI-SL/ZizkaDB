@@ -41,7 +41,8 @@ def test_is_envelope_rejects_plain_values():
 def test_tampered_ciphertext_is_rejected():
     dek = sc.new_data_key()
     env = sc.seal(dek, SECRET, TENANT, SUBJECT)
-    env["ct"] = sc._b64e(b"\x00" + sc._b64d(env["ct"])[1:])  # flip first byte
+    raw = sc._b64d(env["ct"])
+    env["ct"] = sc._b64e(bytes([raw[0] ^ 0x01]) + raw[1:])  # guaranteed bit flip
     with pytest.raises(sc.CryptoShredded):
         sc.open_envelope(dek, env, TENANT, SUBJECT)
 

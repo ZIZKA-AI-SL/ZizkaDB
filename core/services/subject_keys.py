@@ -15,8 +15,15 @@ provider can replace :func:`get_key_provider` without touching callers.
 
 from __future__ import annotations
 
+import json
+from typing import Any
+
 from db.connection import get_pool
 from services import subject_crypto as sc
+
+# Shown in place of content whose key has been destroyed (crypto-shredded) or
+# that cannot be opened. A live read surfaces this instead of ciphertext.
+ERASED_MARKER = {"__erased__": True}
 
 
 class PgWrappedKeyStore:
@@ -72,3 +79,38 @@ def reset_key_provider() -> None:
     """Drop the cached provider (tests that change the master key / env)."""
     global _provider
     _provider = None
+
+
+def _as_obj(value: Any) -> Any:
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except (ValueError, TypeError):
+            return value
+    return value
+
+
+async def reveal(tenant_id: str, data: Any, metadata: Any) -> Any:
+    """Return event data for live display, opening a sealed envelope if present.
+
+    Plain (unsealed) data is returned unchanged. A sealed envelope is opened
+    with the subject's key; if the key is gone (crypto-shredded) or the
+    envelope cannot be opened, returns :data:`ERASED_MARKER` rather than
+    ciphertext. Evidence bundles and exports do not call this: they keep the
+    sealed form on purpose, so an erased subject's content stays unreadable
+    there too."""
+    data = _as_obj(data)
+    if not sc.is_envelope(data):
+        return data
+    subject_id = (_as_obj(metadata) or {}).get("subject_id") if metadata else None
+    if not subject_id:
+        # No subject to find the key by: leave the envelope as-is rather than
+        # claim the content was erased.
+        return data
+    dek = await get_key_provider().data_key(tenant_id, str(subject_id), create=False)
+    if dek is None:
+        return dict(ERASED_MARKER)  # key destroyed: crypto-shredded
+    try:
+        return _as_obj(sc.open_envelope(dek, data, tenant_id, str(subject_id)))
+    except sc.CryptoShredded:
+        return dict(ERASED_MARKER)

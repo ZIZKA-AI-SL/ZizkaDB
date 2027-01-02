@@ -22,6 +22,8 @@ from services.checksum import compute_row_checksum_v2
 from services.entitlements import embeddings_enabled
 from services.exceptions import bad_request, not_found, payload_too_large
 from services.redaction import redact
+from services import subject_crypto
+from services.subject_keys import get_key_provider
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +156,17 @@ async def write_event(
         metadata, redacted_meta = redact(metadata)
         redacted += redacted_meta
 
+    # Crypto-shredding (opt-in): seal the data under the subject's key so it is
+    # encrypted at rest and erasable by destroying the key (no VACUUM FULL).
+    # metadata (and its subject_id) stays cleartext so erasure can still filter
+    # by it. A sealed event is encrypted, so it is not indexed for search.
+    sealed = False
+    subject_id = (metadata or {}).get("subject_id") if metadata else None
+    if subject_id and subject_crypto.seal_enabled():
+        dek = await get_key_provider().data_key(tenant_id, str(subject_id))
+        data = subject_crypto.seal(dek, json.dumps(data), tenant_id, str(subject_id))
+        sealed = True
+
     data_json = json.dumps(data)
     metadata_json = json.dumps(metadata) if metadata else None
     size = len(data_json.encode()) + len((metadata_json or "").encode())
@@ -177,7 +190,8 @@ async def write_event(
         if existing:
             return existing
 
-    embed_on = embeddings_enabled()
+    # A sealed event holds ciphertext, so there is nothing to index: skip it.
+    embed_on = embeddings_enabled() and not sealed
     initial_status = "pending" if embed_on else "skipped"
 
     try:

@@ -195,6 +195,14 @@ class LocalKeyProvider:
         return await self._store.delete(tenant_id, subject_id)
 
 
+def seal_enabled() -> bool:
+    """Whether the write path seals subject data at rest. Off by default:
+    turning it on makes sealed events' content encrypted at rest (so it is not
+    keyword- or semantically searchable) and readable only through the live
+    display paths that decrypt. Set ``SUBJECT_CRYPTO_SEAL=1`` to enable."""
+    return os.getenv("SUBJECT_CRYPTO_SEAL", "").lower() in ("1", "true", "yes", "on")
+
+
 def master_key_from_env(env: str = "ZIZKADB_MASTER_KEY") -> bytes:
     """Read the base64 master key from the environment.
 
