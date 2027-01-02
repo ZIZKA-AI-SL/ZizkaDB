@@ -396,18 +396,29 @@ async def _run_migrations():
         ALTER TABLE auth_otps ADD COLUMN IF NOT EXISTS attempts INT NOT NULL DEFAULT 0;
     """)
 
+    # Legacy rows predate the plan/subscription columns. Give them a definite
+    # billing state without inventing a trial Stripe never created: a signed-up
+    # user who never checked out is 'pending_checkout', and plan stays NULL
+    # until Stripe confirms one. The old statement set plan='pro'/'trialing' and
+    # matched `plan IS NULL`; since plan is NULL until checkout completes, every
+    # abandoned checkout was turned into a fake 30-day trial on each restart
+    # (trialing, yet no Stripe customer or subscription).
     await _pg_pool.execute("""
         UPDATE users
-        SET
-            plan='pro',
-            subscription_status='trialing',
-            trial_ends_at=COALESCE(
-                trial_ends_at,
-                created_at + interval '30 days'
-            )
-        WHERE
-            plan IS NULL
-            OR subscription_status IS NULL;
+        SET subscription_status = 'pending_checkout'
+        WHERE subscription_status IS NULL;
+    """)
+    # Undo trials that backfill manufactured before this fix: a 'trialing' row
+    # with no Stripe customer and no subscription was never a real trial, so
+    # return it to 'pending_checkout' (plan and trial_ends_at cleared).
+    await _pg_pool.execute("""
+        UPDATE users
+        SET subscription_status = 'pending_checkout',
+            plan = NULL,
+            trial_ends_at = NULL
+        WHERE subscription_status = 'trialing'
+          AND stripe_subscription_id IS NULL
+          AND stripe_customer_id IS NULL;
     """)
     await _pg_pool.execute("""
 
@@ -434,12 +445,6 @@ async def _run_migrations():
             body TEXT NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
-
-        UPDATE users
-        SET subscription_status = 'trialing',
-            trial_ends_at = COALESCE(trial_ends_at, NOW() + INTERVAL '30 days')
-        WHERE subscription_status = 'pending_checkout'
-
     """)
 
     # Upgrade legacy community board schema (pre-marketing-restore installs used
