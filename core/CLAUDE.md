@@ -123,6 +123,7 @@ Never use SQLAlchemy, never open a direct `asyncpg.connect()` — always use the
 - **Running install**: `core/db/connection.py::init_db()` — `ALTER TABLE IF EXISTS` runs on every startup
 - **Named migrations**: `core/db/migrations/002_user_billing.sql`, `004_tenant_embeddings.sql`, `005_agent_api_keys.sql` — applied manually during deploys; additional schema in `connection.py::init_db()`
 - **Rule**: always write idempotent DDL (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`)
+- **Columns on `events` and `agents`**: add them with `_add_columns_once()`. A plain `ALTER TABLE` locks the table on every start, even when the column exists, and event writes queue behind it
 
 ---
 
