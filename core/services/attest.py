@@ -1,0 +1,168 @@
+"""Verify event and erasure authenticity against registered public keys.
+
+Sits on top of services/signing.py and the key tables (db/connection.py):
+
+- An agent registers an Ed25519 public key. Once it has one, every event of
+  that agent must carry a signature that verifies over its content, so a
+  fabricated appended event is caught (A10).
+- An erasure authoriser (e.g. a DPO) registers a key and signs an authorisation
+  to erase a subject. With REQUIRE_ERASURE_AUTH on, a whole-subject erasure is
+  refused unless a valid authorisation is on record, so a forged erasure cannot
+  be made through the API (A7); and verify reports any erased subject lacking
+  one.
+
+Private keys never reach the server; only public keys and signatures are stored.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+
+from db.connection import get_pool
+from services import signing
+
+
+def require_event_signatures() -> bool:
+    return os.getenv("REQUIRE_EVENT_SIGNATURES", "").lower() in ("1", "true", "yes", "on")
+
+
+def require_erasure_auth() -> bool:
+    return os.getenv("REQUIRE_ERASURE_AUTH", "").lower() in ("1", "true", "yes", "on")
+
+
+# --- agent event signatures (A10) -------------------------------------------
+
+
+async def register_agent_key(tenant_id: str, agent_id: str, public_key: bytes) -> None:
+    await get_pool().execute(
+        """
+        INSERT INTO agent_signing_keys (tenant_id, agent_id, public_key)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (tenant_id, agent_id) DO UPDATE SET public_key = EXCLUDED.public_key
+        """,
+        tenant_id, agent_id, public_key,
+    )
+
+
+async def agent_public_key(tenant_id: str, agent_id: str) -> bytes | None:
+    row = await get_pool().fetchval(
+        "SELECT public_key FROM agent_signing_keys WHERE tenant_id = $1 AND agent_id = $2",
+        tenant_id, agent_id)
+    return bytes(row) if row is not None else None
+
+
+def _obj(v):
+    if isinstance(v, str):
+        try:
+            return json.loads(v)
+        except (ValueError, TypeError):
+            return v
+    return v
+
+
+async def verify_agent_events(tenant_id: str, agent_id: str) -> dict:
+    """Check every event of an agent that has a registered key. Returns a
+    summary with the ids of events whose signature is missing or invalid."""
+    key = await agent_public_key(tenant_id, agent_id)
+    if key is None:
+        return {"enforced": False, "checked": 0, "verified": 0,
+                "signature_missing": [], "signature_invalid": []}
+
+    rows = await get_pool().fetch(
+        """
+        SELECT event_id, event_type, data, parent_event_id, session_id, metadata, signature
+        FROM events
+        WHERE tenant_id = $1 AND agent_id = $2
+        ORDER BY sequence_no
+        """,
+        tenant_id, agent_id)
+
+    missing, invalid, verified = [], [], 0
+    for r in rows:
+        eid = str(r["event_id"])
+        if r["signature"] is None:
+            missing.append(eid)
+            continue
+        msg = signing.event_message(
+            tenant_id=tenant_id, agent=agent_id, event=r["event_type"],
+            data=_obj(r["data"]),
+            parent_id=str(r["parent_event_id"]) if r["parent_event_id"] else None,
+            session_id=r["session_id"], metadata=_obj(r["metadata"]),
+        )
+        if signing.verify(key, msg, bytes(r["signature"])):
+            verified += 1
+        else:
+            invalid.append(eid)
+
+    return {"enforced": True, "checked": len(rows), "verified": verified,
+            "signature_missing": missing, "signature_invalid": invalid}
+
+
+# --- erasure authorisation (A7) ---------------------------------------------
+
+
+async def register_authorizer(tenant_id: str, label: str, public_key: bytes) -> None:
+    await get_pool().execute(
+        """
+        INSERT INTO erasure_authorizers (tenant_id, label, public_key)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (tenant_id, label) DO UPDATE SET public_key = EXCLUDED.public_key
+        """,
+        tenant_id, label, public_key,
+    )
+
+
+async def _authorizer_keys(tenant_id: str) -> list[bytes]:
+    rows = await get_pool().fetch(
+        "SELECT public_key FROM erasure_authorizers WHERE tenant_id = $1", tenant_id)
+    return [bytes(r["public_key"]) for r in rows]
+
+
+async def record_authorization(
+    tenant_id: str, *, subject_id: str, reason: str, issued_at: str,
+    public_key: bytes, signature: bytes,
+) -> bool:
+    """Record a signed authorisation to erase a subject. The signer's key must
+    be a registered authoriser and the signature must verify; otherwise nothing
+    is stored and this returns False."""
+    if public_key not in await _authorizer_keys(tenant_id):
+        return False
+    msg = signing.authorization_message(
+        tenant_id=tenant_id, subject_id=subject_id, reason=reason, issued_at=issued_at)
+    if not signing.verify(public_key, msg, signature):
+        return False
+    await get_pool().execute(
+        """
+        INSERT INTO erasure_authorizations
+            (tenant_id, subject_id, issued_at, reason, public_key, signature)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (tenant_id, subject_id, issued_at) DO NOTHING
+        """,
+        tenant_id, subject_id, issued_at, reason, public_key, signature,
+    )
+    return True
+
+
+async def has_valid_authorization(tenant_id: str, subject_id: str) -> bool:
+    """Whether a recorded authorisation for the subject still verifies against a
+    currently-registered authoriser key (revoking a key revokes its erasures)."""
+    rows = await get_pool().fetch(
+        """
+        SELECT reason, issued_at, public_key, signature
+        FROM erasure_authorizations WHERE tenant_id = $1 AND subject_id = $2
+        """,
+        tenant_id, subject_id)
+    if not rows:
+        return False
+    keys = await _authorizer_keys(tenant_id)
+    for r in rows:
+        pk = bytes(r["public_key"])
+        if pk not in keys:
+            continue
+        msg = signing.authorization_message(
+            tenant_id=tenant_id, subject_id=subject_id, reason=r["reason"],
+            issued_at=r["issued_at"])
+        if signing.verify(pk, msg, bytes(r["signature"])):
+            return True
+    return False

@@ -131,6 +131,7 @@ async def write_event(
     importance: float | None = None,
     written_by: dict | None = None,
     keep_original_writer: bool = False,
+    signature: bytes | None = None,
 ) -> dict:
     """Write one event. ``occurred_at`` is for imports only: it keeps the
     original timestamp instead of the database clock. ``supersedes`` and
@@ -210,6 +211,7 @@ async def write_event(
             initial_status=initial_status,
             idempotency_key=idempotency_key,
             occurred_at=occurred_at,
+            signature=signature,
         )
     except asyncpg.UniqueViolationError:
         # A concurrent retry with the same key won the race; answer with its event.
@@ -291,6 +293,7 @@ async def _insert_event(
     initial_status: str,
     idempotency_key: str | None,
     occurred_at: datetime | None = None,
+    signature: bytes | None = None,
 ):
 
     # The agent counter and the event row commit together: if the INSERT
@@ -396,9 +399,9 @@ async def _insert_event(
                     INSERT INTO events (
                         tenant_id, agent_id, event_type, data, parent_event_id, session_id,
                         metadata, index_status, sequence_no, timestamp, checksum,
-                        idempotency_key, chain_hash
+                        idempotency_key, chain_hash, signature
                     )
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
                     RETURNING event_id, timestamp, sequence_no, chain_hash
                 ), head AS (
                     UPDATE agents
@@ -421,6 +424,7 @@ async def _insert_event(
                 checksum,
                 idempotency_key,
                 chain_hash,
+                signature,
             )
     return row, checksum
 

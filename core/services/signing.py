@@ -1,0 +1,105 @@
+"""Authenticity for events and erasures: signatures a DB-access party can't forge.
+
+The hash chain (services/audit_chain.py) shows that nothing was changed after a
+recorded head, and anchoring (services/anchoring.py) binds heads to a time. But
+a party who can write the database can still do two things the chain alone does
+not catch (paper 2, E1):
+
+- A10, append a fabricated event with valid links, and
+- A7, forge an erasure that looks exactly like a lawful one.
+
+Both are closed by a signature over content, made with a private key the server
+never holds:
+
+- An **agent** signs each event over its client-supplied content (tenant, agent,
+  event type, data, parent, session, metadata). The server stores the signature
+  and the agent's registered public key; it cannot mint a new signed event,
+  because it does not have the private key. A fabricated event has no valid
+  signature (A10 closed).
+- An **erasure authoriser** (e.g. a DPO) signs each erasure receipt's digest.
+  A forged receipt carries no valid authorisation signature (A7 closed).
+
+Ed25519 (deterministic, 32-byte keys, 64-byte signatures). This module is the
+primitive + canonical-message layer; storage, the write path and the verifier
+call it. Keys are registered out of band; private keys never reach the server.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
+
+
+def generate_keypair() -> tuple[bytes, bytes]:
+    """A new (private, public) Ed25519 key pair, raw 32-byte encodings."""
+    priv = Ed25519PrivateKey.generate()
+    from cryptography.hazmat.primitives import serialization
+
+    raw_priv = priv.private_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PrivateFormat.Raw,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    raw_pub = priv.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
+    )
+    return raw_priv, raw_pub
+
+
+def sign(private_key: bytes, message: bytes) -> bytes:
+    return Ed25519PrivateKey.from_private_bytes(private_key).sign(message)
+
+
+def verify(public_key: bytes, message: bytes, signature: bytes) -> bool:
+    try:
+        Ed25519PublicKey.from_public_bytes(public_key).verify(signature, message)
+        return True
+    except (InvalidSignature, ValueError):
+        return False
+
+
+def _canonical(obj: Any) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+
+
+def event_message(
+    *,
+    tenant_id: str,
+    agent: str,
+    event: str,
+    data: Any,
+    parent_id: str | None,
+    session_id: str | None,
+    metadata: Any,
+) -> bytes:
+    """The bytes an agent signs for an event: its client-supplied content, in a
+    canonical form. Server-assigned fields (sequence_no, timestamp) are covered
+    by the hash chain and anchoring, not by this signature, since the agent does
+    not know them at signing time."""
+    return b"zizkadb-event-v1\n" + _canonical({
+        "tenant_id": tenant_id,
+        "agent": agent,
+        "event": event,
+        "data": data,
+        "parent_id": parent_id,
+        "session_id": session_id,
+        "metadata": metadata,
+    })
+
+
+def authorization_message(*, tenant_id: str, subject_id: str, reason: str, issued_at: str) -> bytes:
+    """The bytes an erasure authoriser (e.g. a DPO) signs to authorise erasing a
+    subject: who, why and when. An erasure without a matching valid signature is
+    not lawful, so a forged one is caught (A7)."""
+    return b"zizkadb-erasure-v1\n" + _canonical({
+        "tenant_id": tenant_id,
+        "subject_id": subject_id,
+        "reason": reason,
+        "issued_at": issued_at,
+    })

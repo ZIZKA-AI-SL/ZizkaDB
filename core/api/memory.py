@@ -8,7 +8,7 @@ replacement for LLM-provided memory:
 """
 
 from fastapi import APIRouter, Depends
-from services.exceptions import bad_request, not_found, service_unavailable
+from services.exceptions import bad_request, forbidden, not_found, service_unavailable
 from pydantic import BaseModel, Field
 from typing import Any, Literal
 import asyncio
@@ -23,7 +23,7 @@ from api.search import vector_search
 from services.embeddings import forget_embedding_cache, generate_embedding
 from services.keyword_search import keyword_search
 from services.subject_keys import get_key_provider, reveal
-from services import pii_index
+from services import attest, pii_index
 from services.memory_rank import superseded_ids, weighted_score
 from services.entitlements import embeddings_enabled, is_self_hosted_deployment
 
@@ -371,6 +371,15 @@ async def forget(
     # constraining the SELECT is sufficient.
     scoped_agent = tenant.get("agent_id")
 
+    # A7: when erasure authorisation is required, a whole-subject erasure needs
+    # a signed authorisation from a registered authoriser on record first, so a
+    # forged erasure cannot be made through the API.
+    whole_subject = scoped_agent is None and body.field == "metadata" and body.filter_key == "subject_id"
+    if attest.require_erasure_auth() and whole_subject:
+        if not await attest.has_valid_authorization(tenant_id, body.filter_value):
+            raise forbidden(
+                "erasing a subject requires a signed authorisation from a registered erasure authoriser")
+
     async with pool.acquire() as conn:
         async with conn.transaction():
             # Find matching event IDs
@@ -427,7 +436,7 @@ async def forget(
     # it. Harmless when nothing was sealed (no key yet): destroy returns False.
     key_shredded = False
     residual_mentions: list[dict] = []
-    if scoped_agent is None and body.field == "metadata" and body.filter_key == "subject_id":
+    if whole_subject:
         key_shredded = await get_key_provider().destroy(tenant_id, body.filter_value)
         # The subject's own events are gone now; find their personal data still
         # present in other events (untagged mentions), then drop the index. Use
