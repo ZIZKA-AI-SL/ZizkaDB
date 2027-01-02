@@ -70,6 +70,7 @@ async def test_key_is_stable_and_per_subject(pg_db):
 
 
 async def test_tenant_wide_subject_forget_shreds_the_key(pg_db, monkeypatch):
+    monkeypatch.setenv("SUBJECT_CRYPTO_SEAL", "1")
     monkeypatch.setattr("services.embeddings.get_redis", lambda: (_ for _ in ()).throw(RuntimeError("no redis")))
     provider = get_key_provider()
     tenant = await _new_tenant(pg_db)

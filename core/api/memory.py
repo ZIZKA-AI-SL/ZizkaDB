@@ -23,7 +23,7 @@ from api.search import vector_search
 from services.embeddings import forget_embedding_cache, generate_embedding
 from services.keyword_search import keyword_search
 from services.subject_keys import get_key_provider, reveal
-from services import attest, pii_index
+from services import attest, pii_index, subject_crypto
 from services.memory_rank import superseded_ids, weighted_score
 from services.entitlements import embeddings_enabled, is_self_hosted_deployment
 
@@ -436,7 +436,10 @@ async def forget(
     # it. Harmless when nothing was sealed (no key yet): destroy returns False.
     key_shredded = False
     residual_mentions: list[dict] = []
-    if whole_subject:
+    # Only when sealing is on: otherwise nothing was sealed or indexed, and
+    # building the key provider would need a master key this deployment may not
+    # have set.
+    if whole_subject and subject_crypto.seal_enabled():
         key_shredded = await get_key_provider().destroy(tenant_id, body.filter_value)
         # The subject's own events are gone now; find their personal data still
         # present in other events (untagged mentions), then drop the index. Use
